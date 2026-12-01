@@ -4,38 +4,88 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'bildirim_servisi.dart';
 import 'kaza_ekrani.dart';
 import 'kible_ekrani.dart';
+import 'kuran_ekrani.dart';
+import 'zikir_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const VakitApp());
 }
 
-class VakitApp extends StatelessWidget {
+class VakitApp extends StatefulWidget {
   const VakitApp({super.key});
+
+  @override
+  State<VakitApp> createState() => _VakitAppState();
+}
+
+class _VakitAppState extends State<VakitApp> {
+  ThemeMode _temaModu = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _temaYukle();
+  }
+
+  Future<void> _temaYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final koyu = prefs.getBool('koyu_tema');
+    if (koyu != null) {
+      setState(() => _temaModu = koyu ? ThemeMode.dark : ThemeMode.light);
+    }
+  }
+
+  Future<void> _temaDegistir() async {
+    final yeniKoyu = _temaModu != ThemeMode.dark;
+    setState(() => _temaModu = yeniKoyu ? ThemeMode.dark : ThemeMode.light);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('koyu_tema', yeniKoyu);
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Vakit Rehberi',
       debugShowCheckedModeBanner: false,
+      themeMode: _temaModu,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0F6B5B),
+          seedColor: const Color(0xFF0B5D4B),
+          secondary: const Color(0xFFC59B27),
           brightness: Brightness.light,
         ),
         useMaterial3: true,
       ),
-      home: const AnaIskelet(),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF0B5D4B),
+          secondary: const Color(0xFFD4AF37),
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      home: AnaIskelet(
+        koyuMod: _temaModu == ThemeMode.dark,
+        onTemaDegistir: _temaDegistir,
+      ),
     );
   }
 }
 
-
 class AnaIskelet extends StatefulWidget {
-  const AnaIskelet({super.key});
+  final bool koyuMod;
+  final VoidCallback onTemaDegistir;
+
+  const AnaIskelet({
+    super.key,
+    required this.koyuMod,
+    required this.onTemaDegistir,
+  });
 
   @override
   State<AnaIskelet> createState() => _AnaIskeletState();
@@ -49,10 +99,15 @@ class _AnaIskeletState extends State<AnaIskelet> {
     return Scaffold(
       body: IndexedStack(
         index: _seciliSekme,
-        children: const [
-          VakitlerEkrani(),
-          KazaEkrani(),
-          KibleEkrani(),
+        children: [
+          VakitlerEkrani(
+            koyuMod: widget.koyuMod,
+            onTemaDegistir: widget.onTemaDegistir,
+          ),
+          const KuranEkrani(),
+          const ZikirEkrani(),
+          const KazaEkrani(),
+          const KibleEkrani(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -64,8 +119,16 @@ class _AnaIskeletState extends State<AnaIskelet> {
             label: 'Vakitler',
           ),
           NavigationDestination(
+            icon: Icon(Icons.menu_book),
+            label: "Kur'an",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fingerprint),
+            label: 'Zikir',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.checklist),
-            label: 'Kaza Takibi',
+            label: 'Kaza',
           ),
           NavigationDestination(
             icon: Icon(Icons.explore),
@@ -78,7 +141,14 @@ class _AnaIskeletState extends State<AnaIskelet> {
 }
 
 class VakitlerEkrani extends StatefulWidget {
-  const VakitlerEkrani({super.key});
+  final bool koyuMod;
+  final VoidCallback onTemaDegistir;
+
+  const VakitlerEkrani({
+    super.key,
+    required this.koyuMod,
+    required this.onTemaDegistir,
+  });
 
   @override
   State<VakitlerEkrani> createState() => _VakitlerEkraniState();
@@ -142,6 +212,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
         ),
       );
     }
+  }
+
+  Future<void> _yakinCamileriAc() async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/cami/@$_lat,$_lng,15z',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   void _vakitleriHesapla() {
@@ -278,8 +355,9 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content:
-                                  Text('5 saniye içinde test bildirimi gelecek.'),
+                              content: Text(
+                                '5 saniye içinde test bildirimi gelecek.',
+                              ),
                             ),
                           );
                         }
@@ -330,18 +408,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final suAnki = _bugunVakitleri.currentPrayer();
 
     final vakitListesi = [
-      (Prayer.fajr, 'İmsak', _bugunVakitleri.fajr),
-      (Prayer.sunrise, 'Güneş', _bugunVakitleri.sunrise),
-      (Prayer.dhuhr, 'Öğle', _bugunVakitleri.dhuhr),
-      (Prayer.asr, 'İkindi', _bugunVakitleri.asr),
-      (Prayer.maghrib, 'Akşam', _bugunVakitleri.maghrib),
-      (Prayer.isha, 'Yatsı', _bugunVakitleri.isha),
+      (Prayer.fajr, 'İmsak', Icons.nights_stay_outlined, _bugunVakitleri.fajr),
+      (Prayer.sunrise, 'Güneş', Icons.wb_twilight, _bugunVakitleri.sunrise),
+      (Prayer.dhuhr, 'Öğle', Icons.wb_sunny_outlined, _bugunVakitleri.dhuhr),
+      (Prayer.asr, 'İkindi', Icons.sunny_snowing, _bugunVakitleri.asr),
+      (Prayer.maghrib, 'Akşam', Icons.wb_twilight, _bugunVakitleri.maghrib),
+      (Prayer.isha, 'Yatsı', Icons.bedtime_outlined, _bugunVakitleri.isha),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Namaz Vakitleri'),
+        title: const Text('Vakit Rehberi'),
         centerTitle: true,
+        leading: IconButton(
+          onPressed: widget.onTemaDegistir,
+          icon: Icon(widget.koyuMod ? Icons.light_mode : Icons.dark_mode),
+          tooltip: 'Tema değiştir',
+        ),
         actions: [
           IconButton(
             onPressed: _bildirimAyarlariniAc,
@@ -371,73 +454,103 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
               decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0B5D4B).withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
                   Text(
                     '$_sonrakiVakitAdi vaktine kalan',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: cs.onPrimaryContainer,
-                        ),
+                    style: const TextStyle(
+                      color: Color(0xFFE8D5A3),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     _sureFormatla(_kalanSure),
-                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: cs.onPrimaryContainer,
-                        ),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 44,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.5,
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     _konumDurumu,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: cs.onPrimaryContainer,
-                        ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: _yakinCamileriAc,
+                icon: const Icon(Icons.mosque),
+                label: const Text('Yakınımdaki Camileri Haritada Gör'),
+              ),
+            ),
+            const SizedBox(height: 12),
             Expanded(
               child: ListView.separated(
                 itemCount: vakitListesi.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
-                  final (vakit, ad, zaman) = vakitListesi[index];
+                  final (vakit, ad, ikon, zaman) = vakitListesi[index];
                   final aktif = vakit == suAnki;
-                  return Container(
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
                       color: aktif
-                          ? cs.secondaryContainer
+                          ? cs.primaryContainer
                           : cs.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
+                      border: aktif
+                          ? Border.all(color: cs.primary, width: 1.5)
+                          : null,
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          ad,
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: aktif
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                  ),
+                        Icon(ikon, color: aktif ? cs.primary : cs.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            ad,
+                            style:
+                                Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: aktif
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                    ),
+                          ),
                         ),
                         Text(
                           saatFormat.format(zaman),
                           style:
                               Theme.of(context).textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
+                                    color: aktif ? cs.primary : null,
                                   ),
                         ),
                       ],
@@ -445,12 +558,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   );
                 },
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Vakitler Türkiye / Diyanet hesaplama yöntemiyle cihazda hesaplanır.',
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
             ),
           ],
         ),
