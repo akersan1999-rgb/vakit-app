@@ -1,4 +1,4 @@
-package com.seninadin.vakit_app
+package com.ersanak.huzurvakti
 
 import io.flutter.embedding.android.FlutterActivity
 
