@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
 import 'kaza_ekrani.dart';
+import 'kible_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +52,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
         children: const [
           VakitlerEkrani(),
           KazaEkrani(),
+          KibleEkrani(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -64,6 +66,10 @@ class _AnaIskeletState extends State<AnaIskelet> {
           NavigationDestination(
             icon: Icon(Icons.checklist),
             label: 'Kaza Takibi',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.explore),
+            label: 'Kıble',
           ),
         ],
       ),
