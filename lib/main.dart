@@ -10,8 +10,10 @@ import 'ayarlar_ekrani.dart';
 import 'bildirim_servisi.dart';
 import 'camiler_ekrani.dart';
 import 'dualar_ekrani.dart';
+import 'esma_ve_gunler.dart';
 import 'kaza_ekrani.dart';
 import 'kible_ekrani.dart';
+import 'gunun_sozleri.dart';
 import 'kuran_ekrani.dart';
 
 Future<void> main() async {
@@ -158,23 +160,13 @@ class VakitlerEkrani extends StatefulWidget {
 }
 
 class _VakitlerEkraniState extends State<VakitlerEkrani> {
-  static const _gununSozleri = [
-    ('Şüphesiz güçlükle beraber bir kolaylık vardır.', 'İnşirah, 5'),
-    ('Beni anın ki ben de sizi anayım.', 'Bakara, 152'),
-    ('Rabbiniz şöyle buyurdu: Bana dua edin, duanıza cevap vereyim.', 'Mümin, 60'),
-    ('Allah sabredenlerle beraberdir.', 'Bakara, 153'),
-    ('Kalpler ancak Allah\'ı anmakla huzur bulur.', 'Ra\'d, 28'),
-    ('Rabbimiz! Bize dünyada da iyilik ver, ahirette de iyilik ver.', 'Bakara, 201'),
-    ('Rabbim! İlmimi artır.', 'Tâhâ, 114'),
-    ('Şükrederseniz elbette size nimetimi artırırım.', 'İbrahim, 7'),
-  ];
-
   double _lat = 41.0082;
   double _lng = 28.9784;
   String _konumDurumu = 'İstanbul';
   bool _yukleniyor = false;
   bool _bildirimAktif = true;
   int _onceDakika = 0;
+  int _sozOfset = 0;
 
   late PrayerTimes _bugunVakitleri;
   late DateTime _sonrakiVakitZamani;
@@ -382,8 +374,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final gecenSn = DateTime.now().difference(_oncekiVakitZamani).inSeconds;
     final ilerleme =
         toplamSn > 0 ? (gecenSn / toplamSn).clamp(0.0, 1.0) : 0.0;
-    final gununIndex = DateTime.now().day % _gununSozleri.length;
-    final (soz, kaynak) = _gununSozleri[gununIndex];
+    final yilinGunu = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
+    final (soz, kaynak) = gununSozleri[(yilinGunu + _sozOfset) % gununSozleri.length];
 
     final vakitListesi = [
       (Prayer.fajr, 'İmsak', Icons.nights_stay_outlined, _bugunVakitleri.fajr),
@@ -556,6 +548,40 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.format_list_numbered),
+                  label: const Text('Esmaül Hüsna'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 1),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.calendar_month),
+                  label: const Text('Dini Günler'),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           ...List.generate(vakitListesi.length, (i) {
             final (vakit, ad, ikon, zaman) = vakitListesi[i];
@@ -632,6 +658,12 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const Spacer(),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Yeni söz göster',
+                      onPressed: () => setState(() => _sozOfset++),
+                      icon: const Icon(Icons.refresh, size: 18),
+                    ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       onPressed: () {
