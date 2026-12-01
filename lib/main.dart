@@ -1,121 +1,291 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'package:adhan/adhan.dart';
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:intl/intl.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const VakitApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class VakitApp extends StatelessWidget {
+  const VakitApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Vakit Rehberi',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF0F6B5B),
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const VakitlerEkrani(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class VakitlerEkrani extends StatefulWidget {
+  const VakitlerEkrani({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<VakitlerEkrani> createState() => _VakitlerEkraniState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _VakitlerEkraniState extends State<VakitlerEkrani> {
+  double _lat = 41.0082;
+  double _lng = 28.9784;
+  String _konumDurumu = 'Varsayılan konum (İstanbul)';
+  bool _yukleniyor = false;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+  late PrayerTimes _bugunVakitleri;
+  late DateTime _sonrakiVakitZamani;
+  late String _sonrakiVakitAdi;
+  Duration _kalanSure = Duration.zero;
+  Timer? _sayac;
+
+  @override
+  void initState() {
+    super.initState();
+    _vakitleriHesapla();
+    _konumuGuncelle();
+    _sayac = Timer.periodic(const Duration(seconds: 1), (_) {
+      _geriSayimiGuncelle();
     });
   }
 
   @override
+  void dispose() {
+    _sayac?.cancel();
+    super.dispose();
+  }
+
+  void _vakitleriHesapla() {
+    final coordinates = Coordinates(_lat, _lng);
+    final params = CalculationMethod.turkey.getParameters();
+    final today = PrayerTimes.today(coordinates, params);
+
+    final next = today.nextPrayer();
+    DateTime nextTime;
+    String nextName;
+
+    if (next == Prayer.none) {
+      final yarin = DateTime.now().add(const Duration(days: 1));
+      final yarinVakit = PrayerTimes(
+        coordinates,
+        DateComponents.from(yarin),
+        params,
+      );
+      nextTime = yarinVakit.fajr;
+      nextName = 'İmsak';
+    } else {
+      nextTime = today.timeForPrayer(next) ?? today.fajr;
+      nextName = _vakitAdi(next);
+    }
+
+    setState(() {
+      _bugunVakitleri = today;
+      _sonrakiVakitZamani = nextTime;
+      _sonrakiVakitAdi = nextName;
+      _kalanSure = nextTime.difference(DateTime.now());
+    });
+  }
+
+  void _geriSayimiGuncelle() {
+    final fark = _sonrakiVakitZamani.difference(DateTime.now());
+    if (fark.isNegative) {
+      _vakitleriHesapla();
+    } else {
+      setState(() {
+        _kalanSure = fark;
+      });
+    }
+  }
+
+  Future<void> _konumuGuncelle() async {
+    setState(() => _yukleniyor = true);
+    try {
+      final servisAcik = await Geolocator.isLocationServiceEnabled();
+      if (!servisAcik) {
+        setState(() => _konumDurumu = 'Konum servisi kapalı (İstanbul)');
+        return;
+      }
+
+      var izin = await Geolocator.checkPermission();
+      if (izin == LocationPermission.denied) {
+        izin = await Geolocator.requestPermission();
+      }
+
+      if (izin == LocationPermission.denied ||
+          izin == LocationPermission.deniedForever) {
+        setState(() => _konumDurumu = 'Konum izni yok (İstanbul)');
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition();
+      _lat = pos.latitude;
+      _lng = pos.longitude;
+      _konumDurumu =
+          'GPS: ${_lat.toStringAsFixed(3)}, ${_lng.toStringAsFixed(3)}';
+      _vakitleriHesapla();
+    } catch (_) {
+      setState(() => _konumDurumu = 'Konum alınamadı (İstanbul)');
+    } finally {
+      if (mounted) setState(() => _yukleniyor = false);
+    }
+  }
+
+  String _vakitAdi(Prayer prayer) {
+    switch (prayer) {
+      case Prayer.fajr:
+        return 'İmsak';
+      case Prayer.sunrise:
+        return 'Güneş';
+      case Prayer.dhuhr:
+        return 'Öğle';
+      case Prayer.asr:
+        return 'İkindi';
+      case Prayer.maghrib:
+        return 'Akşam';
+      case Prayer.isha:
+        return 'Yatsı';
+      case Prayer.none:
+        return 'İmsak';
+    }
+  }
+
+  String _sureFormatla(Duration d) {
+    final saat = d.inHours.toString().padLeft(2, '0');
+    final dakika = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final saniye = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$saat:$dakika:$saniye';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final saatFormat = DateFormat('HH:mm');
+    final cs = Theme.of(context).colorScheme;
+    final suAnki = _bugunVakitleri.currentPrayer();
+
+    final vakitListesi = [
+      (Prayer.fajr, 'İmsak', _bugunVakitleri.fajr),
+      (Prayer.sunrise, 'Güneş', _bugunVakitleri.sunrise),
+      (Prayer.dhuhr, 'Öğle', _bugunVakitleri.dhuhr),
+      (Prayer.asr, 'İkindi', _bugunVakitleri.asr),
+      (Prayer.maghrib, 'Akşam', _bugunVakitleri.maghrib),
+      (Prayer.isha, 'Yatsı', _bugunVakitleri.isha),
+    ];
+
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        title: const Text('Namaz Vakitleri'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            onPressed: _yukleniyor ? null : _konumuGuncelle,
+            icon: _yukleniyor
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            tooltip: 'Konumu güncelle',
+          ),
+        ],
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      body: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
           children: [
-            const Text('You have pushed the button this many times:'),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '$_sonrakiVakitAdi vaktine kalan',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: cs.onPrimaryContainer,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _sureFormatla(_kalanSure),
+                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: cs.onPrimaryContainer,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _konumDurumu,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onPrimaryContainer,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView.separated(
+                itemCount: vakitListesi.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final (vakit, ad, zaman) = vakitListesi[index];
+                  final aktif = vakit == suAnki;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: aktif
+                          ? cs.secondaryContainer
+                          : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          ad,
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: aktif
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                  ),
+                        ),
+                        Text(
+                          saatFormat.format(zaman),
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+              'Vakitler Türkiye / Diyanet hesaplama yöntemiyle cihazda hesaplanır.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
       ),
     );
   }
