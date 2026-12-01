@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,21 +31,27 @@ class _KuranEkraniState extends State<KuranEkrani> {
   String? _hata;
   String _arama = '';
   final Set<int> _tamamlananCuzler = {};
+  int? _sonSureNo;
+  String? _sonSureAd;
+  int _hatimHedefGun = 30;
 
   @override
   void initState() {
     super.initState();
     _sureleriYukle();
-    _hatimYukle();
+    _kayitlariYukle();
   }
 
-  Future<void> _hatimYukle() async {
+  Future<void> _kayitlariYukle() async {
     final prefs = await SharedPreferences.getInstance();
     final liste = prefs.getStringList('hatim_cuzler') ?? [];
     setState(() {
       _tamamlananCuzler
         ..clear()
         ..addAll(liste.map(int.parse));
+      _sonSureNo = prefs.getInt('son_sure_no');
+      _sonSureAd = prefs.getString('son_sure_ad');
+      _hatimHedefGun = prefs.getInt('hatim_hedef_gun') ?? 30;
     });
   }
 
@@ -102,6 +109,21 @@ class _KuranEkraniState extends State<KuranEkrani> {
     }
   }
 
+  Future<void> _sureAc(SureOzet s) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('son_sure_no', s.numara);
+    await prefs.setString('son_sure_ad', s.latinAd);
+    setState(() {
+      _sonSureNo = s.numara;
+      _sonSureAd = s.latinAd;
+    });
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SureDetayEkrani(sure: s)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -113,6 +135,9 @@ class _KuranEkraniState extends State<KuranEkrani> {
         )
         .toList();
     final hatimOran = _tamamlananCuzler.length / 30.0;
+    final kalanSayfa = (30 - _tamamlananCuzler.length) * 20;
+    final gunlukSayfa =
+        _hatimHedefGun > 0 ? (kalanSayfa / _hatimHedefGun).ceil() : 20;
 
     return DefaultTabController(
       length: 2,
@@ -122,7 +147,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
           centerTitle: true,
           bottom: const TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.menu_book), text: 'Sureler'),
+              Tab(icon: Icon(Icons.menu_book), text: 'Sureler (Sesli)'),
               Tab(icon: Icon(Icons.track_changes), text: 'Hatim (30 Cüz)'),
             ],
           ),
@@ -131,8 +156,53 @@ class _KuranEkraniState extends State<KuranEkrani> {
           children: [
             Column(
               children: [
+                if (_sonSureNo != null && _sonSureAd != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        final eslesen = _sureler.where(
+                          (e) => e.numara == _sonSureNo,
+                        );
+                        if (eslesen.isNotEmpty) _sureAc(eslesen.first);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.bookmark, color: Color(0xFFFFD54F)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Kaldığın Yer: $_sonSureNo. $_sonSureAd Suresi',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              color: Colors.white70,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: 'Sure adı veya numarası ara...',
@@ -192,7 +262,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    subtitle: Text('${s.ayetSayisi} ayet'),
+                                    subtitle: Text('${s.ayetSayisi} ayet • Sesli'),
                                     trailing: Text(
                                       s.arapcaAd,
                                       style: const TextStyle(
@@ -200,15 +270,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              SureDetayEkrani(sure: s),
-                                        ),
-                                      );
-                                    },
+                                    onTap: () => _sureAc(s),
                                   ),
                                 );
                               },
@@ -224,8 +286,8 @@ class _KuranEkraniState extends State<KuranEkrani> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [cs.primary, cs.secondary],
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
                       ),
                       borderRadius: BorderRadius.circular(18),
                     ),
@@ -237,6 +299,14 @@ class _KuranEkraniState extends State<KuranEkrani> {
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '$_hatimHedefGun günlük hedef için günde ~$gunlukSayfa sayfa',
+                          style: const TextStyle(
+                            color: Color(0xFFE8D5A3),
+                            fontSize: 13,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -252,7 +322,22 @@ class _KuranEkraniState extends State<KuranEkrani> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [15, 30, 60, 90].map((gun) {
+                      return ChoiceChip(
+                        label: Text('$gun Gün'),
+                        selected: _hatimHedefGun == gun,
+                        onSelected: (_) async {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setInt('hatim_hedef_gun', gun);
+                          setState(() => _hatimHedefGun = gun);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
                   Expanded(
                     child: GridView.builder(
                       gridDelegate:
@@ -327,15 +412,49 @@ class SureDetayEkrani extends StatefulWidget {
 }
 
 class _SureDetayEkraniState extends State<SureDetayEkrani> {
-  List<(int, String, String)> _ayetler = [];
+  final AudioPlayer _player = AudioPlayer();
+  List<(int, int, String, String)> _ayetler = [];
   bool _yukleniyor = true;
   String? _hata;
   double _yaziBoyutu = 24;
+  int? _calanGlobalNo;
 
   @override
   void initState() {
     super.initState();
     _yukle();
+    _player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _calanGlobalNo = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sesCalDurdur(int globalNo) async {
+    if (_calanGlobalNo == globalNo) {
+      await _player.stop();
+      setState(() => _calanGlobalNo = null);
+      return;
+    }
+    try {
+      setState(() => _calanGlobalNo = globalNo);
+      await _player.play(
+        UrlSource(
+          'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalNo.mp3',
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _calanGlobalNo = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ses oynatılamadı, interneti kontrol edin.')),
+        );
+      }
+    }
   }
 
   Future<void> _yukle() async {
@@ -353,9 +472,10 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
         final editions = json['data'] as List<dynamic>;
         final arapca = editions[0]['ayahs'] as List<dynamic>;
         final meal = editions[1]['ayahs'] as List<dynamic>;
-        final liste = <(int, String, String)>[];
+        final liste = <(int, int, String, String)>[];
         for (int i = 0; i < arapca.length; i++) {
           liste.add((
+            arapca[i]['number'] as int,
             arapca[i]['numberInSurah'] as int,
             arapca[i]['text'] as String,
             meal[i]['text'] as String,
@@ -419,27 +539,59 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                   itemCount: _ayetler.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, i) {
-                    final (no, ar, tr) = _ayetler[i];
-                    return Container(
+                    final (globalNo, no, ar, tr) = _ayetler[i];
+                    final caliyor = _calanGlobalNo == globalNo;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
+                        color: caliyor
+                            ? cs.primaryContainer
+                            : cs.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(16),
+                        border: caliyor
+                            ? Border.all(color: cs.primary, width: 1.5)
+                            : null,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 14,
+                                backgroundColor: cs.primary,
+                                child: Text(
+                                  '$no',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: cs.onPrimary,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton.filledTonal(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _sesCalDurdur(globalNo),
+                                icon: Icon(
+                                  caliyor ? Icons.stop : Icons.volume_up,
+                                ),
+                                tooltip: caliyor ? 'Durdur' : 'Dinle',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             ar,
                             textDirection: TextDirection.rtl,
                             style: TextStyle(
                               fontSize: _yaziBoyutu,
-                              height: 1.8,
+                              height: 1.85,
                             ),
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '$no. $tr',
+                            tr,
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyMedium

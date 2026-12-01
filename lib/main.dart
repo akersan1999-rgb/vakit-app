@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'ayarlar_ekrani.dart';
 import 'bildirim_servisi.dart';
 import 'camiler_ekrani.dart';
+import 'dualar_ekrani.dart';
 import 'kaza_ekrani.dart';
 import 'kible_ekrani.dart';
 import 'kuran_ekrani.dart';
-import 'zikir_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +53,7 @@ class _VakitAppState extends State<VakitApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Vakit Rehberi',
+      title: 'Huzur Vakti',
       debugShowCheckedModeBanner: false,
       themeMode: _temaModu,
       theme: ThemeData(
@@ -107,7 +108,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
             onTemaDegistir: widget.onTemaDegistir,
           ),
           const KuranEkrani(),
-          const ZikirEkrani(),
+          const DualarEkrani(),
           const KazaEkrani(),
           const KibleEkrani(),
         ],
@@ -125,8 +126,8 @@ class _AnaIskeletState extends State<AnaIskelet> {
             label: "Kur'an",
           ),
           NavigationDestination(
-            icon: Icon(Icons.fingerprint),
-            label: 'Zikir',
+            icon: Icon(Icons.volunteer_activism_outlined),
+            label: 'Dualar',
           ),
           NavigationDestination(
             icon: Icon(Icons.checklist),
@@ -170,7 +171,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
   double _lat = 41.0082;
   double _lng = 28.9784;
-  String _konumDurumu = 'Varsayılan konum (İstanbul)';
+  String _konumDurumu = 'İstanbul';
   bool _yukleniyor = false;
   bool _bildirimAktif = true;
   int _onceDakika = 0;
@@ -204,28 +205,35 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     setState(() {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 0;
+      _lat = prefs.getDouble('secili_lat') ?? _lat;
+      _lng = prefs.getDouble('secili_lng') ?? _lng;
+      _konumDurumu = prefs.getString('secili_sehir') ?? _konumDurumu;
     });
+    _vakitleriHesapla();
     await _bildirimleriGuncelle();
   }
 
-  Future<void> _bildirimleriGuncelle({bool mesajGoster = false}) async {
-    final sayi = await BildirimServisi.vakitleriPlanla(
+  Future<void> _bildirimleriGuncelle() async {
+    await BildirimServisi.vakitleriPlanla(
       lat: _lat,
       lng: _lng,
       onceDakika: _onceDakika,
       aktif: _bildirimAktif,
     );
-    if (mesajGoster && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _bildirimAktif
-                ? 'Önümüzdeki 3 gün için $sayi vakit bildirimi planlandı.'
-                : 'Vakit bildirimleri kapatıldı.',
-          ),
-        ),
-      );
-    }
+  }
+
+  Future<void> _manuelSehirSec(String ad, double lat, double lng) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('secili_lat', lat);
+    await prefs.setDouble('secili_lng', lng);
+    await prefs.setString('secili_sehir', ad);
+    setState(() {
+      _lat = lat;
+      _lng = lng;
+      _konumDurumu = ad;
+    });
+    _vakitleriHesapla();
+    await _bildirimleriGuncelle();
   }
 
   void _vakitleriHesapla() {
@@ -280,17 +288,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     setState(() => _yukleniyor = true);
     try {
       final servisAcik = await Geolocator.isLocationServiceEnabled();
-      if (!servisAcik) {
-        setState(() => _konumDurumu = 'Konum servisi kapalı (İstanbul)');
-        return;
-      }
+      if (!servisAcik) return;
       var izin = await Geolocator.checkPermission();
       if (izin == LocationPermission.denied) {
         izin = await Geolocator.requestPermission();
       }
       if (izin == LocationPermission.denied ||
           izin == LocationPermission.deniedForever) {
-        setState(() => _konumDurumu = 'Konum izni yok (İstanbul)');
         return;
       }
 
@@ -302,7 +306,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _vakitleriHesapla();
       await _bildirimleriGuncelle();
     } catch (_) {
-      setState(() => _konumDurumu = 'Konum alınamadı (İstanbul)');
     } finally {
       if (mounted) setState(() => _yukleniyor = false);
     }
@@ -343,84 +346,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     return '$gun ${aylar[(ay - 1).clamp(0, 11)]} $yil';
   }
 
-  void _bildirimAyarlariniAc() {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Bildirim Ayarları',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Vakit bildirimleri aktif'),
-                    value: _bildirimAktif,
-                    onChanged: (val) async {
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setBool('bildirim_aktif', val);
-                      setState(() => _bildirimAktif = val);
-                      setModalState(() {});
-                      await _bildirimleriGuncelle(mesajGoster: true);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('Ne zaman hatırlatsın?'),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [0, 5, 10, 15, 30].map((dk) {
-                      return ChoiceChip(
-                        label: Text(dk == 0 ? 'Tam vaktinde' : '$dk dk önce'),
-                        selected: _onceDakika == dk,
-                        onSelected: (_) async {
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setInt('bildirim_once_dk', dk);
-                          setState(() => _onceDakika = dk);
-                          setModalState(() {});
-                          await _bildirimleriGuncelle(mesajGoster: true);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        await BildirimServisi.testBildirimiPlanla();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                '5 saniye içinde test bildirimi gelecek.',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.notifications_active),
-                      label: const Text('Test Bildirimi Gönder (5 sn)'),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   String _vakitAdi(Prayer prayer) {
     switch (prayer) {
       case Prayer.fajr:
@@ -454,8 +379,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final suAnki = _bugunVakitleri.currentPrayer();
     final toplamSn =
         _sonrakiVakitZamani.difference(_oncekiVakitZamani).inSeconds;
-    final gecenSn =
-        DateTime.now().difference(_oncekiVakitZamani).inSeconds;
+    final gecenSn = DateTime.now().difference(_oncekiVakitZamani).inSeconds;
     final ilerleme =
         toplamSn > 0 ? (gecenSn / toplamSn).clamp(0.0, 1.0) : 0.0;
     final gununIndex = DateTime.now().day % _gununSozleri.length;
@@ -472,23 +396,26 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vakit Rehberi'),
+        title: const Text('Huzur Vakti'),
         centerTitle: true,
         leading: IconButton(
-          onPressed: widget.onTemaDegistir,
-          icon: Icon(widget.koyuMod ? Icons.light_mode : Icons.dark_mode),
-          tooltip: 'Tema değiştir',
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AyarlarEkrani(
+                  koyuMod: widget.koyuMod,
+                  onTemaDegistir: widget.onTemaDegistir,
+                  mevcutSehir: _konumDurumu,
+                  onSehirSecildi: _manuelSehirSec,
+                ),
+              ),
+            ).then((_) => _ayarlariYukleVePlanla());
+          },
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: 'Ayarlar & Hakkında',
         ),
         actions: [
-          IconButton(
-            onPressed: _bildirimAyarlariniAc,
-            icon: Icon(
-              _bildirimAktif
-                  ? Icons.notifications_active
-                  : Icons.notifications_off,
-            ),
-            tooltip: 'Bildirim ayarları',
-          ),
           IconButton(
             onPressed: _yukleniyor ? null : _konumuGuncelle,
             icon: _yukleniyor
@@ -498,7 +425,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.my_location),
-            tooltip: 'Konumu güncelle',
+            tooltip: 'GPS konumunu güncelle',
           ),
         ],
       ),
@@ -610,11 +537,21 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _bildirimAyarlariniAc,
-                  icon: const Icon(Icons.notifications_active_outlined),
-                  label: Text(
-                    _onceDakika == 0 ? 'Vaktinde' : '$_onceDakika dk önce',
-                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AyarlarEkrani(
+                          koyuMod: widget.koyuMod,
+                          onTemaDegistir: widget.onTemaDegistir,
+                          mevcutSehir: _konumDurumu,
+                          onSehirSecildi: _manuelSehirSec,
+                        ),
+                      ),
+                    ).then((_) => _ayarlariYukleVePlanla());
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Ayarlar'),
                 ),
               ),
             ],
@@ -685,7 +622,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.auto_awesome, size: 18, color: cs.primary),
+                    Icon(Icons.menu_book_rounded, size: 18, color: cs.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Günün Ayeti / Duası',
