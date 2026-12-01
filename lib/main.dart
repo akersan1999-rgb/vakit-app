@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
+import 'kaza_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,7 +27,46 @@ class VakitApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const VakitlerEkrani(),
+      home: const AnaIskelet(),
+    );
+  }
+}
+
+
+class AnaIskelet extends StatefulWidget {
+  const AnaIskelet({super.key});
+
+  @override
+  State<AnaIskelet> createState() => _AnaIskeletState();
+}
+
+class _AnaIskeletState extends State<AnaIskelet> {
+  int _seciliSekme = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _seciliSekme,
+        children: const [
+          VakitlerEkrani(),
+          KazaEkrani(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _seciliSekme,
+        onDestinationSelected: (i) => setState(() => _seciliSekme = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.access_time),
+            label: 'Vakitler',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.checklist),
+            label: 'Kaza Takibi',
+          ),
+        ],
+      ),
     );
   }
 }
