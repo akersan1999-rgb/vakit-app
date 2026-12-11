@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'icerik_servisi.dart';
+import 'paylasim_karti.dart';
 
 class EsmaVeGunlerEkrani extends StatefulWidget {
   final int baslangicSekme;
@@ -115,28 +117,14 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
     (99, 'الصبور', 'Es-Sabûr', 'Sonsuz sabır sahibi, kullarına mühlet veren.'),
   ];
 
-  static final _diniGunler = [
-    ('Miraç Kandili', DateTime(2027, 1, 4), '26 Receb 1448'),
-    ('Berat Kandili', DateTime(2027, 1, 22), '14 Şaban 1448'),
-    ('Ramazan Başlangıcı', DateTime(2027, 2, 8), '1 Ramazan 1448'),
-    ('Kadir Gecesi', DateTime(2027, 3, 5), '26 Ramazan 1448'),
-    ('Ramazan Bayramı (1. Gün)', DateTime(2027, 3, 9), '1 Şevval 1448'),
-    ('Kurban Bayramı (1. Gün)', DateTime(2027, 5, 16), '10 Zilhicce 1448'),
-    ('Hicri Yılbaşı', DateTime(2027, 6, 6), '1 Muharrem 1449'),
-    ('Aşure Günü', DateTime(2027, 6, 15), '10 Muharrem 1449'),
-    ('Mevlid Kandili', DateTime(2027, 8, 13), '11 Rebiülevvel 1449'),
-    ('Üç Ayların Başlangıcı', DateTime(2027, 11, 29), '1 Receb 1449'),
-    ('Regaib Kandili', DateTime(2027, 12, 2), '4 Receb 1449'),
-    ('Miraç Kandili', DateTime(2027, 12, 24), '26 Receb 1449'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final bugun = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-    final yaklasanlar = _diniGunler.where((g) => !g.$2.isBefore(bugun)).toList();
-    final siradaki = yaklasanlar.isNotEmpty ? yaklasanlar.first : _diniGunler.last;
-    final kalanGun = siradaki.$2.difference(bugun).inDays;
+    final gunler = IcerikServisi.diniGunler;
+    final yaklasanlar = gunler.where((g) => !g.tarih.isBefore(bugun)).toList();
+    final siradaki = yaklasanlar.isNotEmpty ? yaklasanlar.first : gunler.last;
+    final kalanGun = siradaki.tarih.difference(bugun).inDays;
 
     final filtreliEsma = _esmalar
         .where(
@@ -157,7 +145,7 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Esmaül Hüsna (99)'),
-              Tab(text: 'Dini Günler 2027'),
+              Tab(text: 'Dini Günler & Tebrik'),
             ],
           ),
         ),
@@ -232,13 +220,30 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                ar,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              const SizedBox(width: 6),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    ar,
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Kart olarak paylaş',
+                                    onPressed: () => paylasimKartiGoster(
+                                      context: context,
+                                      kategori: 'Esmaül Hüsna ($no/99)',
+                                      arapca: ar,
+                                      metin: '$tr — $anlam',
+                                      kaynak: 'Esmaül Hüsna',
+                                    ),
+                                    icon: const Icon(Icons.share, size: 17),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -268,7 +273,7 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        siradaki.$1,
+                        siradaki.ad,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 22,
@@ -286,16 +291,105 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${DateFormat('dd.MM.yyyy').format(siradaki.$2)}  •  ${siradaki.$3}',
+                        '${DateFormat('dd.MM.yyyy').format(siradaki.tarih)}  •  ${siradaki.hicri}',
                         style: const TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 14),
-                ..._diniGunler.map((g) {
-                  final fark = g.$2.difference(bugun).inDays;
+                Text(
+                  'Özel Gün & Gece Tebrik Kartları',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 112,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: IcerikServisi.ozelPaylasimlar.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (context, idx) {
+                      final p = IcerikServisi.ozelPaylasimlar[idx];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => paylasimKartiGoster(
+                          context: context,
+                          kategori: p.baslik,
+                          arapca: p.arapca,
+                          metin: p.mesaj,
+                          kaynak: p.altNot,
+                        ),
+                        child: Container(
+                          width: 210,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF0E4F40), Color(0xFF072D24)],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFC59B27).withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      p.altNot,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFFF6D97A),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.share,
+                                    size: 16,
+                                    color: Color(0xFFF6D97A),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                p.mesaj,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Dini Günler Takvimi',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                ...gunler.map((g) {
+                  final fark = g.tarih.difference(bugun).inDays;
                   final gecti = fark < 0;
+                  final kart = IcerikServisi.anahtarlaBul(g.paylasimAnahtar);
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(14),
@@ -320,14 +414,14 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                g.$1,
+                                g.ad,
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: gecti ? cs.outline : null,
                                 ),
                               ),
                               Text(
-                                '${DateFormat('dd.MM.yyyy').format(g.$2)} • ${g.$3}',
+                                '${DateFormat('dd.MM.yyyy').format(g.tarih)} • ${g.hicri}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -342,6 +436,21 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                             color: gecti ? cs.outline : cs.primary,
                           ),
                         ),
+                        if (kart != null) ...[
+                          const SizedBox(width: 4),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Tebrik kartı paylaş',
+                            onPressed: () => paylasimKartiGoster(
+                              context: context,
+                              kategori: kart.baslik,
+                              arapca: kart.arapca,
+                              metin: kart.mesaj,
+                              kaynak: kart.altNot,
+                            ),
+                            icon: const Icon(Icons.share, size: 18),
+                          ),
+                        ],
                       ],
                     ),
                   );

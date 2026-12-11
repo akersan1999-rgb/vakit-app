@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
 import 'guncelleme_servisi.dart';
+import 'kuran_ekrani.dart';
+import 'ozel_gun_tema.dart';
 import 'sehirler.dart';
 
 class AyarlarEkrani extends StatefulWidget {
@@ -26,6 +28,9 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   bool _bildirimAktif = true;
   int _onceDakika = 10;
   bool _ozelSes = true;
+  bool _sabitBildirim = true;
+  String _kariKodu = 'ar.alafasy';
+  String _temaOnizleme = 'oto';
 
   @override
   void initState() {
@@ -39,7 +44,108 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
       _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
+      _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? true;
+      _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
+      _temaOnizleme = prefs.getString('ozel_gun_tema_onizleme') ?? 'oto';
     });
+  }
+
+  static const _temaSecenekleri = [
+    ('oto', 'Otomatik (Takvime Göre Değişir)'),
+    ('ramazan', 'Ramazan-ı Şerif (Hilal & Fenerler)'),
+    ('kadir', 'Kadir Gecesi (Gece & Yıldızlar)'),
+    ('kandil', 'Kandil Gecesi (Altın Kandiller)'),
+    ('bayram', 'Ramazan / Kurban Bayramı (Bordo & Altın)'),
+    ('cuma', 'Hayırlı Cumalar (Zümrüt & Kubbe)'),
+  ];
+
+  String _temaAdiBul(String kod) {
+    return _temaSecenekleri
+        .firstWhere((e) => e.$1 == kod, orElse: () => _temaSecenekleri.first)
+        .$2;
+  }
+
+  void _ozelGunTemaSeciciGoster() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            child: Text(
+              'Özel Gün & Gece Atmosferi',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          ..._temaSecenekleri.map((t) {
+            final secili = t.$1 == _temaOnizleme;
+            return ListTile(
+              leading: Icon(
+                secili ? Icons.check_circle : Icons.nights_stay_outlined,
+                color: secili ? Theme.of(context).colorScheme.primary : null,
+              ),
+              title: Text(t.$2),
+              onTap: () async {
+                await OzelGunTemaStili.onizlemeKoduKaydet(t.$1);
+                if (mounted) setState(() => _temaOnizleme = t.$1);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  String _kariAdiBul(String kod) {
+    return kariler
+        .firstWhere((e) => e.$1 == kod, orElse: () => kariler.first)
+        .$2;
+  }
+
+  void _kariSeciciGoster() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            child: Text(
+              'Varsayılan Kur\'an Kârisi (Okuyucu)',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          ...kariler.map((k) {
+            final secili = k.$1 == _kariKodu;
+            return ListTile(
+              leading: Icon(
+                secili ? Icons.check_circle : Icons.record_voice_over_outlined,
+                color: secili ? Theme.of(context).colorScheme.primary : null,
+              ),
+              title: Text(k.$2),
+              onTap: () async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('kuran_kari_kodu', k.$1);
+                if (mounted) setState(() => _kariKodu = k.$1);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   @override
@@ -51,17 +157,37 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Görünüm', style: Theme.of(context).textTheme.titleSmall),
+          Text('Görünüm & Kur\'an', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),
           Card(
             elevation: 0,
             color: cs.surfaceContainerHighest,
-            child: SwitchListTile(
-              secondary: Icon(widget.koyuMod ? Icons.dark_mode : Icons.light_mode),
-              title: const Text('Koyu Tema'),
-              subtitle: const Text('Gece kullanımı için göz yormayan görünüm'),
-              value: widget.koyuMod,
-              onChanged: (_) => widget.onTemaDegistir(),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(widget.koyuMod ? Icons.dark_mode : Icons.light_mode),
+                  title: const Text('Koyu Tema'),
+                  subtitle: const Text('Gece kullanımı için göz yormayan görünüm'),
+                  value: widget.koyuMod,
+                  onChanged: (_) => widget.onTemaDegistir(),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.record_voice_over_outlined),
+                  title: const Text('Varsayılan Kur\'an Kârisi'),
+                  subtitle: Text(_kariAdiBul(_kariKodu)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _kariSeciciGoster,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.nights_stay_outlined),
+                  title: const Text('Özel Gün & Gece Görünümü'),
+                  subtitle: Text(_temaAdiBul(_temaOnizleme)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _ozelGunTemaSeciciGoster,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -114,6 +240,19 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('bildirim_ozel_ses', v);
                     setState(() => _ozelSes = v);
+                  },
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_clock_outlined),
+                  title: const Text('Kilit Ekranı & Sabit Vakit Çubuğu'),
+                  subtitle: const Text(
+                    'Kilit ekranında ve üst çubukta sıradaki vakti sessizce gösterir',
+                  ),
+                  value: _sabitBildirim,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('sabit_vakit_bildirimi', v);
+                    setState(() => _sabitBildirim = v);
                   },
                 ),
                 Padding(
@@ -213,7 +352,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     Icon(Icons.mosque, color: Color(0xFFFFD54F)),
                     SizedBox(width: 8),
                     Text(
-                      'Huzur Vakti  •  v1.1',
+                      'Huzur Vakti  •  v${GuncellemeServisi.mevcutSurum}',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -224,7 +363,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 ),
                 SizedBox(height: 10),
                 Text(
-                  'Tasarım ve Geliştirme: Ersan Ak',
+                  'Kurucu ve Düzenleyen: Aspar',
                   style: TextStyle(
                     color: Color(0xFFE8D5A3),
                     fontWeight: FontWeight.w600,
@@ -232,12 +371,12 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  'Bu uygulama; reklam baskısı olmadan, sade, hızlı ve güvenilir bir ibadet yardımcısı sunmak amacıyla Ersan Ak tarafından tasarlanmış ve geliştirilmiştir.',
+                  'Bu uygulama; reklam baskısı olmadan, sade, hızlı ve güvenilir bir ibadet yardımcısı sunmak amacıyla Aspar tarafından tasarlanmış ve geliştirilmiştir.',
                   style: TextStyle(color: Colors.white, height: 1.4),
                 ),
                 SizedBox(height: 10),
                 Text(
-                  'Vakitler Türkiye / Diyanet hesaplama yöntemiyle cihazınızda internetsiz hesaplanır. Konum bilginiz yalnızca vakit, kıble ve cami mesafesi için cihazda kullanılır.',
+                  'Vakitler Türkiye / Diyanet hesaplama yöntemiyle hesaplanır ve imsakiye internetten günlük olarak yenilenir. Konum bilginiz yalnızca vakit, kıble ve cami mesafesi için cihazda kullanılır.',
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],

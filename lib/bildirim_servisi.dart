@@ -11,17 +11,22 @@ class BildirimServisi {
 
   static const String _ozelKanalId = 'huzur_vakti_sesli_v2';
   static const String _sistemKanalId = 'huzur_vakti_sistem_v2';
+  static const String _sabitKanalId = 'huzur_vakti_sabit_v1';
+  static const int _sabitBildirimId = 777;
 
   static AndroidNotificationDetails _kanalDetay(bool ozelSes) {
     if (ozelSes) {
       return const AndroidNotificationDetails(
         _ozelKanalId,
         'Huzur Vakti Sesli Bildirimler',
-        channelDescription: 'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
+        channelDescription:
+            'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
+        icon: 'ic_stat_huzur',
         importance: Importance.max,
         priority: Priority.high,
         playSound: true,
         enableVibration: true,
+        visibility: NotificationVisibility.public,
         sound: RawResourceAndroidNotificationSound('ezan_bildirim'),
         audioAttributesUsage: AudioAttributesUsage.notification,
       );
@@ -29,11 +34,14 @@ class BildirimServisi {
     return const AndroidNotificationDetails(
       _sistemKanalId,
       'Namaz Vakti (Sistem Sesi)',
-      channelDescription: 'Telefonun varsayılan bildirim sesiyle vakit bildirimleri',
+      channelDescription:
+          'Telefonun varsayılan bildirim sesiyle vakit bildirimleri',
+      icon: 'ic_stat_huzur',
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
+      visibility: NotificationVisibility.public,
     );
   }
 
@@ -42,7 +50,7 @@ class BildirimServisi {
     tz.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
 
-    const androidAyar = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidAyar = AndroidInitializationSettings('@drawable/ic_stat_huzur');
     const ayarlar = InitializationSettings(android: androidAyar);
     await _plugin.initialize(settings: ayarlar);
 
@@ -55,7 +63,8 @@ class BildirimServisi {
       const AndroidNotificationChannel(
         _ozelKanalId,
         'Huzur Vakti Sesli Bildirimler',
-        description: 'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
+        description:
+            'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
         importance: Importance.max,
         playSound: true,
         enableVibration: true,
@@ -72,8 +81,64 @@ class BildirimServisi {
         enableVibration: true,
       ),
     );
+    await android?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _sabitKanalId,
+        'Kilit Ekranı Sabit Vakit Çubuğu',
+        description:
+            'Kilit ekranında ve bildirim çubuğunda sessiz sıradaki vakit göstergesi',
+        importance: Importance.low,
+        playSound: false,
+        enableVibration: false,
+        showBadge: false,
+      ),
+    );
 
     _baslatildi = true;
+  }
+
+  /// Kilit ekranında ve durum çubuğunda monokrom küçük hilal simgesiyle
+  /// sıradaki vakti ve günün vakit özetini sessizce gösterir.
+  static Future<void> sabitVakitBildirimiGuncelle({
+    required String sehir,
+    required String siradakiAd,
+    required String siradakiSaat,
+    required String kalanMetin,
+    required String ozetSatir,
+    required bool aktif,
+  }) async {
+    await baslat();
+    if (!aktif) {
+      await _plugin.cancel(id: _sabitBildirimId);
+      return;
+    }
+
+    const detay = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _sabitKanalId,
+        'Kilit Ekranı Sabit Vakit Çubuğu',
+        channelDescription:
+            'Kilit ekranında ve bildirim çubuğunda sessiz sıradaki vakit göstergesi',
+        icon: 'ic_stat_huzur',
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: true,
+        autoCancel: false,
+        onlyAlertOnce: true,
+        playSound: false,
+        enableVibration: false,
+        showWhen: false,
+        visibility: NotificationVisibility.public,
+        styleInformation: BigTextStyleInformation(''),
+      ),
+    );
+
+    await _plugin.show(
+      id: _sabitBildirimId,
+      title: '$siradakiAd $siradakiSaat  •  $kalanMetin  ($sehir)',
+      body: ozetSatir,
+      notificationDetails: detay,
+    );
   }
 
   static Future<void> testBildirimiPlanla({bool? ozelSes}) async {
@@ -101,7 +166,10 @@ class BildirimServisi {
     bool? ozelSes,
   }) async {
     await baslat();
-    await _plugin.cancelAll();
+    // Sabit kilit ekranı bildirimini (777) silmeden sadece planlı vakit alarmlarını temizle
+    for (int i = 100; i < 160; i++) {
+      await _plugin.cancel(id: i);
+    }
     if (!aktif) return 0;
 
     final prefs = await SharedPreferences.getInstance();
@@ -122,7 +190,6 @@ class BildirimServisi {
         params,
       );
 
-      // (vakitAdi, girisZamani, cikanVakit, girisBildirimiGonder)
       final liste = [
         ('İmsak', vakitler.fajr, 'Yatsı', true),
         ('Güneş', vakitler.sunrise, 'Sabah', false),
@@ -133,7 +200,6 @@ class BildirimServisi {
       ];
 
       for (final (ad, zaman, cikan, girisGonder) in liste) {
-        // 1) Vakit girişi bildirimi (tam vaktinde)
         if (girisGonder) {
           final tzGiris = tz.TZDateTime.from(zaman, tz.local);
           if (tzGiris.isAfter(simdi)) {
@@ -149,7 +215,6 @@ class BildirimServisi {
           }
         }
 
-        // 2) Vakit öncesi / çıkış uyarısı (5, 10, 15, 30 dk önce seçiliyse)
         if (onceDakika > 0) {
           final onceZaman = zaman.subtract(Duration(minutes: onceDakika));
           final tzOnce = tz.TZDateTime.from(onceZaman, tz.local);

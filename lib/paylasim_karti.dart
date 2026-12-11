@@ -54,14 +54,14 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
   static const _temalar = [
     (
       'Zümrüt & Altın',
-      [Color(0xFF0B5D4B), Color(0xFF052B23)],
+      [Color(0xFF0B5D4B), Color(0xFF04221B)],
       Color(0xFFF0C75E),
       Colors.white,
       Color(0xFFE8D5A3),
     ),
     (
       'Gece Laciverti',
-      [Color(0xFF14284B), Color(0xFF081226)],
+      [Color(0xFF14284B), Color(0xFF071124)],
       Color(0xFFE6C068),
       Colors.white,
       Color(0xFFC8D6F0),
@@ -72,6 +72,13 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
       Color(0xFF0B5D4B),
       Color(0xFF1E2A26),
       Color(0xFF5A4E3C),
+    ),
+    (
+      'Bordo & Altın',
+      [Color(0xFF4A1525), Color(0xFF210710)],
+      Color(0xFFF3CF7A),
+      Colors.white,
+      Color(0xFFE7C8CF),
     ),
   ];
 
@@ -91,9 +98,11 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
       );
       await file.writeAsBytes(byteData.buffer.asUint8List());
 
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: '"${widget.metin}" (${widget.kaynak}) — Huzur Vakti',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          text: '"${widget.metin}" (${widget.kaynak}) — Huzur Vakti',
+        ),
       );
     } catch (_) {
       if (mounted) {
@@ -134,6 +143,8 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
             children: List.generate(_temalar.length, (i) {
               return ChoiceChip(
                 label: Text(_temalar[i].$1),
@@ -194,7 +205,7 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                             style: TextStyle(
                               color: yaziRenk,
                               fontSize: 22,
-                              height: 1.8,
+                              height: 1.85,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -296,9 +307,9 @@ class _KartMotifPainter extends CustomPainter {
     canvas.drawCircle(c2, 24, p);
 
     final border = Paint()
-      ..color = renk.withValues(alpha: 0.25)
+      ..color = renk.withValues(alpha: 0.28)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.3;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(10, 10, size.width - 20, size.height - 20),

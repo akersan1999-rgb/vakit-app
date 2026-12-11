@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GuncellemeServisi {
-  static const int mevcutBuild = 2; // pubspec.yaml: 1.1.0+2
-  static const String mevcutSurum = '1.1.0';
+  static const int mevcutBuild = 3; // pubspec.yaml: 1.2.0+3
+  static const String mevcutSurum = '1.2.0';
   static const String versionJsonUrl =
       'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/version.json';
 
@@ -19,7 +19,6 @@ class GuncellemeServisi {
       if (!manuel) {
         final sonKontrol = prefs.getInt('son_guncelleme_kontrol') ?? 0;
         final simdi = DateTime.now().millisecondsSinceEpoch;
-        // Otomatik kontrolde 6 saatte bir sor
         if (simdi - sonKontrol < const Duration(hours: 6).inMilliseconds) {
           return;
         }
@@ -42,7 +41,8 @@ class GuncellemeServisi {
       final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final yeniBuild = (data['build'] as num?)?.toInt() ?? 0;
       final yeniSurum = (data['version'] as String?) ?? '';
-      final notlar = (data['notes'] as String?) ?? 'Yeni özellikler ve iyileştirmeler hazır.';
+      final notlar =
+          (data['notes'] as String?) ?? 'Yeni özellikler ve iyileştirmeler hazır.';
       final indirUrl = (data['url'] as String?) ??
           'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/indir.html';
 
@@ -57,9 +57,7 @@ class GuncellemeServisi {
               children: [
                 const Icon(Icons.system_update, color: Color(0xFF0B5D4B)),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Yeni Güncelleme (v$yeniSurum)'),
-                ),
+                Expanded(child: Text('Yeni Güncelleme (v$yeniSurum)')),
               ],
             ),
             content: Column(
@@ -100,9 +98,7 @@ class GuncellemeServisi {
         );
       } else if (manuel) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Uygulamanız güncel (v$mevcutSurum).'),
-          ),
+          const SnackBar(content: Text('Uygulamanız güncel (v$mevcutSurum).')),
         );
       }
     } catch (_) {

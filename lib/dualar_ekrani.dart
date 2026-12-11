@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'icerik_servisi.dart';
 import 'paylasim_karti.dart';
 
 class DuaItem {
@@ -32,7 +34,7 @@ class DualarEkrani extends StatefulWidget {
 
 class _DualarEkraniState extends State<DualarEkrani> {
   static const _dualar = [
-    // NAMAZ
+    // NAMAZ (8)
     DuaItem(
       id: 'subhaneke',
       kategori: 'Namaz',
@@ -50,6 +52,24 @@ class _DualarEkraniState extends State<DualarEkrani> {
       okunus: 'Ettehiyyâtü lillâhi vessalevâtü vettayyibât. Esselâmü aleyke eyyühen-nebiyyü ve rahmetullâhi ve berekâtüh. Esselâmü aleynâ ve alâ ibâdillâhis-sâlihîn. Eşhedü en lâ ilâhe illallâh ve eşhedü enne Muhammeden abdühû ve rasûlüh.',
       anlam: 'Her türlü saygı, dualar ve güzel sözler Allah\'a mahsustur. Ey Peygamber! Allah\'ın selamı, rahmeti ve bereketi senin üzerine olsun. Selam bize ve Allah\'ın salih kullarına olsun.',
       kaynak: 'Buhârî, Ezân 148',
+    ),
+    DuaItem(
+      id: 'salli',
+      kategori: 'Namaz',
+      baslik: 'Allâhümme Salli Duası',
+      arapca: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+      okunus: 'Allâhümme salli alâ Muhammedin ve alâ âli Muhammed, kemâ salleyte alâ İbrâhîme ve alâ âli İbrâhîm, inneke hamîdün mecîd.',
+      anlam: 'Allah\'ım! Hz. İbrâhim\'e ve ailesine rahmet ettiğin gibi, Hz. Muhammed\'e ve ailesine de rahmet eyle. Şüphesiz Sen övgüye layık ve şanı yüce olansın.',
+      kaynak: 'Buhârî, Enbiyâ 10',
+    ),
+    DuaItem(
+      id: 'barik',
+      kategori: 'Namaz',
+      baslik: 'Allâhümme Bârik Duası',
+      arapca: 'اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+      okunus: 'Allâhümme bârik alâ Muhammedin ve alâ âli Muhammed, kemâ bârekte alâ İbrâhîme ve alâ âli İbrâhîm, inneke hamîdün mecîd.',
+      anlam: 'Allah\'ım! Hz. İbrâhim\'i ve ailesini mübarek kıldığın gibi, Hz. Muhammed\'i ve ailesini de mübarek kıl. Şüphesiz Sen övgüye layık ve şanı yüce olansın.',
+      kaynak: 'Buhârî, Enbiyâ 10',
     ),
     DuaItem(
       id: 'rabbena',
@@ -70,6 +90,15 @@ class _DualarEkraniState extends State<DualarEkrani> {
       kaynak: 'İbrâhîm, 41',
     ),
     DuaItem(
+      id: 'kunut',
+      kategori: 'Namaz',
+      baslik: 'Kunut Duaları (Vitir Namazı)',
+      arapca: 'اللَّهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنَسْتَهْدِيكَ وَنُؤْمِنُ بِكَ وَنَتُوبُ إِلَيْكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ كُلَّهُ نَشْكُرُكَ وَلَا نَكْفُرُكَ',
+      okunus: 'Allâhümme innâ nesteînüke ve nestağfirüke ve nestehdîk, ve nü\'minü bike ve netûbü ileyke ve netevekkelü aleyk, ve nüsnî aleykel-hayra küllehû neşkürüke velâ nekfürük...',
+      anlam: 'Allah\'ım! Senden yardım, bağışlanma ve hidayet dileriz. Sana iman eder, Sana tövbe eder ve Sana tevekkül ederiz. Bütün hayırlarla Seni över, Sana şükrederiz.',
+      kaynak: 'Vitir Namazı Duası',
+    ),
+    DuaItem(
       id: 'namaz_sonrasi',
       kategori: 'Namaz',
       baslik: 'Namaz Sonrası Selâm Duası',
@@ -78,7 +107,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Allah\'ım! Selam Sensin, esenlik ve huzur Sendendir. Ey celâl ve ikram sahibi, Sen ne yücesin!',
       kaynak: 'Müslim, Mesâcid 135',
     ),
-    // SABAH-AKŞAM
+    // SABAH-AKŞAM (5)
     DuaItem(
       id: 'sabah',
       kategori: 'Sabah-Akşam',
@@ -94,7 +123,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       baslik: 'Seyyidü\'l-İstiğfar',
       arapca: 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ خَلَقْتَنِي وَأَنَا عَبْدُكَ وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
       okunus: 'Allâhümme ente rabbî lâ ilâhe illâ ente halaktenî ve ene abdüke ve ene alâ ahdike ve va\'dike mesteta\'tü, eûzü bike min şerri mâ sana\'tü, ebûü leke bi-ni\'metike aleyye ve ebûü bi-zenbî fağfirlî fe-innehû lâ yağfiruz-zünûbe illâ ente.',
-      anlam: 'Allah\'ım! Sen benim Rabbimsin, Senden başka ilah yoktur. Beni Sen yarattın ve ben Senin kulunum. Gücüm yettiğince Sana verdiğim sözde duruyorum. İşlediğim kötülüklerden Sana sığınırım. Nimetini itiraf ediyor, günahımı da ikrar ediyorum; beni bağışla, günahları ancak Sen bağışlarsın.',
+      anlam: 'Allah\'ım! Sen benim Rabbimsin, Senden başka ilah yoktur. Beni Sen yarattın ve ben Senin kulunum. İşlediğim kötülüklerden Sana sığınırım; beni bağışla, günahları ancak Sen bağışlarsın.',
       kaynak: 'Buhârî, Deavât 2',
     ),
     DuaItem(
@@ -124,7 +153,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Allah\'ım! Senin adınla ölür (uyur) ve Senin adınla dirilirim (uyanırım).',
       kaynak: 'Buhârî, Deavât 7',
     ),
-    // ŞİFA & HUZUR
+    // ŞİFA & HUZUR (5)
     DuaItem(
       id: 'sifa',
       kategori: 'Şifa & Huzur',
@@ -170,10 +199,10 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Ey kalpleri hâlden hâle çeviren Allah\'ım! Kalbimi dinin üzere sabit kıl.',
       kaynak: 'Tirmizî, Kader 7',
     ),
-    // RIZIK & İLİM
+    // RIZIK & BAŞARI (5)
     DuaItem(
       id: 'ilim',
-      kategori: 'Rızık & İlim',
+      kategori: 'Rızık & Başarı',
       baslik: 'İlim ve Hikmet Duası',
       arapca: 'رَبِّ زِدْنِي عِلْمًا',
       okunus: 'Rabbi zidnî ilmen.',
@@ -182,7 +211,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'helal_rizik',
-      kategori: 'Rızık & İlim',
+      kategori: 'Rızık & Başarı',
       baslik: 'Helâl Rızık ve Borçtan Kurtulma Duası',
       arapca: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ',
       okunus: 'Allâhümmekfinî bi-helâlike an harâmike ve ağninî bi-fadlike ammen sivâk.',
@@ -191,7 +220,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'sinav_is',
-      kategori: 'Rızık & İlim',
+      kategori: 'Rızık & Başarı',
       baslik: 'Sınav ve İş Başlangıcı Duası',
       arapca: 'رَبِّ يَسِّرْ وَلَا تُعَسِّرْ رَبِّ تَمِّمْ بِالْخَيْرِ',
       okunus: 'Rabbi yessir velâ tüassir, rabbi temmim bil-hayr.',
@@ -200,14 +229,23 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'bereket',
-      kategori: 'Rızık & İlim',
+      kategori: 'Rızık & Başarı',
       baslik: 'Faydalı İlim ve Bereket Duası',
       arapca: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا وَرِزْقًا طَيِّبًا وَعَمَلًا مُتَقَبَّلًا',
       okunus: 'Allâhümme innî es\'elüke ilmen nâfian ve rızkan tayyiben ve amelen mütekabbelâ.',
       anlam: 'Allah\'ım! Senden faydalı ilim, temiz ve helâl rızık ve kabul olunmuş amel isterim.',
       kaynak: 'İbn Mâce, İkâme 32',
     ),
-    // AİLE & HAYAT
+    DuaItem(
+      id: 'hayir_kapisi',
+      kategori: 'Rızık & Başarı',
+      baslik: 'Hayırlı İş ve Giriş-Çıkış Duası',
+      arapca: 'رَبِّ أَدْخِلْنِي مُدْخَلَ صِدْقٍ وَأَخْرِجْنِي مُخْرَجَ صِدْقٍ وَاجْعَلْ لِي مِنْ لَدُنْكَ سُلْطَانًا نَصِيرًا',
+      okunus: 'Rabbi edhılnî müdhale sıdkın ve ahricnî muhrace sıdkın vec\'al lî min ledünke sultânen nasîrâ.',
+      anlam: 'Rabbim! Gireceğim yere doğrulukla girmemi, çıkacağım yerden doğrulukla çıkmamı sağla ve katından bana yardımcı bir güç ver.',
+      kaynak: 'İsrâ, 80',
+    ),
+    // AİLE & HAYAT (4)
     DuaItem(
       id: 'anne_baba',
       kategori: 'Aile & Hayat',
@@ -235,7 +273,118 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Allah\'ın adıyla girdik, Allah\'ın adıyla çıktık ve yalnızca Rabbimize tevekkül ettik.',
       kaynak: 'Ebû Dâvûd, Edeb 112',
     ),
-    // YOLCULUK
+    DuaItem(
+      id: 'yemek_duasi',
+      kategori: 'Aile & Hayat',
+      baslik: 'Yemek Sonrası Şükür Duası',
+      arapca: 'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ',
+      okunus: 'Elhamdülillâhillezî et\'amenâ ve sekânâ ve cealenâ müslimîn.',
+      anlam: 'Bizi yediren, içiren ve bizi Müslümanlardan kılan Allah\'a hamd olsun.',
+      kaynak: 'Ebû Dâvûd, Et\'ime 52',
+    ),
+    // RAMAZAN & İFTAR (4)
+    DuaItem(
+      id: 'iftar_duasi',
+      kategori: 'Ramazan & İftar',
+      baslik: 'İftar Duası',
+      arapca: 'اللَّهُمَّ لَكَ صُمْتُ وَبِكَ آمَنْتُ وَعَلَيْكَ تَوَكَّلْتُ وَعَلَى رِزْقِكَ أَفْطَرْتُ',
+      okunus: 'Allâhümme leke sumtü ve bike âmentü ve aleyke tevekkeltü ve alâ rızkıke eftartü.',
+      anlam: 'Allah\'ım! Senin rızan için oruç tuttum, Sana inandım, Sana güvendim ve Senin verdiğin rızıkla orucumu açtım.',
+      kaynak: 'Ebû Dâvûd, Sıyâm 22',
+    ),
+    DuaItem(
+      id: 'iftar_susuzluk',
+      kategori: 'Ramazan & İftar',
+      baslik: 'İftar Sonrası Bereket Duası',
+      arapca: 'ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ',
+      okunus: 'Zehebez-zameü vebtelletil-urûku ve sebetel-ecru inşâallâh.',
+      anlam: 'Susuzluk gitti, damarlar ıslandı ve inşallah orucun mükâfatı sabit oldu.',
+      kaynak: 'Ebû Dâvûd, Sıyâm 22',
+    ),
+    DuaItem(
+      id: 'kadir_gecesi',
+      kategori: 'Ramazan & İftar',
+      baslik: 'Kadir Gecesi Duası',
+      arapca: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي',
+      okunus: 'Allâhümme inneke afüvvün tühıbbül-afve fa\'fü annî.',
+      anlam: 'Allah\'ım! Şüphesiz Sen çok affedicisin, affetmeyi seversin; beni de affet.',
+      kaynak: 'Tirmizî, Deavât 84',
+    ),
+    DuaItem(
+      id: 'sahur_niyet',
+      kategori: 'Ramazan & İftar',
+      baslik: 'Oruç Niyeti (Sahur)',
+      arapca: 'نَوَيْتُ أَنْ أَصُومَ غَدًا لِلَّهِ تَعَالَى مِنْ شَهْرِ رَمَضَانَ',
+      okunus: 'Niyet ettim Allah rızası için yarınki Ramazan orucunu tutmaya.',
+      anlam: 'Yalnızca Allah rızası için Ramazan orucuna kalben ve dil ile niyet ettim.',
+      kaynak: 'Ramazan Niyeti',
+    ),
+    // CUMA & KANDİL (3)
+    DuaItem(
+      id: 'uc_aylar',
+      kategori: 'Cuma & Kandil',
+      baslik: 'Üç Aylar Bereket Duası',
+      arapca: 'اللَّهُمَّ بَارِكْ لَنَا فِي رَجَبَ وَشَعْبَانَ وَبَلِّغْنَا رَمَضَانَ',
+      okunus: 'Allâhümme bârik lenâ fî Recebe ve Şa\'bâne ve belliğnâ Ramazân.',
+      anlam: 'Allah\'ım! Receb ve Şaban aylarını bizim için mübarek kıl ve bizi Ramazan\'a ulaştır.',
+      kaynak: 'Ahmed b. Hanbel, I, 259',
+    ),
+    DuaItem(
+      id: 'cuma_duasi',
+      kategori: 'Cuma & Kandil',
+      baslik: 'Cuma Günü Huzur ve Hidayet Duası',
+      arapca: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',
+      okunus: 'Allâhümme innî es\'elükel-hüdâ vet-tükâ vel-afâfe vel-ğınâ.',
+      anlam: 'Allah\'ım! Senden hidayet, takva, iffet ve gönül zenginliği isterim.',
+      kaynak: 'Müslim, Zikir 72',
+    ),
+    DuaItem(
+      id: 'berat_kandil',
+      kategori: 'Cuma & Kandil',
+      baslik: 'Kandil Gecesi Mağfiret Duası',
+      arapca: 'اللَّهُمَّ إِنِّي أَعُوذُ بِرِضَاكَ مِنْ سَخَطِكَ وَبِمُعَافَاتِكَ مِنْ عُقُوبَتِكَ',
+      okunus: 'Allâhümme innî eûzü bi-rızâke min sehatike ve bi-muâfâtike min ukûbetik.',
+      anlam: 'Allah\'ım! Gazabından rızana, cezandan affına ve Senden yine Sana sığınırım.',
+      kaynak: 'Müslim, Salât 222',
+    ),
+    // TÖVBE & SALAVAT (4)
+    DuaItem(
+      id: 'salavat_serife',
+      kategori: 'Tövbe & Salavat',
+      baslik: 'Salavat-ı Şerife',
+      arapca: 'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ',
+      okunus: 'Allâhümme salli alâ seyyidinâ Muhammedin ve alâ âli seyyidinâ Muhammed.',
+      anlam: 'Allah\'ım! Efendimiz Hz. Muhammed\'e ve ailesine salât ve selam eyle.',
+      kaynak: 'Ahzâb, 56',
+    ),
+    DuaItem(
+      id: 'hz_adem_tovbe',
+      kategori: 'Tövbe & Salavat',
+      baslik: 'Hz. Âdem\'in Tövbe Duası',
+      arapca: 'رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ',
+      okunus: 'Rabbenâ zalemnâ enfüsenâ ve in lem tağfir lenâ ve terhamnâ lenekûnenne minel-hâsirîn.',
+      anlam: 'Rabbimiz! Biz kendimize zulmettik. Eğer bizi bağışlamaz ve bize merhamet etmezsen, mutlaka ziyana uğrayanlardan oluruz.',
+      kaynak: 'A\'râf, 23',
+    ),
+    DuaItem(
+      id: 'istigfar_kisa',
+      kategori: 'Tövbe & Salavat',
+      baslik: 'Kapsamlı İstiğfar Duası',
+      arapca: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ',
+      okunus: 'Estağfirullâhel-azîmellezî lâ ilâhe illâ hüvel-hayyel-kayyûme ve etûbü ileyh.',
+      anlam: 'Kendisinden başka ilah olmayan, daima diri ve her şeyi ayakta tutan yüce Allah\'tan bağışlanma diler ve O\'na tövbe ederim.',
+      kaynak: 'Ebû Dâvûd, Vitir 26',
+    ),
+    DuaItem(
+      id: 'salat_tuncina',
+      kategori: 'Tövbe & Salavat',
+      baslik: 'Salât-ı Münciye (Tüncînâ)',
+      arapca: 'اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ صَلَاةً تُنْجِينَا بِهَا مِنْ جَمِيعِ الْأَهْوَالِ وَالْآفَاتِ وَتَقْضِي لَنَا بِهَا جَمِيعَ الْحَاجَاتِ',
+      okunus: 'Allâhümme salli alâ seyyidinâ Muhammedin salâten tüncînâ bihâ min cemîil-ehvâli vel-âfât, ve takdî lenâ bihâ cemîal-hâcât...',
+      anlam: 'Allah\'ım! Efendimiz Muhammed\'e öyle bir rahmet eyle ki, onunla bizi bütün korku ve afetlerden kurtarasın, tüm ihtiyaçlarımızı gideresin.',
+      kaynak: 'Geleneksel Salavat',
+    ),
+    // YOLCULUK (3)
     DuaItem(
       id: 'yolculuk',
       kategori: 'Yolculuk',
@@ -254,9 +403,18 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Allah\'ın adıyla çıkıyorum, Allah\'a tevekkül ettim. Güç ve kuvvet ancak Allah\'tandır.',
       kaynak: 'Ebû Dâvûd, Edeb 112',
     ),
+    DuaItem(
+      id: 'yolculuk_donus',
+      kategori: 'Yolculuk',
+      baslik: 'Yolculuktan Dönüş Duası',
+      arapca: 'آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ',
+      okunus: 'Âyibûne tâibûne âbidûne li-rabbinâ hâmidûn.',
+      anlam: 'Tövbe ederek, kulluk ederek ve Rabbimize hamd ederek dönüyoruz.',
+      kaynak: 'Müslim, Hac 425',
+    ),
   ];
 
-  static const _hazirZikirler = [
+  static const _varsayilanZikirler = [
     ('Sübhanallah', 33),
     ('Elhamdülillah', 33),
     ('Allahu Ekber', 33),
@@ -266,7 +424,9 @@ class _DualarEkraniState extends State<DualarEkrani> {
   ];
 
   final Set<String> _favoriler = {};
+  List<(String, int)> _zikirler = List.of(_varsayilanZikirler);
   String _seciliKategori = 'Tümü';
+  String _arama = '';
 
   int _seciliZikir = 0;
   int _sayac = 0;
@@ -283,10 +443,22 @@ class _DualarEkraniState extends State<DualarEkrani> {
 
   Future<void> _yukle() async {
     final prefs = await SharedPreferences.getInstance();
+    final ozelJson = prefs.getString('ozel_zikirler');
+    final liste = List<(String, int)>.of(_varsayilanZikirler);
+    if (ozelJson != null) {
+      try {
+        for (final e in jsonDecode(ozelJson) as List) {
+          final m = e as Map<String, dynamic>;
+          liste.add((m['ad'] as String, m['hedef'] as int));
+        }
+      } catch (_) {}
+    }
+
     setState(() {
       _favoriler
         ..clear()
         ..addAll(prefs.getStringList('favori_dualar') ?? []);
+      _zikirler = liste;
       _sayac = prefs.getInt('zikir_sayac') ?? 0;
       _toplam = prefs.getInt('zikir_toplam') ?? 0;
       _sesAcik = prefs.getBool('zikir_ses') ?? true;
@@ -314,8 +486,67 @@ class _DualarEkraniState extends State<DualarEkrani> {
     await prefs.setBool('zikir_titresim', _titresimAcik);
   }
 
+  Future<void> _ozelZikirEkle() async {
+    final adCtrl = TextEditingController();
+    final hedefCtrl = TextEditingController(text: '33');
+    final sonuc = await showDialog<(String, int)>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Özel Zikir Ekle'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: adCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Zikir Adı',
+                hintText: 'Örn: Yâ Latîf',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: hedefCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Hedef Sayısı',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final ad = adCtrl.text.trim();
+              final hedef = int.tryParse(hedefCtrl.text.trim()) ?? 33;
+              if (ad.isNotEmpty && hedef > 0) {
+                Navigator.pop(ctx, (ad, hedef));
+              }
+            },
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+    if (sonuc == null) return;
+    setState(() {
+      _zikirler.add(sonuc);
+      _seciliZikir = _zikirler.length - 1;
+      _sayac = 0;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final ozeller = _zikirler.skip(_varsayilanZikirler.length).map((z) => {'ad': z.$1, 'hedef': z.$2}).toList();
+    await prefs.setString('ozel_zikirler', jsonEncode(ozeller));
+    await _zikirKaydet();
+  }
+
   Future<void> _zikirArtir() async {
-    final hedef = _hazirZikirler[_seciliZikir].$2;
+    final hedef = _zikirler[_seciliZikir].$2;
     setState(() {
       _sayac++;
       _toplam++;
@@ -343,17 +574,47 @@ class _DualarEkraniState extends State<DualarEkrani> {
       'Namaz',
       'Sabah-Akşam',
       'Şifa & Huzur',
-      'Rızık & İlim',
+      'Rızık & Başarı',
       'Aile & Hayat',
+      'Ramazan & İftar',
+      'Cuma & Kandil',
+      'Tövbe & Salavat',
       'Yolculuk',
+      if (IcerikServisi.hisnDualar.isNotEmpty) "Hisnü'l-Müslim",
     ];
-    final filtreliDualar = _dualar.where((d) {
-      if (_seciliKategori == 'Tümü') return true;
-      if (_seciliKategori == 'Favoriler') return _favoriler.contains(d.id);
-      return d.kategori == _seciliKategori;
+    final mevcutIdler = _dualar.map((e) => e.id).toSet();
+    final uzaklar = [...IcerikServisi.ekDualar, ...IcerikServisi.hisnDualar];
+    final tumDualar = [
+      ..._dualar,
+      ...uzaklar
+          .where((u) => mevcutIdler.add(u.id))
+          .map(
+            (u) => DuaItem(
+              id: u.id,
+              kategori: u.kategori,
+              baslik: u.baslik,
+              arapca: u.arapca,
+              okunus: u.okunus,
+              anlam: u.anlam,
+              kaynak: u.kaynak,
+            ),
+          ),
+    ];
+    final q = _arama.trim().toLowerCase();
+    final filtreliDualar = tumDualar.where((d) {
+      final katUygun = _seciliKategori == 'Tümü'
+          ? true
+          : (_seciliKategori == 'Favoriler'
+              ? _favoriler.contains(d.id)
+              : d.kategori == _seciliKategori);
+      if (!katUygun) return false;
+      if (q.isEmpty) return true;
+      return d.baslik.toLowerCase().contains(q) ||
+          d.anlam.toLowerCase().contains(q) ||
+          d.okunus.toLowerCase().contains(q);
     }).toList();
 
-    final (zAd, hedef) = _hazirZikirler[_seciliZikir];
+    final (zAd, hedef) = _zikirler[_seciliZikir.clamp(0, _zikirler.length - 1)];
     final ilerleme = ((_sayac % hedef) / hedef).clamp(0.0, 1.0);
     final tur = _sayac ~/ hedef;
 
@@ -363,10 +624,28 @@ class _DualarEkraniState extends State<DualarEkrani> {
         appBar: AppBar(
           title: const Text('Dualar & Zikirmatik'),
           centerTitle: true,
-          bottom: const TabBar(
+          actions: [
+            IconButton(
+              tooltip: 'Duaları internetten güncelle',
+              onPressed: () async {
+                await IcerikServisi.guncelle(zorla: true);
+                if (mounted) {
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('İçerikler kontrol edildi.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+          bottom: TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.menu_book_outlined), text: 'Dualar (24)'),
-              Tab(icon: Icon(Icons.fingerprint), text: 'Zikirmatik'),
+              Tab(
+                icon: const Icon(Icons.menu_book_outlined),
+                text: 'Dualar (${tumDualar.length})',
+              ),
+              const Tab(icon: Icon(Icons.fingerprint), text: 'Zikirmatik'),
             ],
           ),
         ),
@@ -374,9 +653,23 @@ class _DualarEkraniState extends State<DualarEkrani> {
           children: [
             Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Dua başlığı veya anlamı ara...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _arama = v),
+                  ),
+                ),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                   child: Row(
                     children: kategoriler.map((k) {
                       return Padding(
@@ -392,7 +685,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
                 ),
                 Expanded(
                   child: filtreliDualar.isEmpty
-                      ? const Center(child: Text('Bu kategoride henüz dua yok.'))
+                      ? const Center(child: Text('Aramanıza uygun dua bulunamadı.'))
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: filtreliDualar.length,
@@ -464,23 +757,27 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    d.arapca,
-                                    textDirection: TextDirection.rtl,
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      height: 1.75,
+                                  if (d.arapca.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      d.arapca,
+                                      textDirection: TextDirection.rtl,
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        height: 1.75,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    d.okunus,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontStyle: FontStyle.italic),
-                                  ),
+                                  ],
+                                  if (d.okunus.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      d.okunus,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(fontStyle: FontStyle.italic),
+                                    ),
+                                  ],
                                   const SizedBox(height: 6),
                                   Text(d.anlam),
                                   const SizedBox(height: 6),
@@ -503,23 +800,30 @@ class _DualarEkraniState extends State<DualarEkrani> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: List.generate(_hazirZikirler.length, (i) {
-                        final (ad, h) = _hazirZikirler[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text('$ad ($h)'),
-                            selected: _seciliZikir == i,
-                            onSelected: (_) {
-                              setState(() {
-                                _seciliZikir = i;
-                                _sayac = 0;
-                              });
-                              _zikirKaydet();
-                            },
-                          ),
-                        );
-                      }),
+                      children: [
+                        ...List.generate(_zikirler.length, (i) {
+                          final (ad, h) = _zikirler[i];
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('$ad ($h)'),
+                              selected: _seciliZikir == i,
+                              onSelected: (_) {
+                                setState(() {
+                                  _seciliZikir = i;
+                                  _sayac = 0;
+                                });
+                                _zikirKaydet();
+                              },
+                            ),
+                          );
+                        }),
+                        ActionChip(
+                          avatar: const Icon(Icons.add, size: 18),
+                          label: const Text('Özel Zikir'),
+                          onPressed: _ozelZikirEkle,
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
