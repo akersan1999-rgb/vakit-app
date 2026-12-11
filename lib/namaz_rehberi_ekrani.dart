@@ -82,8 +82,38 @@ class _NafileBilgi {
   });
 }
 
-class NamazRehberiEkrani extends StatelessWidget {
+class NamazRehberiEkrani extends StatefulWidget {
   const NamazRehberiEkrani({super.key});
+
+  @override
+  State<NamazRehberiEkrani> createState() => _NamazRehberiEkraniState();
+}
+
+class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
+  bool _kadinModu = false;
+
+  static String _kadinNamazAciklama(int no, String varsayilan) {
+    switch (no) {
+      case 1:
+        return 'Abdestli ve tesettüre uygun şekilde kıbleye dönülür, ayaklar hafifçe bitişik tutulur. Kalben niyet edilir (dil ile söylemek sünnettir).';
+      case 2:
+        return 'Hanımlar ellerini parmak uçları omuz hizasına gelecek şekilde, avuç içleri kıbleye dönük olarak kaldırıp "Allâhü Ekber" diyerek namaza başlar.';
+      case 3:
+        return 'Hanımlar sağ elini sol elinin üzerine koyarak göğüs üzerinde bağlar. 1. rekatta Sübhâneke, Eûzü-Besmele, Fâtiha ve bir zamm-ı sure (en az 3 kısa ayet) okunur.';
+      case 4:
+        return '"Allâhü Ekber" diyerek sırtı tam düzleştirmeden hafifçe eğilinir, dizler hafif kırık tutulur ve eller parmaklar bitişik olarak dizlerin üzerine konur. En az 3 defa tesbih okunur.';
+      case 5:
+        return 'Rükûdan doğrulurken "Semiallâhü limen hamideh", tam dik durunca da "Rabbenâ leke\'l-hamd" denir.';
+      case 6:
+        return '"Allâhü Ekber" diyerek önce dizler, sonra eller, ardından alın ve burun yere konur. Hanımlar secdede kollarını yere ve yanlarına bitişik, karnını uyluklarına yakın tutarak toplu şekilde kapanır.';
+      case 7:
+        return 'Her iki rekatın sonunda ayaklar sağ tarafa çıkarılarak (teverrük) oturulur. İlk oturuşta Ettehiyyâtü; son oturuşta Ettehiyyâtü, Salli, Bârik ve Rabbenâ duaları okunur.';
+      case 8:
+        return 'Önce sağ omuza, ardından sol omuza dönülerek "Esselâmü aleyküm ve rahmetullâh" denir ve namaz tamamlanır.';
+      default:
+        return varsayilan;
+    }
+  }
 
   static const _farzRenk = Color(0xFF0E7A62);
   static const _sunnetRenk = Color(0xFFD4A024);
@@ -597,7 +627,7 @@ class NamazRehberiEkrani extends StatelessWidget {
             tabAlignment: TabAlignment.center,
             tabs: [
               Tab(icon: Icon(Icons.water_drop_outlined), text: 'Abdest'),
-              Tab(icon: Icon(Icons.accessibility_new), text: 'Namaz Kılınışı'),
+              Tab(icon: Icon(Icons.mosque_rounded), text: 'Namaz Kılınışı'),
               Tab(icon: Icon(Icons.menu_book_outlined), text: 'Namaz Duaları'),
               Tab(icon: Icon(Icons.format_list_numbered), text: 'Rekatlar'),
               Tab(icon: Icon(Icons.nights_stay_outlined), text: 'Nafileler'),
@@ -785,13 +815,116 @@ class NamazRehberiEkrani extends StatelessWidget {
               ],
             ),
 
-            // 2. GERÇEK RESİMLİ NAMAZ KILINIŞI SEKMESİ
+            // 2. GERÇEK RESİMLİ NAMAZ KILINIŞI SEKMESİ (ERKEKLER & HANIMLAR)
             ListView.separated(
               padding: const EdgeInsets.all(14),
-              itemCount: _namazAdimlari.length,
+              itemCount: _namazAdimlari.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) {
-                final n = _namazAdimlari[i];
+              itemBuilder: (context, idx) {
+                if (idx == 0) {
+                  return Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _kadinModu = false),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              decoration: BoxDecoration(
+                                gradient: !_kadinModu
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFF0D5C4A), Color(0xFF138A6E)],
+                                      )
+                                    : null,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.person_rounded,
+                                    size: 18,
+                                    color: !_kadinModu
+                                        ? const Color(0xFFF6D97A)
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Erkekler İçin',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.5,
+                                      color: !_kadinModu
+                                          ? Colors.white
+                                          : cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _kadinModu = true),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              decoration: BoxDecoration(
+                                gradient: _kadinModu
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFF0D5C4A), Color(0xFF138A6E)],
+                                      )
+                                    : null,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.person_2_rounded,
+                                    size: 18,
+                                    color: _kadinModu
+                                        ? const Color(0xFFF6D97A)
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Hanımlar İçin',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.5,
+                                      color: _kadinModu
+                                          ? Colors.white
+                                          : cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final n = _namazAdimlari[idx - 1];
+                final gorselYol = _kadinModu
+                    ? 'assets/rehber/kadin_namaz_${n.no}.jpg'
+                    : n.gorselYol;
+                final aciklama = _kadinModu
+                    ? _kadinNamazAciklama(n.no, n.aciklama)
+                    : n.aciklama;
                 return Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -807,7 +940,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                           GestureDetector(
                             onTap: () => _gorselBuyut(
                               context,
-                              n.gorselYol,
+                              gorselYol,
                               '${n.no}. Adım • ${n.baslik}',
                             ),
                             child: Container(
@@ -824,7 +957,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(13.5),
                                 child: Image.asset(
-                                  n.gorselYol,
+                                  gorselYol,
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -847,7 +980,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
-                                  n.aciklama,
+                                  aciklama,
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyMedium

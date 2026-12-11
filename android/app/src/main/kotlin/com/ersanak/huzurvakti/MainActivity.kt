@@ -53,7 +53,25 @@ class MainActivity : FlutterActivity() {
                 if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                     tts?.setLanguage(Locale("ar"))
                 }
-                tts?.setSpeechRate(0.84f)
+                try {
+                    val voices = tts?.voices
+                    if (voices != null) {
+                        val arVoices = voices.filter { v ->
+                            v.locale?.language?.lowercase() == "ar" && !v.isNetworkConnectionRequired
+                        }
+                        val erkekSes = arVoices.firstOrNull { v ->
+                            val n = v.name.lowercase()
+                            (n.contains("male") || n.contains("-ard") || n.contains("-are") ||
+                                n.contains("-arm") || n.contains("hamed") || n.contains("tarik") ||
+                                n.contains("maged") || n.contains("naayf")) && !n.contains("female")
+                        }
+                        if (erkekSes != null) {
+                            tts?.voice = erkekSes
+                        }
+                    }
+                } catch (_: Exception) {}
+                tts?.setPitch(0.76f)
+                tts?.setSpeechRate(0.80f)
                 ttsReady = true
                 onReady?.invoke()
             }

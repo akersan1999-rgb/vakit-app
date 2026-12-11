@@ -62,10 +62,13 @@ class _KibleEkraniState extends State<KibleEkrani> {
         final pos = await Geolocator.getLastKnownPosition() ??
             await Geolocator.getCurrentPosition();
         if (!mounted) return;
+        final prefs = await SharedPreferences.getInstance();
+        final sehirAd = prefs.getString('secili_sehir') ?? _konumBilgisi;
+        final temizAd = sehirAd.startsWith('GPS') ? 'Bulunduğunuz Konum' : sehirAd;
         _hesapla(
           pos.latitude,
           pos.longitude,
-          'GPS (${pos.latitude.toStringAsFixed(3)}, ${pos.longitude.toStringAsFixed(3)})',
+          '$temizAd (GPS Doğrulandı)',
         );
       } else if (!sessiz && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -238,24 +241,86 @@ class _KibleEkraniState extends State<KibleEkrani> {
                           ),
                         ),
                       ),
-                      // Kıble yönünü gösteren ibre ve Kâbe işareti
+                      // Kıble yönünü gösteren zarif altın-zümrüt ibre ve 3D Kâbe rozeti
                       Transform.rotate(
                         angle: fark * math.pi / 180,
-                        child: CustomPaint(
-                          size: const Size(250, 250),
-                          painter: _KibleIbrePainter(hizali: hizali),
+                        child: SizedBox(
+                          width: 260,
+                          height: 260,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CustomPaint(
+                                size: const Size(260, 260),
+                                painter: _KibleIbrePainter(hizali: hizali),
+                              ),
+                              Positioned(
+                                top: 10,
+                                child: Transform.rotate(
+                                  angle: -fark * math.pi / 180,
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: hizali
+                                            ? const Color(0xFF7CE8C4)
+                                            : const Color(0xFFF0C75E),
+                                        width: 2.2,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: (hizali
+                                                  ? const Color(0xFF138A6E)
+                                                  : const Color(0xFFD4AF37))
+                                              .withValues(alpha: 0.55),
+                                          blurRadius: 10,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipOval(
+                                      child: Image.asset(
+                                        'assets/rehber/kabe_madalyon.jpg',
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      // Merkez zümrüt-altın düğme
-                      Container(
-                        width: 24,
-                        height: 24,
+                      // Merkez 3D Kâbe-i Muazzama altın çerçeveli madalyon
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 280),
+                        width: 66,
+                        height: 66,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFF0B5D4B),
                           border: Border.all(
-                            color: const Color(0xFFF0C75E),
+                            color: hizali
+                                ? const Color(0xFF7CE8C4)
+                                : const Color(0xFFF0C75E),
                             width: 3,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (hizali
+                                      ? const Color(0xFF138A6E)
+                                      : const Color(0xFFC59B27))
+                                  .withValues(alpha: 0.5),
+                              blurRadius: hizali ? 18 : 10,
+                              spreadRadius: hizali ? 2 : 0,
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/rehber/kabe_madalyon.jpg',
+                            fit: BoxFit.cover,
                           ),
                         ),
                       ),
@@ -438,54 +503,37 @@ class _KibleIbrePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
-    final ustY = 26.0;
 
-    // İbre üst üçgeni (Kıble yönü)
-    final ustOk = Path()
-      ..moveTo(c.dx, ustY + 18)
+    // İbre üst oku (Kıble yönü — çift tonlu metalik görünüm)
+    final solYari = Path()
+      ..moveTo(c.dx, 44)
       ..lineTo(c.dx - 11, c.dy)
-      ..lineTo(c.dx + 11, c.dy)
+      ..lineTo(c.dx, c.dy)
       ..close();
+    final sagYari = Path()
+      ..moveTo(c.dx, 44)
+      ..lineTo(c.dx + 11, c.dy)
+      ..lineTo(c.dx, c.dy)
+      ..close();
+
     canvas.drawPath(
-      ustOk,
-      Paint()..color = hizali ? const Color(0xFF0B5D4B) : const Color(0xFFD4AF37),
+      solYari,
+      Paint()..color = hizali ? const Color(0xFF138A6E) : const Color(0xFFF0C75E),
+    );
+    canvas.drawPath(
+      sagYari,
+      Paint()..color = hizali ? const Color(0xFF09493B) : const Color(0xFFC59B27),
     );
 
-    // İbre alt kuyruğu
+    // İbre alt denge kuyruğu
     final altOk = Path()
       ..moveTo(c.dx, size.height - 46)
-      ..lineTo(c.dx - 8, c.dy)
-      ..lineTo(c.dx + 8, c.dy)
+      ..lineTo(c.dx - 7, c.dy)
+      ..lineTo(c.dx + 7, c.dy)
       ..close();
     canvas.drawPath(
       altOk,
-      Paint()..color = Colors.grey.withValues(alpha: 0.45),
-    );
-
-    // Kâbe sembolü (ibre ucunda siyah-altın kare)
-    final kabeRect = Rect.fromCenter(
-      center: Offset(c.dx, ustY + 6),
-      width: 24,
-      height: 24,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(kabeRect, const Radius.circular(4)),
-      Paint()..color = const Color(0xFF1A1A1A),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(kabeRect, const Radius.circular(4)),
-      Paint()
-        ..color = const Color(0xFFF0C75E)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8,
-    );
-    // Kâbe altın şerit (Kisve kuşağı)
-    canvas.drawLine(
-      Offset(kabeRect.left + 2, kabeRect.top + 8),
-      Offset(kabeRect.right - 2, kabeRect.top + 8),
-      Paint()
-        ..color = const Color(0xFFF0C75E)
-        ..strokeWidth = 2.5,
+      Paint()..color = Colors.grey.withValues(alpha: 0.38),
     );
   }
 

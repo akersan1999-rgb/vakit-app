@@ -49,6 +49,7 @@ class UzakDuaKaydi {
   final String okunus;
   final String anlam;
   final String kaynak;
+  final String sesUrl;
 
   const UzakDuaKaydi({
     required this.id,
@@ -58,6 +59,7 @@ class UzakDuaKaydi {
     required this.okunus,
     required this.anlam,
     required this.kaynak,
+    this.sesUrl = '',
   });
 
   factory UzakDuaKaydi.fromJson(Map<String, dynamic> m) => UzakDuaKaydi(
@@ -68,6 +70,7 @@ class UzakDuaKaydi {
         okunus: (m['okunus'] ?? '').toString(),
         anlam: (m['anlam'] ?? '').toString(),
         kaynak: (m['kaynak'] ?? '').toString(),
+        sesUrl: (m['sesUrl'] ?? m['audio'] ?? '').toString(),
       );
 }
 
@@ -84,6 +87,7 @@ class IcerikServisi {
   static bool internettenGuncel = false;
   static List<UzakDuaKaydi> ekDualar = [];
   static List<UzakDuaKaydi> hisnDualar = [];
+  static List<(String, String)> hisnSesIndeksi = [];
   static List<(String, String)> ekSozler = [];
   static List<DiniGunKaydi> diniGunler = List.of(varsayilanDiniGunler);
   static List<OzelGunPaylasimi> ozelPaylasimlar =
@@ -354,6 +358,17 @@ class IcerikServisi {
         u.contains('HTTPS://');
   }
 
+  static String _arapcaSadelestir(String s) {
+    return s
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll(RegExp(r'[^\u0621-\u064A]'), '')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه');
+  }
+
   static void _hisnParseEt(String trRaw, String arRaw) {
     try {
       final trList = jsonDecode(trRaw) as List<dynamic>;
@@ -382,10 +397,22 @@ class IcerikServisi {
           if (trText.isEmpty || _bozukCeviriMi(trText)) continue;
           final count = item['count'] is int ? item['count'] as int : 1;
           String arText = '';
+          String rawAudio = (item['audio'] ?? '').toString().trim();
           if (idx < arArr.length && arArr[idx] is Map<String, dynamic>) {
-            arText = ((arArr[idx] as Map<String, dynamic>)['text'] ?? '')
-                .toString()
-                .trim();
+            final arItem = arArr[idx] as Map<String, dynamic>;
+            arText = (arItem['text'] ?? '').toString().trim();
+            if (rawAudio.isEmpty) {
+              rawAudio = (arItem['audio'] ?? '').toString().trim();
+            }
+          }
+          String sesUrl = '';
+          if (rawAudio.isNotEmpty) {
+            if (rawAudio.startsWith('http')) {
+              sesUrl = rawAudio;
+            } else {
+              final p = rawAudio.startsWith('/') ? rawAudio : '/$rawAudio';
+              sesUrl = 'https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main$p';
+            }
           }
           final baslik = arr.length > 1 ? '$catName (${idx + 1})' : catName;
           sonuc.add(
@@ -397,11 +424,19 @@ class IcerikServisi {
               okunus: count > 1 ? 'Tavsiye edilen tekrar: $count kez' : '',
               anlam: trText,
               kaynak: "Hisnü'l-Müslim (İnternetten Doğrulandı)",
+              sesUrl: sesUrl,
             ),
           );
         }
       }
-      if (sonuc.isNotEmpty) hisnDualar = sonuc;
+      if (sonuc.isNotEmpty) {
+        hisnDualar = sonuc;
+        hisnSesIndeksi = sonuc
+            .where((d) => d.sesUrl.isNotEmpty && d.arapca.isNotEmpty)
+            .map((d) => (_arapcaSadelestir(d.arapca), d.sesUrl))
+            .where((e) => e.$1.length >= 10)
+            .toList();
+      }
     } catch (_) {}
   }
 

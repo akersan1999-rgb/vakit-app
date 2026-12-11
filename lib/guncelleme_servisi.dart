@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GuncellemeServisi {
-  static const int mevcutBuild = 9; // pubspec.yaml: 1.6.1+9
-  static const String mevcutSurum = '1.6.1';
+  static const int mevcutBuild = 10; // pubspec.yaml: 1.7.0+10
+  static const String mevcutSurum = '1.7.0';
   static const String versionJsonUrl =
       'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/version.json';
 

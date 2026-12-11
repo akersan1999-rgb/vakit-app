@@ -78,26 +78,46 @@ class OkTakipliMetin extends StatelessWidget {
 
         if (totalLen > 0) {
           final p = ilerleme.clamp(0.0, 0.999);
-          int hedef = (aktifBaslangic + (p * aktifUzunluk).floor())
-              .clamp(0, totalLen - 1);
+          final ayetBas = aktifBaslangic.clamp(0, totalLen - 1);
+          final ayetSon = (aktifBaslangic + aktifUzunluk).clamp(ayetBas + 1, totalLen);
+          int hedef = (ayetBas + (p * (ayetSon - ayetBas)).floor())
+              .clamp(ayetBas, ayetSon - 1);
 
-          // Boşluğa denk geldiyse en yakın harfi seç
-          if (plain[hedef] == ' ' && hedef > aktifBaslangic) {
+          // Boşluğa denk geldiyse en yakın harfe çek
+          while (hedef > ayetBas && plain[hedef] == ' ') {
             hedef--;
-          } else if (plain[hedef] == ' ' && hedef + 1 < totalLen) {
+          }
+          while (hedef < ayetSon - 1 && plain[hedef] == ' ') {
             hedef++;
+          }
+
+          // Tek harf yerine TAM KELİME sınırlarını bul (harekeler yüzünden 0-genişlik sıçramasını %100 önler)
+          int kelimeBas = hedef;
+          while (kelimeBas > ayetBas && plain[kelimeBas - 1] != ' ') {
+            kelimeBas--;
+          }
+          int kelimeSon = hedef + 1;
+          while (kelimeSon < ayetSon && plain[kelimeSon] != ' ') {
+            kelimeSon++;
           }
 
           final boxes = tp.getBoxesForSelection(
             TextSelection(
-              baseOffset: hedef,
-              extentOffset: (hedef + 1).clamp(0, totalLen),
+              baseOffset: kelimeBas,
+              extentOffset: kelimeSon,
             ),
           );
-          if (boxes.isNotEmpty) {
-            final b = boxes.first;
-            final cx = ((b.left + b.right) / 2).clamp(14.0, maxW - 14.0);
-            final cy = (b.bottom - 4.0).clamp(0.0, tp.height + 6.0);
+          // Genişliği anlamlı (> 2px) ilk kelime kutusunu al
+          final gecerli = boxes.where((b) => (b.right - b.left) > 2.0).toList();
+          if (gecerli.isNotEmpty) {
+            final b = gecerli.first;
+            final kelimeIciOran = kelimeSon > kelimeBas
+                ? ((hedef - kelimeBas) / (kelimeSon - kelimeBas)).clamp(0.0, 1.0)
+                : 0.5;
+            // Arapça sağdan sola (RTL): kelime sağından soluna pürüzsüz kayış
+            final rawX = b.right - (b.right - b.left) * kelimeIciOran;
+            final cx = rawX.clamp(14.0, maxW - 14.0);
+            final cy = (b.bottom + 1.0).clamp(0.0, tp.height + 8.0);
             okKonum = Offset(cx, cy);
           }
         }

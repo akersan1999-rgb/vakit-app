@@ -16,6 +16,7 @@ class DuaItem {
   final String okunus;
   final String anlam;
   final String kaynak;
+  final String sesUrl;
 
   const DuaItem({
     required this.id,
@@ -25,6 +26,7 @@ class DuaItem {
     required this.okunus,
     required this.anlam,
     required this.kaynak,
+    this.sesUrl = '',
   });
 }
 
@@ -608,6 +610,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
               okunus: u.okunus,
               anlam: u.anlam,
               kaynak: u.kaynak,
+              sesUrl: u.sesUrl,
             ),
           ),
     ];
@@ -724,32 +727,39 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                               ?.copyWith(fontWeight: FontWeight.bold),
                                         ),
                                       ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        tooltip: DuaSesServisi.calanId == d.id
-                                            ? 'Durdur'
-                                            : 'Sesli dinle',
-                                        onPressed: () async {
-                                          await DuaSesServisi.calVeyaDurdur(
-                                            id: d.id,
-                                            baslik: d.baslik,
-                                            arapca: d.arapca,
-                                            onBitti: () {
-                                              if (mounted) setState(() {});
-                                            },
-                                          );
-                                          if (mounted) setState(() {});
-                                        },
-                                        icon: Icon(
-                                          DuaSesServisi.calanId == d.id
-                                              ? Icons.stop_circle_rounded
-                                              : Icons.volume_up_rounded,
-                                          size: 21,
-                                          color: DuaSesServisi.calanId == d.id
-                                              ? const Color(0xFFD97706)
-                                              : cs.primary,
+                                      if (DuaSesServisi.gercekHocaSesiVarMi(
+                                        id: d.id,
+                                        baslik: d.baslik,
+                                        arapca: d.arapca,
+                                        sesUrl: d.sesUrl,
+                                      ))
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          tooltip: DuaSesServisi.calanId == d.id
+                                              ? 'Durdur'
+                                              : 'Hoca tilavetiyle dinle',
+                                          onPressed: () async {
+                                            await DuaSesServisi.calVeyaDurdur(
+                                              id: d.id,
+                                              baslik: d.baslik,
+                                              arapca: d.arapca,
+                                              sesUrl: d.sesUrl,
+                                              onBitti: () {
+                                                if (mounted) setState(() {});
+                                              },
+                                            );
+                                            if (mounted) setState(() {});
+                                          },
+                                          icon: Icon(
+                                            DuaSesServisi.calanId == d.id
+                                                ? Icons.stop_circle_rounded
+                                                : Icons.volume_up_rounded,
+                                            size: 21,
+                                            color: DuaSesServisi.calanId == d.id
+                                                ? const Color(0xFFD97706)
+                                                : cs.primary,
+                                          ),
                                         ),
-                                      ),
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
                                         tooltip: 'Kart olarak paylaş',
