@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
-
-class SehirSecenek {
-  final String ad;
-  final double lat;
-  final double lng;
-  const SehirSecenek(this.ad, this.lat, this.lng);
-}
+import 'guncelleme_servisi.dart';
+import 'sehirler.dart';
 
 class AyarlarEkrani extends StatefulWidget {
   final bool koyuMod;
@@ -28,29 +23,9 @@ class AyarlarEkrani extends StatefulWidget {
 }
 
 class _AyarlarEkraniState extends State<AyarlarEkrani> {
-  static const _sehirler = [
-    SehirSecenek('İstanbul', 41.0082, 28.9784),
-    SehirSecenek('Ankara', 39.9334, 32.8597),
-    SehirSecenek('İzmir', 38.4237, 27.1428),
-    SehirSecenek('Bursa', 40.1885, 29.0610),
-    SehirSecenek('Balıkesir', 39.6484, 27.8826),
-    SehirSecenek('Antalya', 36.8969, 30.7133),
-    SehirSecenek('Konya', 37.8746, 32.4932),
-    SehirSecenek('Adana', 37.0000, 35.3213),
-    SehirSecenek('Gaziantep', 37.0662, 37.3833),
-    SehirSecenek('Kayseri', 38.7312, 35.4787),
-    SehirSecenek('Samsun', 41.2867, 36.3300),
-    SehirSecenek('Trabzon', 41.0027, 39.7168),
-    SehirSecenek('Erzurum', 39.9055, 41.2658),
-    SehirSecenek('Diyarbakır', 37.9144, 40.2306),
-    SehirSecenek('Şanlıurfa', 37.1674, 38.7955),
-    SehirSecenek('Kocaeli', 40.8533, 29.8815),
-    SehirSecenek('Mersin', 36.8121, 34.6415),
-    SehirSecenek('Eskişehir', 39.7667, 30.5256),
-  ];
-
   bool _bildirimAktif = true;
-  int _onceDakika = 0;
+  int _onceDakika = 10;
+  bool _ozelSes = true;
 
   @override
   void initState() {
@@ -62,31 +37,9 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
-      _onceDakika = prefs.getInt('bildirim_once_dk') ?? 0;
+      _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
+      _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
     });
-  }
-
-  void _sehirSeciciAc() {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => ListView.builder(
-        itemCount: _sehirler.length,
-        itemBuilder: (_, i) {
-          final s = _sehirler[i];
-          return ListTile(
-            leading: const Icon(Icons.location_city),
-            title: Text(s.ad),
-            onTap: () {
-              widget.onSehirSecildi(s.ad, s.lat, s.lng);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Şehir ${s.ad} olarak ayarlandı.')),
-              );
-            },
-          );
-        },
-      ),
-    );
   }
 
   @override
@@ -118,18 +71,29 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             elevation: 0,
             color: cs.surfaceContainerHighest,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ListTile(
                   leading: const Icon(Icons.location_on_outlined),
-                  title: const Text('Manuel Şehir Seç'),
+                  title: const Text('Şehir Seç (81 İl — Konum İzinsiz)'),
                   subtitle: Text('Mevcut: ${widget.mevcutSehir}'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: _sehirSeciciAc,
+                  onTap: () => sehirSeciciGoster(
+                    context: context,
+                    mevcutSehir: widget.mevcutSehir,
+                    onSehirSecildi: (ad, lat, lng) {
+                      widget.onSehirSecildi(ad, lat, lng);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Şehir $ad olarak ayarlandı.')),
+                      );
+                    },
+                  ),
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_active_outlined),
                   title: const Text('Vakit Bildirimleri'),
+                  subtitle: const Text('Vakit girdiğinde sesli uyarı gönderir'),
                   value: _bildirimAktif,
                   onChanged: (v) async {
                     final prefs = await SharedPreferences.getInstance();
@@ -137,13 +101,38 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     setState(() => _bildirimAktif = v);
                   },
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.music_note_outlined),
+                  title: const Text('Özel Huzur Bildirim Sesi'),
+                  subtitle: Text(
+                    _ozelSes
+                        ? 'Yumuşak özel bildirim tonu aktif'
+                        : 'Telefonun varsayılan bildirim sesi aktif',
+                  ),
+                  value: _ozelSes,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('bildirim_ozel_ses', v);
+                    setState(() => _ozelSes = v);
+                  },
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text(
+                    'Vakit Çıkışı / Öncesi Hatırlatma:',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Wrap(
                     spacing: 8,
                     children: [0, 5, 10, 15, 30].map((dk) {
                       return ChoiceChip(
-                        label: Text(dk == 0 ? 'Vaktinde' : '$dk dk önce'),
+                        label: Text(dk == 0 ? 'Sadece Vaktinde' : '$dk dk önce'),
                         selected: _onceDakika == dk,
                         onSelected: (_) async {
                           final prefs = await SharedPreferences.getInstance();
@@ -160,17 +149,21 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     width: double.infinity,
                     child: FilledButton.tonalIcon(
                       onPressed: () async {
-                        await BildirimServisi.testBildirimiPlanla();
+                        await BildirimServisi.testBildirimiPlanla(
+                          ozelSes: _ozelSes,
+                        );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('5 saniye içinde test bildirimi gelecek.'),
+                              content: Text(
+                                '5 saniye içinde sesli test bildirimi gelecek.',
+                              ),
                             ),
                           );
                         }
                       },
-                      icon: const Icon(Icons.notifications_active),
-                      label: const Text('Test Bildirimi Gönder (5 sn)'),
+                      icon: const Icon(Icons.volume_up),
+                      label: const Text('Sesli Test Bildirimi Gönder (5 sn)'),
                     ),
                   ),
                 ),
@@ -185,13 +178,25 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
               leading: Icon(Icons.battery_saver),
               title: Text('Bildirim Güvenilirliği İpucu'),
               subtitle: Text(
-                'Xiaomi, Samsung ve Huawei cihazlarda bildirimlerin gecikmemesi için Ayarlar > Uygulamalar > Huzur Vakti > Pil kısmından "Kısıtlama Yok" seçeneğini açmanız önerilir.',
+                'Xiaomi, Samsung ve Huawei cihazlarda bildirimlerin gecikmemesi ve sesin çalması için Ayarlar > Uygulamalar > Huzur Vakti > Pil kısmından "Kısıtlama Yok" seçeneğini açmanız önerilir.',
               ),
             ),
           ),
           const SizedBox(height: 16),
-          Text('Uygulama & Geliştirici', style: Theme.of(context).textTheme.titleSmall),
+          Text('Uygulama & Güncelleme', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),
+          Card(
+            elevation: 0,
+            color: cs.surfaceContainerHighest,
+            child: ListTile(
+              leading: const Icon(Icons.system_update_outlined),
+              title: const Text('Güncellemeleri Kontrol Et'),
+              subtitle: const Text('Mevcut sürüm: v${GuncellemeServisi.mevcutSurum}'),
+              trailing: const Icon(Icons.refresh),
+              onTap: () => GuncellemeServisi.kontrolEt(context, manuel: true),
+            ),
+          ),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -208,7 +213,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     Icon(Icons.mosque, color: Color(0xFFFFD54F)),
                     SizedBox(width: 8),
                     Text(
-                      'Huzur Vakti  •  v1.0',
+                      'Huzur Vakti  •  v1.1',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,

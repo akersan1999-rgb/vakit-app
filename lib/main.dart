@@ -11,10 +11,15 @@ import 'bildirim_servisi.dart';
 import 'camiler_ekrani.dart';
 import 'dualar_ekrani.dart';
 import 'esma_ve_gunler.dart';
+import 'guncelleme_servisi.dart';
+import 'gunun_sozleri.dart';
 import 'kaza_ekrani.dart';
 import 'kible_ekrani.dart';
-import 'gunun_sozleri.dart';
 import 'kuran_ekrani.dart';
+import 'namaz_rehberi_ekrani.dart';
+import 'paylasim_karti.dart';
+import 'sehirler.dart';
+import 'takvim_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +105,16 @@ class _AnaIskeletState extends State<AnaIskelet> {
   int _seciliSekme = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        GuncellemeServisi.kontrolEt(context);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
@@ -165,7 +180,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   String _konumDurumu = 'İstanbul';
   bool _yukleniyor = false;
   bool _bildirimAktif = true;
-  int _onceDakika = 0;
+  int _onceDakika = 10;
+  bool _ozelSes = true;
   int _sozOfset = 0;
 
   late PrayerTimes _bugunVakitleri;
@@ -180,7 +196,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     super.initState();
     _vakitleriHesapla();
     _ayarlariYukleVePlanla();
-    _konumuGuncelle();
     _sayac = Timer.periodic(const Duration(seconds: 1), (_) {
       _geriSayimiGuncelle();
     });
@@ -194,15 +209,22 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
   Future<void> _ayarlariYukleVePlanla() async {
     final prefs = await SharedPreferences.getInstance();
+    final manuelMod = prefs.getBool('manuel_sehir_modu') ?? false;
     setState(() {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
-      _onceDakika = prefs.getInt('bildirim_once_dk') ?? 0;
+      _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
+      _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
       _lat = prefs.getDouble('secili_lat') ?? _lat;
       _lng = prefs.getDouble('secili_lng') ?? _lng;
       _konumDurumu = prefs.getString('secili_sehir') ?? _konumDurumu;
     });
     _vakitleriHesapla();
     await _bildirimleriGuncelle();
+
+    // Kullanıcı manuel şehir seçtiyse konum izni isteme veya üzerine yazma
+    if (!manuelMod) {
+      await _konumuGuncelle(izinIste: false);
+    }
   }
 
   Future<void> _bildirimleriGuncelle() async {
@@ -211,6 +233,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       lng: _lng,
       onceDakika: _onceDakika,
       aktif: _bildirimAktif,
+      ozelSes: _ozelSes,
     );
   }
 
@@ -219,6 +242,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     await prefs.setDouble('secili_lat', lat);
     await prefs.setDouble('secili_lng', lng);
     await prefs.setString('secili_sehir', ad);
+    await prefs.setBool('manuel_sehir_modu', true);
     setState(() {
       _lat = lat;
       _lng = lng;
@@ -276,13 +300,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     }
   }
 
-  Future<void> _konumuGuncelle() async {
+  Future<void> _konumuGuncelle({bool izinIste = true}) async {
     setState(() => _yukleniyor = true);
     try {
       final servisAcik = await Geolocator.isLocationServiceEnabled();
       if (!servisAcik) return;
       var izin = await Geolocator.checkPermission();
-      if (izin == LocationPermission.denied) {
+      if (izin == LocationPermission.denied && izinIste) {
         izin = await Geolocator.requestPermission();
       }
       if (izin == LocationPermission.denied ||
@@ -291,51 +315,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       }
 
       final pos = await Geolocator.getCurrentPosition();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('manuel_sehir_modu', false);
+      await prefs.setDouble('secili_lat', pos.latitude);
+      await prefs.setDouble('secili_lng', pos.longitude);
+      final etiket =
+          'GPS (${pos.latitude.toStringAsFixed(2)}, ${pos.longitude.toStringAsFixed(2)})';
+      await prefs.setString('secili_sehir', etiket);
+
       _lat = pos.latitude;
       _lng = pos.longitude;
-      _konumDurumu =
-          'GPS: ${_lat.toStringAsFixed(3)}, ${_lng.toStringAsFixed(3)}';
+      _konumDurumu = etiket;
       _vakitleriHesapla();
       await _bildirimleriGuncelle();
     } catch (_) {
     } finally {
       if (mounted) setState(() => _yukleniyor = false);
     }
-  }
-
-  String _hicriTarih(DateTime d) {
-    const aylar = [
-      'Muharrem',
-      'Safer',
-      'Rebiülevvel',
-      'Rebiülahir',
-      'Cemaziyelevvel',
-      'Cemaziyelahir',
-      'Recep',
-      'Şaban',
-      'Ramazan',
-      'Şevval',
-      'Zilkade',
-      'Zilhicce',
-    ];
-    final jd = ((1461 * (d.year + 4800 + ((d.month - 14) ~/ 12))) ~/ 4) +
-        ((367 * (d.month - 2 - 12 * ((d.month - 14) ~/ 12))) ~/ 12) -
-        ((3 * ((d.year + 4900 + ((d.month - 14) ~/ 12)) ~/ 100)) ~/ 4) +
-        d.day -
-        32075;
-    int l = jd - 1948440 + 10632;
-    final n = (l - 1) ~/ 10631;
-    l = l - 10631 * n + 354;
-    final j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) +
-        (l ~/ 5670) * ((43 * l) ~/ 15238);
-    l = l -
-        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
-        (j ~/ 16) * ((15238 * j) ~/ 43) +
-        29;
-    final ay = (24 * l) ~/ 709;
-    final gun = l - (709 * ay) ~/ 24;
-    final yil = 30 * n + j - 30;
-    return '$gun ${aylar[(ay - 1).clamp(0, 11)]} $yil';
   }
 
   String _vakitAdi(Prayer prayer) {
@@ -374,8 +370,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final gecenSn = DateTime.now().difference(_oncekiVakitZamani).inSeconds;
     final ilerleme =
         toplamSn > 0 ? (gecenSn / toplamSn).clamp(0.0, 1.0) : 0.0;
-    final yilinGunu = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
-    final (soz, kaynak) = gununSozleri[(yilinGunu + _sozOfset) % gununSozleri.length];
+    final yilinGunu =
+        DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
+    final (soz, kaynak) =
+        gununSozleri[(yilinGunu + _sozOfset) % gununSozleri.length];
 
     final vakitListesi = [
       (Prayer.fajr, 'İmsak', Icons.nights_stay_outlined, _bugunVakitleri.fajr),
@@ -409,7 +407,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
         ),
         actions: [
           IconButton(
-            onPressed: _yukleniyor ? null : _konumuGuncelle,
+            onPressed: _yukleniyor ? null : () => _konumuGuncelle(izinIste: true),
             icon: _yukleniyor
                 ? const SizedBox(
                     width: 20,
@@ -441,7 +439,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   child: Column(
                     children: [
                       Text(
-                        '${DateFormat('dd.MM.yyyy').format(DateTime.now())}  •  ${_hicriTarih(DateTime.now())}',
+                        '${DateFormat('dd.MM.yyyy').format(DateTime.now())}  •  ${TakvimEkrani.hicriTarih(DateTime.now())}',
                         style: const TextStyle(
                           color: Color(0xFFE8D5A3),
                           fontSize: 12,
@@ -495,12 +493,53 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _konumDurumu,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
+                      const SizedBox(height: 12),
+                      // Konum izinsiz doğrudan 81 il seçilebilen buton
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => sehirSeciciGoster(
+                          context: context,
+                          mevcutSehir: _konumDurumu,
+                          onSehirSecildi: _manuelSehirSec,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFFF0C75E)
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.location_on,
+                                size: 15,
+                                color: Color(0xFFFFD54F),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _konumDurumu,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              const Icon(
+                                Icons.keyboard_arrow_down,
+                                size: 16,
+                                color: Colors.white70,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -510,6 +549,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
           ),
           const SizedBox(height: 12),
+          // Hızlı Erişim Butonları (3 satır x 2)
           Row(
             children: [
               Expanded(
@@ -518,12 +558,84 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
+                        builder: (_) => const NamazRehberiEkrani(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.menu_book_outlined, size: 18),
+                  label: const Text('Namaz Rehberi'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TakvimEkrani(
+                          lat: _lat,
+                          lng: _lng,
+                          sehirAdi: _konumDurumu,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  label: const Text('Takvim & İmsakiye'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
                         builder: (_) => CamilerEkrani(lat: _lat, lng: _lng),
                       ),
                     );
                   },
-                  icon: const Icon(Icons.mosque),
+                  icon: const Icon(Icons.mosque, size: 18),
                   label: const Text('Yakındaki Camiler'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.format_list_numbered, size: 18),
+                  label: const Text('Esmaül Hüsna'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 1),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.calendar_month, size: 18),
+                  label: const Text('Dini Günler'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -542,42 +654,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                       ),
                     ).then((_) => _ayarlariYukleVePlanla());
                   },
-                  icon: const Icon(Icons.tune),
+                  icon: const Icon(Icons.tune, size: 18),
                   label: const Text('Ayarlar'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.format_list_numbered),
-                  label: const Text('Esmaül Hüsna'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 1),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.calendar_month),
-                  label: const Text('Dini Günler'),
                 ),
               ),
             ],
@@ -651,7 +729,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     Icon(Icons.menu_book_rounded, size: 18, color: cs.primary),
                     const SizedBox(width: 6),
                     Text(
-                      'Günün Ayeti / Duası',
+                      'Günün Ayeti / Hadisi',
                       style: Theme.of(context)
                           .textTheme
                           .labelLarge
@@ -660,12 +738,24 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     const Spacer(),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      tooltip: 'Kart olarak paylaş',
+                      onPressed: () => paylasimKartiGoster(
+                        context: context,
+                        kategori: 'Günün Ayeti / Hadisi',
+                        metin: soz,
+                        kaynak: kaynak,
+                      ),
+                      icon: const Icon(Icons.share, size: 18),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
                       tooltip: 'Yeni söz göster',
                       onPressed: () => setState(() => _sozOfset++),
                       icon: const Icon(Icons.refresh, size: 18),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      tooltip: 'Kopyala',
                       onPressed: () {
                         Clipboard.setData(
                           ClipboardData(text: '"$soz" ($kaynak)'),
@@ -678,7 +768,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     ),
                   ],
                 ),
-                Text('"$soz"', style: Theme.of(context).textTheme.bodyMedium),
+                Text('“$soz”', style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 4),
                 Text(
                   kaynak,

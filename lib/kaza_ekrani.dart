@@ -149,7 +149,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
       builder: (ctx) => AlertDialog(
         title: const Text('Borçları Sıfırla'),
         content: const Text(
-          'Tüm kaza namazı borçları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtların korunur.)',
+          'Tüm kaza namazı borçları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtlarınız korunur.)',
         ),
         actions: [
           TextButton(
@@ -267,7 +267,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     final tahminiGun = (_toplamKalan / 6).ceil();
     final bitisTarihi = DateTime.now().add(Duration(days: tahminiGun));
     final bitisMetni = tahminiGun == 0
-        ? 'Kaza namazı borcun görünmüyor.'
+        ? 'Kaza namazı borcunuz görünmüyor.'
         : 'Günde 1 gün kaza ile tahmini bitiş: ${DateFormat('dd.MM.yyyy').format(bitisTarihi)} ($tahminiGun gün)';
 
     return DefaultTabController(

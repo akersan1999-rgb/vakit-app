@@ -156,7 +156,7 @@ out center 35;
     if (sonuc.isEmpty) {
       setState(() {
         _hata =
-            'Yakındaki cami verisi şu an alınamadı. Aşağıdan Google Haritalar ile anında görebilirsin.';
+            'Yakındaki cami verisi şu an alınamadı. Aşağıdan Google Haritalar ile anında görebilirsiniz.';
         _yukleniyor = false;
       });
     } else {
