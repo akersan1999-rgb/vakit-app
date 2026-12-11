@@ -59,6 +59,85 @@ String _kariAdi(String kod) {
 
 // ---------------- PREMIUM ANİMASYONLU & KAYDIRILABİLİR SES OYNATICI DOCK ----------------
 
+
+/// Liste / Meal modunda çalan ayet için kelime kelime altın vurgulayıcı ve
+/// sağdan sola akan canlı okuma çubuğu.
+class _CanliAyetOkumaWidget extends StatefulWidget {
+  final AudioPlayer player;
+  final String metin;
+  final double yaziBoyutu;
+  final bool koyuMod;
+  final Color metinRengi;
+
+  const _CanliAyetOkumaWidget({
+    required this.player,
+    required this.metin,
+    required this.yaziBoyutu,
+    required this.koyuMod,
+    required this.metinRengi,
+  });
+
+  @override
+  State<_CanliAyetOkumaWidget> createState() => _CanliAyetOkumaWidgetState();
+}
+
+class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
+  Duration _poz = Duration.zero;
+  Duration _sur = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _posSub = widget.player.onPositionChanged.listen((d) {
+      if (mounted) setState(() => _poz = d);
+    });
+    _durSub = widget.player.onDurationChanged.listen((d) {
+      if (mounted) setState(() => _sur = d);
+    });
+  }
+
+  @override
+  void dispose() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ilerleme = _sur.inMilliseconds > 0
+        ? (_poz.inMilliseconds / _sur.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RichText(
+          textDirection: TextDirection.rtl,
+          text: TextSpan(
+            style: TextStyle(
+              fontSize: widget.yaziBoyutu,
+              height: 1.95,
+              color: widget.metinRengi,
+            ),
+            children: TecvidParser.parseKelimeTakip(
+              metin: widget.metin,
+              ilerleme: ilerleme,
+              koyuMod: widget.koyuMod,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        CanliOkumaCubugu(
+          ilerleme: ilerleme,
+          koyuMod: widget.koyuMod,
+        ),
+      ],
+    );
+  }
+}
+
 class _SesOynaticiDock extends StatefulWidget {
   final AudioPlayer player;
   final bool caliyor;
@@ -317,18 +396,18 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: 4,
+                      trackHeight: 6.5,
                       thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 7,
+                        enabledThumbRadius: 9.5,
                       ),
                       overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 14,
+                        overlayRadius: 18,
                       ),
-                      activeTrackColor: const Color(0xFFF6D97A),
-                      inactiveTrackColor: Colors.white24,
-                      thumbColor: const Color(0xFFFFE082),
+                      activeTrackColor: const Color(0xFFFFD54F),
+                      inactiveTrackColor: Colors.white30,
+                      thumbColor: const Color(0xFFFFE57F),
                       overlayColor:
-                          const Color(0xFFF6D97A).withValues(alpha: 0.25),
+                          const Color(0xFFFFD54F).withValues(alpha: 0.30),
                     ),
                     child: Slider(
                       min: 0,
@@ -1349,16 +1428,18 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
               // Renkli İşaret Çubuğu (Sayfa Slider)
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                  trackHeight: 6.5,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9.5),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+                  activeTrackColor: const Color(0xFFFFD54F),
+                  inactiveTrackColor: cs.outlineVariant.withValues(alpha: 0.75),
+                  thumbColor: const Color(0xFFFFE57F),
+                  overlayColor: const Color(0xFFFFD54F).withValues(alpha: 0.28),
                 ),
                 child: Slider(
                   min: 1,
                   max: 604,
                   value: _sayfa.toDouble(),
-                  activeColor: const Color(0xFFC59B27),
-                  inactiveColor: cs.outlineVariant,
                   onChanged: (v) => setState(() => _sayfa = v.round()),
                   onChangeEnd: (v) => _sayfayaGit(v.round()),
                 ),
@@ -1501,6 +1582,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                           yaziBoyutu: _yaziBoyutu,
                           tecvidRenkli: _tecvidRenkli,
                           calanIndex: _calanIndex,
+                          player: _player,
                           onAyetDokun: _indeksiCal,
                           onOncekiSayfa:
                               _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
@@ -1568,21 +1650,29 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  RichText(
-                                    textDirection: TextDirection.rtl,
-                                    text: TextSpan(
-                                      style: TextStyle(
-                                        fontSize: _yaziBoyutu,
-                                        height: 1.9,
-                                        color: cs.onSurface,
-                                      ),
-                                      children: TecvidParser.parse(
-                                        metin: a.tecvidliArapca,
-                                        tecvidAktif: _tecvidRenkli,
-                                        koyuMod: koyu,
-                                      ),
-                                    ),
-                                  ),
+                                  caliyor
+                                      ? _CanliAyetOkumaWidget(
+                                          player: _player,
+                                          metin: a.tecvidliArapca,
+                                          yaziBoyutu: _yaziBoyutu,
+                                          koyuMod: koyu,
+                                          metinRengi: cs.onSurface,
+                                        )
+                                      : RichText(
+                                          textDirection: TextDirection.rtl,
+                                          text: TextSpan(
+                                            style: TextStyle(
+                                              fontSize: _yaziBoyutu,
+                                              height: 1.9,
+                                              color: cs.onSurface,
+                                            ),
+                                            children: TecvidParser.parse(
+                                              metin: a.tecvidliArapca,
+                                              tecvidAktif: _tecvidRenkli,
+                                              koyuMod: koyu,
+                                            ),
+                                          ),
+                                        ),
                                   if ((_mod == OkumaModu.arapcaOkunus ||
                                           _mod == OkumaModu.hepsi) &&
                                       a.okunus.isNotEmpty) ...[
@@ -1937,6 +2027,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                             yaziBoyutu: _yaziBoyutu,
                             tecvidRenkli: _tecvidRenkli,
                             calanIndex: _calanIndex,
+                          player: _player,
                           onAyetDokun: _indeksiCal,
                           )
                         : ListView.separated(
@@ -2004,21 +2095,29 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                       ],
                                     ),
                                     const SizedBox(height: 8),
-                                    RichText(
-                                      textDirection: TextDirection.rtl,
-                                      text: TextSpan(
-                                        style: TextStyle(
-                                          fontSize: _yaziBoyutu,
-                                          height: 1.9,
-                                          color: cs.onSurface,
-                                        ),
-                                        children: TecvidParser.parse(
-                                          metin: ar,
-                                          tecvidAktif: _tecvidRenkli,
-                                          koyuMod: koyu,
-                                        ),
-                                      ),
-                                    ),
+                                    caliyor
+                                        ? _CanliAyetOkumaWidget(
+                                            player: _player,
+                                            metin: ar,
+                                            yaziBoyutu: _yaziBoyutu,
+                                            koyuMod: koyu,
+                                            metinRengi: cs.onSurface,
+                                          )
+                                        : RichText(
+                                            textDirection: TextDirection.rtl,
+                                            text: TextSpan(
+                                              style: TextStyle(
+                                                fontSize: _yaziBoyutu,
+                                                height: 1.9,
+                                                color: cs.onSurface,
+                                              ),
+                                              children: TecvidParser.parse(
+                                                metin: ar,
+                                                tecvidAktif: _tecvidRenkli,
+                                                koyuMod: koyu,
+                                              ),
+                                            ),
+                                          ),
                                     if ((_mod == OkumaModu.arapcaOkunus ||
                                             _mod == OkumaModu.hepsi) &&
                                         ok.isNotEmpty) ...[
@@ -2261,14 +2360,23 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
                                     ),
                                   ],
                                 ),
-                                Text(
-                                  ar,
-                                  textDirection: TextDirection.rtl,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    height: 1.85,
-                                  ),
-                                ),
+                                caliyor
+                                    ? _CanliAyetOkumaWidget(
+                                        player: _player,
+                                        metin: ar,
+                                        yaziBoyutu: 22,
+                                        koyuMod: Theme.of(context).brightness ==
+                                            Brightness.dark,
+                                        metinRengi: cs.onSurface,
+                                      )
+                                    : Text(
+                                        ar,
+                                        textDirection: TextDirection.rtl,
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          height: 1.85,
+                                        ),
+                                      ),
                               ],
                             ),
                           );

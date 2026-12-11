@@ -77,8 +77,15 @@ class _VakitAppState extends State<VakitApp> {
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0B5D4B),
-          secondary: const Color(0xFFD4AF37),
+          secondary: const Color(0xFFFFD54F),
           brightness: Brightness.dark,
+        ).copyWith(
+          primary: const Color(0xFF5EEAD4),
+          onSurface: const Color(0xFFF5F8F6),
+          onSurfaceVariant: const Color(0xFFD2E0DA),
+          surface: const Color(0xFF0D1512),
+          surfaceContainerHighest: const Color(0xFF1A2622),
+          outlineVariant: const Color(0xFF354A42),
         ),
         useMaterial3: true,
       ),

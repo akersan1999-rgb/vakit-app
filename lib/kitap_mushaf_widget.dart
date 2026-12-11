@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'tecvid_parser.dart';
@@ -25,9 +27,9 @@ String _kitapArapcaRakam(int n) {
 }
 
 /// Gerçek basılı Kur'an-ı Kerim (Mushaf) sayfası görünümü.
-/// Çift altın tezhip çerçevesi, köşe rozetleri, parşömen kağıt dokusu,
-/// sure kartuşu, saf Arapça bitişme (harf aralığı bozulmadan) ve dokunarak ayet çalma sunar.
-class KitapMushafSayfasi extends StatelessWidget {
+/// Sesli okuma sırasında sağdan sola akan canlı altın okuma çubuğu ve
+/// kelime kelime hareket eden vurgulayıcı sunar.
+class KitapMushafSayfasi extends StatefulWidget {
   final List<KitapAyetVerisi> ayetler;
   final String ustSolBaslik;
   final String ustSagBaslik;
@@ -35,6 +37,7 @@ class KitapMushafSayfasi extends StatelessWidget {
   final double yaziBoyutu;
   final bool tecvidRenkli;
   final int? calanIndex;
+  final AudioPlayer? player;
   final VoidCallback? onOncekiSayfa;
   final VoidCallback? onSonrakiSayfa;
   final void Function(int index)? onAyetDokun;
@@ -48,28 +51,85 @@ class KitapMushafSayfasi extends StatelessWidget {
     required this.yaziBoyutu,
     required this.tecvidRenkli,
     this.calanIndex,
+    this.player,
     this.onOncekiSayfa,
     this.onSonrakiSayfa,
     this.onAyetDokun,
   });
 
   @override
+  State<KitapMushafSayfasi> createState() => _KitapMushafSayfasiState();
+}
+
+class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
+  Duration _pozisyon = Duration.zero;
+  Duration _sure = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _dinleyiciBagla();
+  }
+
+  void _dinleyiciBagla() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    final p = widget.player;
+    if (p == null) return;
+    _posSub = p.onPositionChanged.listen((d) {
+      if (mounted && widget.calanIndex != null) {
+        setState(() => _pozisyon = d);
+      }
+    });
+    _durSub = p.onDurationChanged.listen((d) {
+      if (mounted) {
+        setState(() => _sure = d);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant KitapMushafSayfasi oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      _dinleyiciBagla();
+    }
+    if (oldWidget.calanIndex != widget.calanIndex) {
+      _pozisyon = Duration.zero;
+    }
+  }
+
+  @override
+  void dispose() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    super.dispose();
+  }
+
+  double get _canliIlerleme {
+    if (_sure.inMilliseconds <= 0) return 0.0;
+    return (_pozisyon.inMilliseconds / _sure.inMilliseconds).clamp(0.0, 1.0);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final koyu = Theme.of(context).brightness == Brightness.dark;
     final kagitAcik = koyu ? const Color(0xFF1A1813) : const Color(0xFFFDF6E3);
     final kagitKenar = koyu ? const Color(0xFF12100C) : const Color(0xFFF3E5C2);
-    final altin = koyu ? const Color(0xFFD8B24C) : const Color(0xFFB8891E);
-    final zumrut = koyu ? const Color(0xFF2B7A65) : const Color(0xFF0B5D4B);
-    final metinRengi = koyu ? const Color(0xFFF4EFE4) : const Color(0xFF181D1A);
+    final altin = koyu ? const Color(0xFFFFD54F) : const Color(0xFFB8891E);
+    final zumrut = koyu ? const Color(0xFF5EEAD4) : const Color(0xFF0B5D4B);
+    final metinRengi = koyu ? const Color(0xFFF6F2E9) : const Color(0xFF181D1A);
 
     return GestureDetector(
       onHorizontalDragEnd: (details) {
         final v = details.primaryVelocity ?? 0;
         if (v.abs() < 260) return;
-        if (v < 0 && onSonrakiSayfa != null) {
-          onSonrakiSayfa!();
-        } else if (v > 0 && onOncekiSayfa != null) {
-          onOncekiSayfa!();
+        if (v < 0 && widget.onSonrakiSayfa != null) {
+          widget.onSonrakiSayfa!();
+        } else if (v > 0 && widget.onOncekiSayfa != null) {
+          widget.onOncekiSayfa!();
         }
       },
       child: SingleChildScrollView(
@@ -109,18 +169,18 @@ class KitapMushafSayfasi extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        ustSolBaslik,
+                        widget.ustSolBaslik,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: zumrut,
                           letterSpacing: 0.3,
                         ),
                       ),
                       Text(
-                        ustSagBaslik,
+                        widget.ustSagBaslik,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: altin,
                           letterSpacing: 0.3,
@@ -141,6 +201,13 @@ class KitapMushafSayfasi extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (widget.calanIndex != null) ...[
+                    const SizedBox(height: 10),
+                    CanliOkumaCubugu(
+                      ilerleme: _canliIlerleme,
+                      koyuMod: koyu,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   ..._bolumleriOlustur(
                     koyu: koyu,
@@ -177,23 +244,24 @@ class KitapMushafSayfasi extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        altSayfaEtiketi,
+                        widget.altSayfaEtiketi,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: koyu ? const Color(0xFFF0C75E) : zumrut,
+                          color: koyu ? const Color(0xFFFFD54F) : zumrut,
                         ),
                       ),
                     ),
                   ),
-                  if (onOncekiSayfa != null || onSonrakiSayfa != null) ...[
+                  if (widget.onOncekiSayfa != null ||
+                      widget.onSonrakiSayfa != null) ...[
                     const SizedBox(height: 4),
                     Text(
                       '‹ Sayfa çevirmek için sola/sağa kaydırın • Ayeti dinlemek için numarasına dokunun ›',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 10,
-                        color: metinRengi.withValues(alpha: 0.48),
+                        fontSize: 10.5,
+                        color: metinRengi.withValues(alpha: 0.62),
                       ),
                     ),
                   ],
@@ -223,7 +291,7 @@ class KitapMushafSayfasi extends StatelessWidget {
           textAlign: TextAlign.justify,
           text: TextSpan(
             style: TextStyle(
-              fontSize: yaziBoyutu,
+              fontSize: widget.yaziBoyutu,
               height: 2.15,
               color: metinRengi,
             ),
@@ -234,8 +302,8 @@ class KitapMushafSayfasi extends StatelessWidget {
       mevcutParagraf.clear();
     }
 
-    for (int i = 0; i < ayetler.length; i++) {
-      final a = ayetler[i];
+    for (int i = 0; i < widget.ayetler.length; i++) {
+      final a = widget.ayetler[i];
       if (a.ayetNo == 1) {
         paragrafiEkle();
         widgetlar.add(
@@ -257,7 +325,7 @@ class KitapMushafSayfasi extends StatelessWidget {
                   '﴿ ${a.sureAdi} Suresi ﴾',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFFF6D97A),
+                    color: Color(0xFFFFE082),
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.4,
@@ -282,32 +350,42 @@ class KitapMushafSayfasi extends StatelessWidget {
         );
       }
 
-      final aktif = calanIndex == i;
+      final aktif = widget.calanIndex == i;
       final temizAyet = TecvidParser.basBesmeleTemizle(
         a.sureNo,
         a.ayetNo,
         a.tecvidliArapca,
       );
 
-      mevcutParagraf.addAll(
-        TecvidParser.parse(
-          metin: temizAyet,
-          tecvidAktif: tecvidRenkli,
-          koyuMod: koyu,
-          aktifVurgu: aktif,
-        ),
-      );
+      if (aktif) {
+        mevcutParagraf.addAll(
+          TecvidParser.parseKelimeTakip(
+            metin: temizAyet,
+            ilerleme: _canliIlerleme,
+            koyuMod: koyu,
+          ),
+        );
+      } else {
+        mevcutParagraf.addAll(
+          TecvidParser.parse(
+            metin: temizAyet,
+            tecvidAktif: widget.tecvidRenkli,
+            koyuMod: koyu,
+            aktifVurgu: false,
+          ),
+        );
+      }
 
       final idx = i;
       mevcutParagraf.add(
         TextSpan(
           text: ' ﴿${_kitapArapcaRakam(a.ayetNo)}﴾ ',
-          recognizer: onAyetDokun != null
-              ? (TapGestureRecognizer()..onTap = () => onAyetDokun!(idx))
+          recognizer: widget.onAyetDokun != null
+              ? (TapGestureRecognizer()..onTap = () => widget.onAyetDokun!(idx))
               : null,
           style: TextStyle(
-            fontSize: yaziBoyutu * (aktif ? 0.86 : 0.78),
-            color: aktif ? const Color(0xFFD97706) : altin,
+            fontSize: widget.yaziBoyutu * (aktif ? 0.88 : 0.78),
+            color: aktif ? const Color(0xFFFFB300) : altin,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -316,6 +394,112 @@ class KitapMushafSayfasi extends StatelessWidget {
 
     paragrafiEkle();
     return widgetlar;
+  }
+}
+
+/// Okuma sırasında sağdan sola (Arapça yönünde) parlayarak akan altın takip çubuğu.
+class CanliOkumaCubugu extends StatelessWidget {
+  final double ilerleme;
+  final bool koyuMod;
+
+  const CanliOkumaCubugu({
+    super.key,
+    required this.ilerleme,
+    required this.koyuMod,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = ilerleme.clamp(0.02, 1.0);
+    final yuzde = (ilerleme * 100).round().clamp(0, 100);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: koyuMod
+            ? const Color(0xFF0E382D).withValues(alpha: 0.92)
+            : const Color(0xFF0B5D4B).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFFFD54F).withValues(alpha: 0.65),
+          width: 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.graphic_eq_rounded,
+                size: 16,
+                color: Color(0xFFFFD54F),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Canlı Okuma Takibi',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: koyuMod
+                      ? const Color(0xFFFFE082)
+                      : const Color(0xFF0B5D4B),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '%$yuzde',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: koyuMod
+                      ? const Color(0xFF5EEAD4)
+                      : const Color(0xFF0B5D4B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final barW = (w * p).clamp(14.0, w);
+              return Container(
+                height: 7,
+                decoration: BoxDecoration(
+                  color: koyuMod
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.black.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                alignment: Alignment.centerRight,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: barW,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFFFFE57F),
+                        Color(0xFFFFB300),
+                        Color(0xFF10B981),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(99),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFD54F).withValues(alpha: 0.7),
+                        blurRadius: 8,
+                        spreadRadius: 0.5,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 

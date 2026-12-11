@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'abdest_namaz_cizimler.dart';
 
 class _AbdestAdim {
   final int no;
@@ -7,7 +6,7 @@ class _AbdestAdim {
   final String hukum;
   final bool farzMi;
   final String aciklama;
-  final AbdestGorselTipi gorsel;
+  final String gorselYol;
 
   const _AbdestAdim({
     required this.no,
@@ -15,7 +14,7 @@ class _AbdestAdim {
     required this.hukum,
     required this.farzMi,
     required this.aciklama,
-    required this.gorsel,
+    required this.gorselYol,
   });
 }
 
@@ -26,7 +25,7 @@ class _NamazAdim {
   final String okunanArapca;
   final String okunanTurkce;
   final String anlami;
-  final NamazDurusTipi durus;
+  final String gorselYol;
 
   const _NamazAdim({
     required this.no,
@@ -35,7 +34,23 @@ class _NamazAdim {
     required this.okunanArapca,
     required this.okunanTurkce,
     required this.anlami,
-    required this.durus,
+    required this.gorselYol,
+  });
+}
+
+class _NamazDuasi {
+  final String ad;
+  final String neredeOkunur;
+  final String arapca;
+  final String okunus;
+  final String anlam;
+
+  const _NamazDuasi({
+    required this.ad,
+    required this.neredeOkunur,
+    required this.arapca,
+    required this.okunus,
+    required this.anlam,
   });
 }
 
@@ -70,9 +85,9 @@ class _NafileBilgi {
 class NamazRehberiEkrani extends StatelessWidget {
   const NamazRehberiEkrani({super.key});
 
-  static const _farzRenk = Color(0xFF0B5D4B);
-  static const _sunnetRenk = Color(0xFFC59B27);
-  static const _vacipRenk = Color(0xFF3A5A98);
+  static const _farzRenk = Color(0xFF0E7A62);
+  static const _sunnetRenk = Color(0xFFD4A024);
+  static const _vacipRenk = Color(0xFF4A78C2);
 
   static const _abdestAdimlari = [
     _AbdestAdim(
@@ -82,7 +97,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: false,
       aciklama:
           'Kalben "Niyet ettim Allah rızası için abdest almaya" diye niyet edilir ve "Eûzü billâhi mineşşeytânirracîm, Bismillâhirrahmânirrahîm" denir.',
-      gorsel: AbdestGorselTipi.niyet,
+      gorselYol: 'assets/rehber/abdest_1.jpg',
     ),
     _AbdestAdim(
       no: 2,
@@ -91,7 +106,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: false,
       aciklama:
           'Eller parmak araları hilallenerek bileklere kadar üç kez yıkanır. Yüzük varsa altı ıslanacak şekilde oynatılır.',
-      gorsel: AbdestGorselTipi.eller,
+      gorselYol: 'assets/rehber/abdest_2.jpg',
     ),
     _AbdestAdim(
       no: 3,
@@ -100,7 +115,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: false,
       aciklama:
           'Sağ avuçla ağza üç defa su alınıp iyice çalkalanır ve dışarı dökülür (oruçlu değilken boğaza yakın gargara yapılır).',
-      gorsel: AbdestGorselTipi.agiz,
+      gorselYol: 'assets/rehber/abdest_3.jpg',
     ),
     _AbdestAdim(
       no: 4,
@@ -109,7 +124,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: false,
       aciklama:
           'Sağ avuçla burna üç defa su çekilir ve her defasında sol elle sümkürülerek temizlenir.',
-      gorsel: AbdestGorselTipi.burun,
+      gorselYol: 'assets/rehber/abdest_4.jpg',
     ),
     _AbdestAdim(
       no: 5,
@@ -118,7 +133,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: true,
       aciklama:
           'Alın saç bitiminden çene altına ve bir kulak yumuşağından diğer kulak yumuşağına kadar yüzün tamamı kuru yer kalmayacak şekilde üç defa yıkanır.',
-      gorsel: AbdestGorselTipi.yuz,
+      gorselYol: 'assets/rehber/abdest_5.jpg',
     ),
     _AbdestAdim(
       no: 6,
@@ -127,7 +142,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: true,
       aciklama:
           'Önce sağ kol, ardından sol kol parmak uçlarından dirsekler de dâhil olmak üzere kuru yer kalmadan üçer defa yıkanır.',
-      gorsel: AbdestGorselTipi.kollar,
+      gorselYol: 'assets/rehber/abdest_6.jpg',
     ),
     _AbdestAdim(
       no: 7,
@@ -136,7 +151,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: true,
       aciklama:
           'Sağ el ıslatılıp başın en az dörtte biri (tercihen tamamı kaplama olarak) bir defa meshedilir.',
-      gorsel: AbdestGorselTipi.basMesh,
+      gorselYol: 'assets/rehber/abdest_7.jpg',
     ),
     _AbdestAdim(
       no: 8,
@@ -145,7 +160,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: false,
       aciklama:
           'Eller ıslatılıp şehadet parmaklarıyla kulakların içi, başparmaklarla kulakların arkası; kalan üç parmağın dışıyla da ense meshedilir.',
-      gorsel: AbdestGorselTipi.kulakEnse,
+      gorselYol: 'assets/rehber/abdest_8.jpg',
     ),
     _AbdestAdim(
       no: 9,
@@ -154,7 +169,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       farzMi: true,
       aciklama:
           'Önce sağ, sonra sol ayak parmak uçlarından başlanarak topuklar (aşık kemikleri) de dâhil olmak üzere üçer defa yıkanır; parmak araları sol elin serçe parmağıyla hilallenir.',
-      gorsel: AbdestGorselTipi.ayaklar,
+      gorselYol: 'assets/rehber/abdest_9.jpg',
     ),
     _AbdestAdim(
       no: 10,
@@ -162,8 +177,8 @@ class NamazRehberiEkrani extends StatelessWidget {
       hukum: 'Sünnet',
       farzMi: false,
       aciklama:
-          'Abdest bitince kıbleye dönerek Kelime-i Şehadet ("Eşhedü en lâ ilâhe illallâh ve eşhedü enne Muhammeden abdühû ve rasûlüh") okunur ve "Allâhümme\'calnî mine\'t-tevvâbîne ve\'calnî mine\'l-mütetahhirîn" diye dua edilir.',
-      gorsel: AbdestGorselTipi.dua,
+          'Abdest bitince kıbleye dönerek Kelime-i Şehadet ("Eşhedü en lâ ilâhe illallâh ve eşhedü enne Muhammeden abdühû ve rasûlüh") okunur ve dua edilir.',
+      gorselYol: 'assets/rehber/abdest_10.jpg',
     ),
   ];
 
@@ -177,7 +192,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanTurkce:
           '"Niyet ettim Allah rızası için bugünkü ... namazının sünnetini / farzını kılmaya."',
       anlami: 'İbadeti bilinçli olarak yalnızca Allah rızası için başlatmak.',
-      durus: NamazDurusTipi.niyetKible,
+      gorselYol: 'assets/rehber/namaz_1.jpg',
     ),
     _NamazAdim(
       no: 2,
@@ -187,7 +202,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanArapca: 'اللَّهُ أَكْبَرُ',
       okunanTurkce: 'Allâhü Ekber',
       anlami: 'Allah en büyüktür.',
-      durus: NamazDurusTipi.tekbir,
+      gorselYol: 'assets/rehber/namaz_2.jpg',
     ),
     _NamazAdim(
       no: 3,
@@ -200,7 +215,7 @@ class NamazRehberiEkrani extends StatelessWidget {
           'Sübhânekellâhümme ve bi hamdik ve tebârakesmük ve teâlâ ceddük ve lâ ilâhe gayruk.',
       anlami:
           'Allah\'ım! Seni her türlü eksiklikten tenzih eder, sana hamd ederim. Senin adın mübarektir, şanın yücedir, senden başka ilah yoktur.',
-      durus: NamazDurusTipi.kiyam,
+      gorselYol: 'assets/rehber/namaz_3.jpg',
     ),
     _NamazAdim(
       no: 4,
@@ -210,7 +225,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanArapca: 'سُبْحَانَ رَبِّيَ الْعَظِيمِ',
       okunanTurkce: 'Sübhâne Rabbiye\'l-azîm (3 defa)',
       anlami: 'Yüce Rabbim her türlü eksiklikten uzaktır.',
-      durus: NamazDurusTipi.ruku,
+      gorselYol: 'assets/rehber/namaz_4.jpg',
     ),
     _NamazAdim(
       no: 5,
@@ -220,7 +235,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanArapca: 'سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ  •  رَبَّنَا لَكَ الْحَمْدُ',
       okunanTurkce: 'Semiallâhü limen hamideh  •  Rabbenâ leke\'l-hamd',
       anlami: 'Allah kendisine hamd edeni işitir. Rabbimiz, hamd sana mahsustur.',
-      durus: NamazDurusTipi.kavme,
+      gorselYol: 'assets/rehber/namaz_5.jpg',
     ),
     _NamazAdim(
       no: 6,
@@ -230,7 +245,7 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanArapca: 'سُبْحَانَ رَبِّيَ الْأَعْلَى',
       okunanTurkce: 'Sübhâne Rabbiye\'l-a\'lâ (Her secdede 3 defa)',
       anlami: 'En yüce olan Rabbim her türlü eksiklikten uzaktır.',
-      durus: NamazDurusTipi.secde,
+      gorselYol: 'assets/rehber/namaz_6.jpg',
     ),
     _NamazAdim(
       no: 7,
@@ -243,7 +258,7 @@ class NamazRehberiEkrani extends StatelessWidget {
           'Ettehiyyâtü lillâhi vessalevâtü vettayyibât. Esselâmü aleyke eyyühennebiyyü ve rahmetullâhi ve berekâtüh. Esselâmü aleynâ ve alâ ibâdillâhissâlihîn. Eşhedü en lâ ilâhe illallâh ve eşhedü enne Muhammeden abdühû ve rasûlüh.',
       anlami:
           'Her türlü hürmet, salavat ve güzellikler Allah\'a mahsustur. Ey Peygamber! Allah\'ın selamı, rahmeti ve bereketi senin üzerine olsun. Selam bize ve Allah\'ın salih kullarına olsun.',
-      durus: NamazDurusTipi.kade,
+      gorselYol: 'assets/rehber/namaz_7.jpg',
     ),
     _NamazAdim(
       no: 8,
@@ -253,7 +268,60 @@ class NamazRehberiEkrani extends StatelessWidget {
       okunanArapca: 'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ',
       okunanTurkce: 'Esselâmü aleyküm ve rahmetullâh',
       anlami: 'Allah\'ın selamı ve rahmeti üzerinize olsun.',
-      durus: NamazDurusTipi.selam,
+      gorselYol: 'assets/rehber/namaz_8.jpg',
+    ),
+  ];
+
+  static const _namazDualari = [
+    _NamazDuasi(
+      ad: 'Fâtiha Suresi',
+      neredeOkunur: 'Namazın her rekatında okunur',
+      arapca:
+          'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ۝ الرَّحْمَٰنِ الرَّحِيمِ ۝ مَالِكِ يَوْمِ الدِّينِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۝ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۝ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ',
+      okunus:
+          'Bismillâhirrahmânirrahîm. Elhamdü lillâhi rabbil\'âlemîn. Errahmânirrahîm. Mâliki yevmiddîn. İyyâke na\'büdü ve iyyâke neste\'în. İhdinessırâtal müstakîm. Sırâtallezîne en\'amte aleyhim gayrilmağdûbi aleyhim ve leddâllîn.',
+      anlam:
+          'Rahmân ve Rahîm olan Allah\'ın adıyla. Hamd, âlemlerin Rabbi Allah\'a mahsustur. O Rahmân\'dır, Rahîm\'dir. Din gününün sahibidir. Yalnız sana ibadet eder ve yalnız senden yardım dileriz. Bizi doğru yola ilet; kendilerine nimet verdiklerinin yoluna, gazaba uğramışların ve sapmışların yoluna değil.',
+    ),
+    _NamazDuasi(
+      ad: 'Allâhümme Salli',
+      neredeOkunur: 'Son oturuşta Ettehiyyâtü\'den sonra',
+      arapca:
+          'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+      okunus:
+          'Allâhümme salli alâ Muhammedin ve alâ âli Muhammed. Kemâ salleyte alâ İbrâhîme ve alâ âli İbrâhîm. İnneke hamîdün mecîd.',
+      anlam:
+          'Allah\'ım! İbrahim\'e ve İbrahim\'in ailesine rahmet ettiğin gibi Muhammed\'e ve Muhammed\'in ailesine de rahmet eyle. Şüphesiz sen övülmeye layık ve şanı yücesin.',
+    ),
+    _NamazDuasi(
+      ad: 'Allâhümme Bârik',
+      neredeOkunur: 'Son oturuşta Allâhümme Salli\'den sonra',
+      arapca:
+          'اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+      okunus:
+          'Allâhümme bârik alâ Muhammedin ve alâ âli Muhammed. Kemâ bârekte alâ İbrâhîme ve alâ âli İbrâhîm. İnneke hamîdün mecîd.',
+      anlam:
+          'Allah\'ım! İbrahim\'i ve İbrahim\'in ailesini mübarek kıldığın gibi Muhammed\'i ve Muhammed\'in ailesini de mübarek kıl. Şüphesiz sen övülmeye layık ve şanı yücesin.',
+    ),
+    _NamazDuasi(
+      ad: 'Rabbenâ Âtinâ & Rabbenâğfirlî',
+      neredeOkunur: 'Son oturuşta selamdan önce',
+      arapca:
+          'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ ۝ رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ',
+      okunus:
+          'Rabbenâ âtinâ fiddünyâ haseneten ve fil-âhireti haseneten ve kınâ azâbennâr. Rabbenâğfirlî ve li-vâlideyye ve lil-mü\'minîne yevme yekûmül-hisâb.',
+      anlam:
+          'Rabbimiz! Bize dünyada da iyilik ver, ahirette de iyilik ver ve bizi ateş azabından koru. Rabbimiz! Hesap günü beni, anne-babamı ve bütün müminleri bağışla.',
+    ),
+    _NamazDuasi(
+      ad: 'Kunut Duaları (Vitir Namazı)',
+      neredeOkunur: 'Vitir namazının 3. rekatında tekbir sonrası',
+      arapca:
+          'اللَّهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنَسْتَهْدِيكَ وَنُؤْمِنُ بِكَ وَنَتُوبُ إِلَيْكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ كُلَّهُ نَشْكُرُكَ وَلَا نَكْفُرُكَ وَنَخْلَعُ وَنَتْرُكُ مَنْ يَفْجُرُكَ ۝ اللَّهُمَّ إِيَّاكَ نَعْبُدُ وَلَكَ نُصَلِّي وَنَسْجُدُ وَإِلَيْكَ نَسْعَى وَنَحْفِدُ نَرْجُو رَحْمَتَكَ وَنَخْشَى عَذَابَكَ إِنَّ عَذَابَكَ بِالْكُفَّارِ مُلْحِقٌ',
+      okunus:
+          'Allâhümme innâ nesteînüke ve nestağfiruke ve nestehdîk. Ve nü\'minü bike ve netûbü ileyk. Ve netevekkelü aleyke ve nüsnî aleykel-hayra küllehû neşkürüke ve lâ nekfüruk. Ve nahle\'u ve netrükü men yefcüruk. Allâhümme iyyâke na\'büdü ve leke nüsallî ve nescüdü ve ileyke nes\'â ve nahfid. Nercû rahmeteke ve nahşâ azâbek. İnne azâbeke bilküffâri mülhik.',
+      anlam:
+          'Allah\'ım! Senden yardım isteriz, günahlarımızı bağışlamanı ve hidayetini dileriz. Sana inanır, tövbe eder ve dayanırız. Seni bütün hayırlarla över, şükrederiz. Allah\'ım! Yalnız sana kulluk eder, senin için namaz kılar ve secde ederiz. Rahmetini umar, azabından korkarız.',
     ),
   ];
 
@@ -405,12 +473,68 @@ class NamazRehberiEkrani extends StatelessWidget {
     ),
   ];
 
+  void _gorselBuyut(BuildContext context, String yol, String baslik) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(ctx).colorScheme.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFF0C75E).withValues(alpha: 0.7),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(20)),
+                child: Image.asset(
+                  yol,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        baslik,
+                        style: Theme.of(ctx)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Kapat'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    final parlakVurgu = koyu ? const Color(0xFF7CE8C4) : const Color(0xFF0B5D4B);
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Abdest & Namaz Rehberi'),
@@ -421,6 +545,7 @@ class NamazRehberiEkrani extends StatelessWidget {
             tabs: [
               Tab(icon: Icon(Icons.water_drop_outlined), text: 'Abdest'),
               Tab(icon: Icon(Icons.accessibility_new), text: 'Namaz Kılınışı'),
+              Tab(icon: Icon(Icons.menu_book_outlined), text: 'Namaz Duaları'),
               Tab(icon: Icon(Icons.format_list_numbered), text: 'Rekatlar'),
               Tab(icon: Icon(Icons.nights_stay_outlined), text: 'Nafileler'),
             ],
@@ -428,7 +553,7 @@ class NamazRehberiEkrani extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            // 1. GÖRSELLİ ABDEST, GUSÜL & TEYEMMÜM SEKMESİ
+            // 1. GERÇEK RESİMLİ ABDEST, GUSÜL & TEYEMMÜM SEKMESİ
             ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -439,6 +564,9 @@ class NamazRehberiEkrani extends StatelessWidget {
                       colors: [Color(0xFF0D5C4A), Color(0xFF062E25)],
                     ),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+                    ),
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,7 +576,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                         style: TextStyle(
                           color: Color(0xFFF6D97A),
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          fontSize: 16,
                         ),
                       ),
                       SizedBox(height: 6),
@@ -459,8 +587,8 @@ class NamazRehberiEkrani extends StatelessWidget {
                         '4. Ayakları topuklarla beraber bir defa yıkamak',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 13,
-                          height: 1.5,
+                          fontSize: 14,
+                          height: 1.55,
                         ),
                       ),
                     ],
@@ -469,22 +597,47 @@ class NamazRehberiEkrani extends StatelessWidget {
                 const SizedBox(height: 12),
                 ..._abdestAdimlari.map((a) {
                   return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
+                    margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(18),
                       border: a.farzMi
                           ? Border.all(
-                              color: _farzRenk.withValues(alpha: 0.45),
-                              width: 1.2,
+                              color: parlakVurgu.withValues(alpha: 0.6),
+                              width: 1.3,
                             )
                           : null,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AbdestGorselKarti(tip: a.gorsel, farzMi: a.farzMi),
+                        GestureDetector(
+                          onTap: () => _gorselBuyut(
+                            context,
+                            a.gorselYol,
+                            '${a.no}. Adım • ${a.baslik}',
+                          ),
+                          child: Container(
+                            width: 112,
+                            height: 112,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(
+                                color: const Color(0xFFF0C75E)
+                                    .withValues(alpha: 0.65),
+                                width: 1.4,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(13.5),
+                              child: Image.asset(
+                                a.gorselYol,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -493,14 +646,14 @@ class NamazRehberiEkrani extends StatelessWidget {
                               Row(
                                 children: [
                                   CircleAvatar(
-                                    radius: 12,
+                                    radius: 13,
                                     backgroundColor:
                                         a.farzMi ? _farzRenk : _sunnetRenk,
                                     child: Text(
                                       '${a.no}',
                                       style: const TextStyle(
                                         color: Colors.white,
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -508,24 +661,26 @@ class NamazRehberiEkrani extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
+                                      horizontal: 9,
+                                      vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
                                       color: (a.farzMi
                                               ? _farzRenk
                                               : _sunnetRenk)
-                                          .withValues(alpha: 0.16),
+                                          .withValues(alpha: 0.22),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
                                       a.hukum,
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.bold,
                                         color: a.farzMi
-                                            ? cs.primary
-                                            : const Color(0xFFB38614),
+                                            ? parlakVurgu
+                                            : (koyu
+                                                ? const Color(0xFFF6D97A)
+                                                : const Color(0xFF9A6F09)),
                                       ),
                                     ),
                                   ),
@@ -536,16 +691,19 @@ class NamazRehberiEkrani extends StatelessWidget {
                                 a.baslik,
                                 style: Theme.of(context)
                                     .textTheme
-                                    .titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                                    .titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15.5,
+                                    ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 a.aciklama,
                                 style: Theme.of(context)
                                     .textTheme
-                                    .bodySmall
-                                    ?.copyWith(height: 1.45),
+                                    .bodyMedium
+                                    ?.copyWith(height: 1.48, fontSize: 13.8),
                               ),
                             ],
                           ),
@@ -574,11 +732,11 @@ class NamazRehberiEkrani extends StatelessWidget {
               ],
             ),
 
-            // 2. GÖRSELLİ NAMAZ KILINIŞI SEKMESİ
+            // 2. GERÇEK RESİMLİ NAMAZ KILINIŞI SEKMESİ
             ListView.separated(
               padding: const EdgeInsets.all(14),
               itemCount: _namazAdimlari.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, i) {
                 final n = _namazAdimlari[i];
                 return Container(
@@ -593,7 +751,32 @@ class NamazRehberiEkrani extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          NamazDurusKarti(tip: n.durus),
+                          GestureDetector(
+                            onTap: () => _gorselBuyut(
+                              context,
+                              n.gorselYol,
+                              '${n.no}. Adım • ${n.baslik}',
+                            ),
+                            child: Container(
+                              width: 112,
+                              height: 112,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(
+                                  color: const Color(0xFFF0C75E)
+                                      .withValues(alpha: 0.65),
+                                  width: 1.4,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(13.5),
+                                child: Image.asset(
+                                  n.gorselYol,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -603,16 +786,19 @@ class NamazRehberiEkrani extends StatelessWidget {
                                   '${n.no}. Adım • ${n.baslik}',
                                   style: Theme.of(context)
                                       .textTheme
-                                      .titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                      .titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15.5,
+                                      ),
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
                                   n.aciklama,
                                   style: Theme.of(context)
                                       .textTheme
-                                      .bodySmall
-                                      ?.copyWith(height: 1.45),
+                                      .bodyMedium
+                                      ?.copyWith(height: 1.48, fontSize: 13.8),
                                 ),
                               ],
                             ),
@@ -620,12 +806,15 @@ class NamazRehberiEkrani extends StatelessWidget {
                         ],
                       ),
                       if (n.okunanArapca.isNotEmpty) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: cs.surface,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: cs.outlineVariant.withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,27 +824,28 @@ class NamazRehberiEkrani extends StatelessWidget {
                                 textDirection: TextDirection.rtl,
                                 textAlign: TextAlign.right,
                                 style: const TextStyle(
-                                  fontSize: 20,
-                                  height: 1.7,
+                                  fontSize: 22,
+                                  height: 1.75,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Text(
                                 n.okunanTurkce,
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
                                   fontStyle: FontStyle.italic,
-                                  color: cs.primary,
-                                  height: 1.4,
+                                  color: parlakVurgu,
+                                  height: 1.45,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
                                 'Anlamı: ${n.anlami}',
                                 style: Theme.of(context)
                                     .textTheme
-                                    .bodySmall
-                                    ?.copyWith(height: 1.4),
+                                    .bodyMedium
+                                    ?.copyWith(height: 1.45, fontSize: 13.8),
                               ),
                             ],
                           ),
@@ -665,9 +855,10 @@ class NamazRehberiEkrani extends StatelessWidget {
                         Text(
                           n.okunanTurkce,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontStyle: FontStyle.italic,
-                            color: cs.primary,
+                            color: parlakVurgu,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -677,7 +868,70 @@ class NamazRehberiEkrani extends StatelessWidget {
               },
             ),
 
-            // 3. REKAT SAYILARI SEKMESİ
+            // 3. NAMAZ DUALARI SEKMESİ (Fâtiha, Salli-Bârik, Rabbenâ, Kunut)
+            ListView.separated(
+              padding: const EdgeInsets.all(14),
+              itemCount: _namazDualari.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, i) {
+                final d = _namazDualari[i];
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        d.ad,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold, fontSize: 17),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        d.neredeOkunur,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: parlakVurgu,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        d.arapca,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontSize: 23, height: 1.8),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        d.okunus,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontStyle: FontStyle.italic,
+                          color: parlakVurgu,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Anlamı: ${d.anlam}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(height: 1.5, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+
+            // 4. REKAT SAYILARI SEKMESİ
             ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: _rekatlar.length,
@@ -718,7 +972,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                               style: TextStyle(
                                 color: cs.onPrimaryContainer,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                                fontSize: 12.5,
                               ),
                             ),
                           ),
@@ -731,25 +985,22 @@ class NamazRehberiEkrani extends StatelessWidget {
                         children: r.parcalar.map((p) {
                           return Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
+                              horizontal: 11,
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: p.$3.withValues(alpha: 0.16),
+                              color: p.$3.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: p.$3.withValues(alpha: 0.5),
+                                color: p.$3.withValues(alpha: 0.6),
                               ),
                             ),
                             child: Text(
                               p.$1,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? Colors.white
-                                    : p.$3,
+                                color: koyu ? Colors.white : p.$3,
                               ),
                             ),
                           );
@@ -760,8 +1011,8 @@ class NamazRehberiEkrani extends StatelessWidget {
                         r.not,
                         style: Theme.of(context)
                             .textTheme
-                            .bodySmall
-                            ?.copyWith(height: 1.4),
+                            .bodyMedium
+                            ?.copyWith(height: 1.45, fontSize: 13.8),
                       ),
                     ],
                   ),
@@ -769,7 +1020,7 @@ class NamazRehberiEkrani extends StatelessWidget {
               },
             ),
 
-            // 4. NAFİLE NAMAZLAR SEKMESİ
+            // 5. NAFİLE NAMAZLAR SEKMESİ
             ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: _nafileler.length,
@@ -788,7 +1039,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.mosque_outlined,
-                              color: cs.primary, size: 20),
+                              color: parlakVurgu, size: 20),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -804,15 +1055,18 @@ class NamazRehberiEkrani extends StatelessWidget {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Icon(Icons.schedule, size: 15, color: cs.primary),
+                          Icon(Icons.schedule, size: 16, color: parlakVurgu),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Vakit: ${n.vakit}',
                               style: Theme.of(context)
                                   .textTheme
-                                  .bodySmall
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
                             ),
                           ),
                         ],
@@ -820,15 +1074,19 @@ class NamazRehberiEkrani extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.repeat, size: 15, color: cs.secondary),
+                          const Icon(Icons.repeat,
+                              size: 16, color: Color(0xFFF0C75E)),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Rekat: ${n.rekat}',
                               style: Theme.of(context)
                                   .textTheme
-                                  .bodySmall
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
                             ),
                           ),
                         ],
@@ -839,7 +1097,7 @@ class NamazRehberiEkrani extends StatelessWidget {
                         style: Theme.of(context)
                             .textTheme
                             .bodyMedium
-                            ?.copyWith(height: 1.45),
+                            ?.copyWith(height: 1.5, fontSize: 14),
                       ),
                     ],
                   ),
@@ -862,6 +1120,7 @@ class _BilgiKutusu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final koyu = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -874,21 +1133,21 @@ class _BilgiKutusu extends StatelessWidget {
         children: [
           Text(
             baslik,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold, color: cs.primary),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: koyu ? const Color(0xFFF6D97A) : cs.primary,
+                ),
           ),
           const SizedBox(height: 6),
           ...maddeler.map(
             (m) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 5),
               child: Text(
                 m,
                 style: Theme.of(context)
                     .textTheme
-                    .bodySmall
-                    ?.copyWith(height: 1.45),
+                    .bodyMedium
+                    ?.copyWith(height: 1.5, fontSize: 14),
               ),
             ),
           ),

@@ -267,4 +267,62 @@ class TecvidParser {
       ),
     );
   }
+
+  /// Sesli okuma sırasında kelime kelime sağdan sola akan altın işaretçi vurgusu.
+  /// Arapça harfleri asla kelime içinden bölmez; yalnızca boşluklardan ayırır.
+  static List<TextSpan> parseKelimeTakip({
+    required String metin,
+    required double ilerleme,
+    required bool koyuMod,
+  }) {
+    final temiz = temizle(metin);
+    if (temiz.isEmpty) return const [];
+    final kelimeler = temiz.split(' ');
+    final p = ilerleme.clamp(0.0, 0.9999);
+    final aktifIdx = (p * kelimeler.length).floor().clamp(0, kelimeler.length - 1);
+
+    final okunanRenk =
+        koyuMod ? const Color(0xFF6EE7B7) : const Color(0xFF0A6650);
+    final aktifArka =
+        koyuMod ? const Color(0xE0F5B82E) : const Color(0xCCFFD54F);
+    const aktifYazi = Color(0xFF071E17);
+
+    final spans = <TextSpan>[];
+    for (int i = 0; i < kelimeler.length; i++) {
+      final kelime = kelimeler[i];
+      final sonMu = i == kelimeler.length - 1;
+      if (i == aktifIdx) {
+        spans.add(
+          TextSpan(
+            text: kelime,
+            style: TextStyle(
+              backgroundColor: aktifArka,
+              color: aktifYazi,
+              fontWeight: FontWeight.w800,
+              decoration: TextDecoration.underline,
+              decorationColor: const Color(0xFFFFE57F),
+              decorationThickness: 2.0,
+            ),
+          ),
+        );
+        if (!sonMu) spans.add(const TextSpan(text: ' '));
+      } else if (i < aktifIdx) {
+        spans.add(
+          TextSpan(
+            text: sonMu ? kelime : '$kelime ',
+            style: TextStyle(
+              color: okunanRenk,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
+      } else {
+        spans.add(
+          TextSpan(text: sonMu ? kelime : '$kelime '),
+        );
+      }
+    }
+    return spans;
+  }
+
 }

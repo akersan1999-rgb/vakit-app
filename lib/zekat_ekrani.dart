@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class ZekatEkrani extends StatefulWidget {
   const ZekatEkrani({super.key});
@@ -10,9 +12,63 @@ class ZekatEkrani extends StatefulWidget {
 class _ZekatEkraniState extends State<ZekatEkrani> {
   final _nakitCtrl = TextEditingController();
   final _altinGramCtrl = TextEditingController();
-  final _gramFiyatCtrl = TextEditingController(text: '3500');
+  final _gramFiyatCtrl = TextEditingController(text: '6115');
   final _ticaretCtrl = TextEditingController();
   final _borcCtrl = TextEditingController();
+
+  bool _fiyatYukleniyor = false;
+  String _fiyatNotu = 'Güncel 24 ayar gram altın fiyatı çekiliyor...';
+
+  @override
+  void initState() {
+    super.initState();
+    _canliAltinFiyatiCek();
+  }
+
+  Future<void> _canliAltinFiyatiCek() async {
+    setState(() => _fiyatYukleniyor = true);
+    try {
+      final resp = await http
+          .get(
+            Uri.parse('https://finans.truncgil.com/today.json'),
+            headers: {'User-Agent': 'HuzurVaktiApp/1.4 (Aspar)'},
+          )
+          .timeout(const Duration(seconds: 6));
+
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final gram = (data['gram-altin'] ?? data['Gram Altın'])
+            as Map<String, dynamic>?;
+        final ham = (gram?['Satış'] ?? gram?['Alış'] ?? '').toString().trim();
+        // Türk formatı "6.114,51" veya "$..." temizliği
+        final temiz = ham
+            .replaceAll(RegExp(r'[^0-9,\.]'), '')
+            .replaceAll('.', '')
+            .replaceAll(',', '.');
+        final deger = double.tryParse(temiz);
+        if (deger != null && deger > 500 && mounted) {
+          setState(() {
+            _gramFiyatCtrl.text = deger.round().toString();
+            _fiyatNotu =
+                'Canlı piyasa fiyatı güncellendi (${_tlFormat(deger)} / gr)';
+          });
+          return;
+        }
+      }
+    } catch (_) {
+      // Çevrimdışıysa varsayılan değerle devam et
+    } finally {
+      if (mounted) {
+        setState(() {
+          _fiyatYukleniyor = false;
+          if (_fiyatNotu.contains('çekiliyor')) {
+            _fiyatNotu =
+                'Çevrimdışı tahmini fiyat kullanılıyor; isterseniz elle değiştirebilirsiniz.';
+          }
+        });
+      }
+    }
+  }
 
   double _parse(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll('.', '').replaceAll(',', '.')) ??
@@ -53,7 +109,23 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
     final zekatTutari = zekatGerekli ? netVarlik / 40.0 : 0.0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Zekât Hesaplayıcı'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('Zekât Hesaplayıcı'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Canlı altın fiyatını yenile',
+            onPressed: _fiyatYukleniyor ? null : _canliAltinFiyatiCek,
+            icon: _fiyatYukleniyor
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -67,11 +139,11 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+                color: const Color(0xFFF0C75E).withValues(alpha: 0.55),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF062E25).withValues(alpha: 0.25),
+                  color: const Color(0xFF062E25).withValues(alpha: 0.28),
                   blurRadius: 16,
                   offset: const Offset(0, 8),
                 ),
@@ -82,8 +154,8 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
                 const Text(
                   'Hesaplanan Zekât Tutarı (%2,5)',
                   style: TextStyle(
-                    color: Color(0xFFE8D5A3),
-                    fontSize: 13,
+                    color: Color(0xFFF6D97A),
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -95,77 +167,122 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
                     key: ValueKey(zekatTutari.round()),
                     style: const TextStyle(
                       color: Color(0xFFFFD54F),
-                      fontSize: 36,
+                      fontSize: 38,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     zekatGerekli
                         ? 'Net varlığınız (${_tlFormat(netVarlik)}) nisab sınırını aşıyor.'
-                        : 'Net varlığınız 80,18 gr altın nisabının (${_tlFormat(nisab)}) altında.',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                        : '80,18 gr altın nisab sınırı: ${_tlFormat(nisab)}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.info_outline, size: 16, color: Color(0xFFF0C75E)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _fiyatNotu,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _Alan(
             controller: _gramFiyatCtrl,
             etiket: 'Güncel 24 Ayar Gram Altın Fiyatı (TL)',
-            ikon: Icons.currency_lira,
+            prefix: const Icon(Icons.currency_lira, color: Color(0xFFF0C75E)),
             birim: '₺',
             onChanged: () => setState(() {}),
           ),
           _Alan(
             controller: _nakitCtrl,
             etiket: 'Nakit Para ve Banka Mevduatı (TL)',
-            ikon: Icons.account_balance_wallet_outlined,
+            prefix: const Icon(Icons.account_balance_wallet_outlined),
             birim: '₺',
             onChanged: () => setState(() {}),
           ),
           _Alan(
             controller: _altinGramCtrl,
             etiket: 'Sahip Olunan Altın Miktarı (Gram)',
-            ikon: Icons.diamond_outlined,
+            prefix: Center(
+              widthFactor: 1,
+              child: Container(
+                margin: const EdgeInsets.only(left: 10, right: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0C75E).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFFF0C75E),
+                    width: 1.1,
+                  ),
+                ),
+                child: const Text(
+                  '24K',
+                  style: TextStyle(
+                    color: Color(0xFFF0C75E),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
             birim: 'gr',
             onChanged: () => setState(() {}),
           ),
           _Alan(
             controller: _ticaretCtrl,
             etiket: 'Ticari Mal, Döviz ve Alacaklar (TL)',
-            ikon: Icons.store_outlined,
+            prefix: const Icon(Icons.store_outlined),
             birim: '₺',
             onChanged: () => setState(() {}),
           ),
           _Alan(
             controller: _borcCtrl,
             etiket: 'Vadesi Gelen Borçlar (TL)',
-            ikon: Icons.remove_circle_outline,
+            prefix: const Icon(Icons.remove_circle_outline),
             birim: '₺',
             onChanged: () => setState(() {}),
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               'Bilgi: Zekât, temel ihtiyaçlar ve vadesi gelmiş borçlar düşüldükten sonra 80,18 gram altın (nisab) değerinde birikimi 1 kamerî yıl elinde bulunduran Müslümanlara kırkta bir (%2,5) oranında farzdır.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(height: 1.5, fontSize: 13.5),
             ),
           ),
         ],
@@ -177,14 +294,14 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
 class _Alan extends StatelessWidget {
   final TextEditingController controller;
   final String etiket;
-  final IconData ikon;
+  final Widget prefix;
   final String birim;
   final VoidCallback onChanged;
 
   const _Alan({
     required this.controller,
     required this.etiket,
-    required this.ikon,
+    required this.prefix,
     required this.birim,
     required this.onChanged,
   });
@@ -192,17 +309,18 @@ class _Alan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 13),
       child: TextField(
         controller: controller,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: etiket,
-          prefixIcon: Icon(ikon),
+          prefixIcon: prefix,
           suffixText: birim,
           suffixStyle: const TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 15,
+            fontSize: 16,
           ),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),

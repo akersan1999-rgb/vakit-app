@@ -79,18 +79,17 @@ class _KazaEkraniState extends State<KazaEkrani> {
     _arsiv.insert(0, '$zaman  •  $kayit');
   }
 
-  Future<void> _kazaDegistir(String anahtar, String ad, int fark) async {
+  Future<void> _borcAyarla(String anahtar, String ad, int fark) async {
     final mevcut = _borclar[anahtar] ?? 0;
     final yeni = (mevcut + fark).clamp(0, 100000);
     if (yeni == mevcut) return;
     HapticFeedback.selectionClick();
     setState(() {
       _borclar[anahtar] = yeni;
-      if (fark < 0) {
-        _bugunKilinan += (-fark);
-        _arsiveEkle('${-fark} $ad kazası kılındı');
-      } else {
+      if (fark > 0) {
         _arsiveEkle('+$fark $ad kaza borcu eklendi');
+      } else {
+        _arsiveEkle('$ad borcu düzeltildi ($fark)');
       }
     });
     await _kaydet();
@@ -400,96 +399,164 @@ class _KazaEkraniState extends State<KazaEkrani> {
                         final (anahtar, ad) = _vakitler[index];
                         final kalan = _borclar[anahtar] ?? 0;
                         return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                           decoration: BoxDecoration(
                             color: cs.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: kalan > 0
-                                  ? cs.primary.withValues(alpha: 0.22)
-                                  : cs.outlineVariant.withValues(alpha: 0.4),
+                                  ? cs.primary.withValues(alpha: 0.35)
+                                  : cs.outlineVariant.withValues(alpha: 0.45),
                             ),
                           ),
-                          child: Row(
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          ad,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 17,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          kalan == 0
+                                              ? 'Borç yok'
+                                              : '$kalan vakit borç bekliyor',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                fontSize: 12.5,
+                                                color: kalan > 0
+                                                    ? cs.primary
+                                                    : cs.onSurfaceVariant,
+                                                fontWeight: kalan > 0
+                                                    ? FontWeight.w600
+                                                    : FontWeight.normal,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0B6E57),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 9,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: kalan > 0
+                                        ? () => _kazaKil(anahtar, ad)
+                                        : null,
+                                    icon: const Icon(Icons.check_rounded,
+                                        size: 18),
+                                    label: const Text(
+                                      'Kıldım',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.surface.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
                                   children: [
                                     Text(
-                                      ad,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(fontWeight: FontWeight.bold),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      kalan == 0
-                                          ? 'Borç tamamlandı'
-                                          : 'Sayıya dokunup toplu düzenleyin',
+                                      'Borç Ayarla:',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
-                                          ?.copyWith(fontSize: 11),
+                                          ?.copyWith(
+                                            fontSize: 12.5,
+                                            color: cs.onSurfaceVariant,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                              FilledButton.tonal(
-                                style: FilledButton.styleFrom(
-                                  shape: const CircleBorder(),
-                                  padding: const EdgeInsets.all(10),
-                                  minimumSize: const Size(42, 42),
-                                ),
-                                onPressed: kalan > 0
-                                    ? () => _kazaDegistir(anahtar, ad, -1)
-                                    : null,
-                                child: const Icon(Icons.remove, size: 20),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () =>
-                                      _tekVakitDuzenleDialog(anahtar, ad),
-                                  child: Container(
-                                    constraints: const BoxConstraints(minWidth: 54),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
+                                    const Spacer(),
+                                    IconButton.filledTonal(
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(38, 38),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      tooltip: 'Borcu 1 azalt (düzeltme)',
+                                      onPressed: kalan > 0
+                                          ? () => _borcAyarla(anahtar, ad, -1)
+                                          : null,
+                                      icon: const Icon(Icons.remove, size: 18),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: cs.primaryContainer,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 180),
-                                      child: Text(
-                                        '$kalan',
-                                        key: ValueKey(kalan),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.bold,
-                                          color: cs.onPrimaryContainer,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: () =>
+                                            _tekVakitDuzenleDialog(anahtar, ad),
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                              minWidth: 58),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.primaryContainer,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                                milliseconds: 180),
+                                            child: Text(
+                                              '$kalan',
+                                              key: ValueKey(kalan),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.bold,
+                                                color: cs.onPrimaryContainer,
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
+                                    IconButton.filledTonal(
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(38, 38),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      tooltip: 'Borcu 1 artır',
+                                      onPressed: () =>
+                                          _borcAyarla(anahtar, ad, 1),
+                                      icon: const Icon(Icons.add, size: 18),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  shape: const CircleBorder(),
-                                  padding: const EdgeInsets.all(10),
-                                  minimumSize: const Size(42, 42),
-                                ),
-                                onPressed: () => _kazaDegistir(anahtar, ad, 1),
-                                child: const Icon(Icons.add, size: 20),
                               ),
                             ],
                           ),
