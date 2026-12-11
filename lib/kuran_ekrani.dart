@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'paylasim_karti.dart';
 import 'sure_isimleri.dart';
 import 'kitap_mushaf_widget.dart';
+import 'tam_ekran_mushaf_ekrani.dart';
 import 'tecvid_parser.dart';
 
 const List<(String, String)> mealDilleri = [
@@ -68,6 +69,7 @@ class _CanliAyetOkumaWidget extends StatefulWidget {
   final double yaziBoyutu;
   final bool koyuMod;
   final Color metinRengi;
+  final bool tecvidRenkli;
 
   const _CanliAyetOkumaWidget({
     required this.player,
@@ -75,6 +77,7 @@ class _CanliAyetOkumaWidget extends StatefulWidget {
     required this.yaziBoyutu,
     required this.koyuMod,
     required this.metinRengi,
+    this.tecvidRenkli = true,
   });
 
   @override
@@ -110,25 +113,36 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
     final ilerleme = _sur.inMilliseconds > 0
         ? (_poz.inMilliseconds / _sur.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
+    final spanlar = TecvidParser.parseKelimeTakip(
+      metin: widget.metin,
+      ilerleme: ilerleme,
+      koyuMod: widget.koyuMod,
+      tecvidAktif: widget.tecvidRenkli,
+    );
+    final rootSpan = TextSpan(
+      style: TextStyle(
+        fontFamily: 'MushafNaskh',
+        fontSize: widget.yaziBoyutu,
+        height: 2.25,
+        color: widget.metinRengi,
+      ),
+      children: spanlar,
+    );
+    final uzunluk = rootSpan.toPlainText().length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RichText(
-          textDirection: TextDirection.rtl,
-          text: TextSpan(
-            style: TextStyle(
-              fontSize: widget.yaziBoyutu,
-              height: 1.95,
-              color: widget.metinRengi,
-            ),
-            children: TecvidParser.parseKelimeTakip(
-              metin: widget.metin,
-              ilerleme: ilerleme,
-              koyuMod: widget.koyuMod,
-            ),
-          ),
+        OkTakipliMetin(
+          textSpan: rootSpan,
+          textAlign: TextAlign.right,
+          okAktif: uzunluk > 0,
+          aktifBaslangic: 0,
+          aktifUzunluk: uzunluk,
+          ilerleme: ilerleme,
+          koyuMod: widget.koyuMod,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         CanliOkumaCubugu(
           ilerleme: ilerleme,
           koyuMod: widget.koyuMod,
@@ -1454,6 +1468,38 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             children: [
+              ActionChip(
+                avatar: const Icon(
+                  Icons.fullscreen_rounded,
+                  size: 18,
+                  color: Color(0xFFFFD54F),
+                ),
+                backgroundColor: const Color(0xFF0B5D4B),
+                labelStyle: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+                label: const Text('Tam Ekran Kitap'),
+                onPressed: () async {
+                  await _durdur();
+                  if (!context.mounted) return;
+                  final donenSayfa = await Navigator.push<int>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => TamEkranMushafEkrani(
+                        baslangicSayfa: _sayfa,
+                        yaziBoyutu: _yaziBoyutu,
+                        tecvidRenkli: _tecvidRenkli,
+                        kariKodu: _kariKodu,
+                      ),
+                    ),
+                  );
+                  if (donenSayfa != null && donenSayfa != _sayfa && mounted) {
+                    _sayfayaGit(donenSayfa);
+                  }
+                },
+              ),
+              const SizedBox(width: 6),
               FilterChip(
                 avatar: Icon(
                   Icons.auto_stories_outlined,
@@ -1657,13 +1703,15 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                           yaziBoyutu: _yaziBoyutu,
                                           koyuMod: koyu,
                                           metinRengi: cs.onSurface,
+                                          tecvidRenkli: _tecvidRenkli,
                                         )
                                       : RichText(
                                           textDirection: TextDirection.rtl,
                                           text: TextSpan(
                                             style: TextStyle(
+                                              fontFamily: 'MushafNaskh',
                                               fontSize: _yaziBoyutu,
-                                              height: 1.9,
+                                              height: 2.05,
                                               color: cs.onSurface,
                                             ),
                                             children: TecvidParser.parse(
@@ -2102,13 +2150,15 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                             yaziBoyutu: _yaziBoyutu,
                                             koyuMod: koyu,
                                             metinRengi: cs.onSurface,
+                                            tecvidRenkli: _tecvidRenkli,
                                           )
                                         : RichText(
                                             textDirection: TextDirection.rtl,
                                             text: TextSpan(
                                               style: TextStyle(
+                                                fontFamily: 'MushafNaskh',
                                                 fontSize: _yaziBoyutu,
-                                                height: 1.9,
+                                                height: 2.05,
                                                 color: cs.onSurface,
                                               ),
                                               children: TecvidParser.parse(
@@ -2373,8 +2423,9 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
                                         ar,
                                         textDirection: TextDirection.rtl,
                                         style: const TextStyle(
-                                          fontSize: 22,
-                                          height: 1.85,
+                                          fontFamily: 'MushafNaskh',
+                                          fontSize: 23,
+                                          height: 2.0,
                                         ),
                                       ),
                               ],

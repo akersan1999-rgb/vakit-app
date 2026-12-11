@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math' as math;
 import 'icerik_servisi.dart';
+import 'dua_ses_servisi.dart';
 import 'widget_servisi.dart';
 import 'paylasim_karti.dart';
 
@@ -725,6 +726,32 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                       ),
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
+                                        tooltip: DuaSesServisi.calanId == d.id
+                                            ? 'Durdur'
+                                            : 'Sesli dinle',
+                                        onPressed: () async {
+                                          await DuaSesServisi.calVeyaDurdur(
+                                            id: d.id,
+                                            baslik: d.baslik,
+                                            arapca: d.arapca,
+                                            onBitti: () {
+                                              if (mounted) setState(() {});
+                                            },
+                                          );
+                                          if (mounted) setState(() {});
+                                        },
+                                        icon: Icon(
+                                          DuaSesServisi.calanId == d.id
+                                              ? Icons.stop_circle_rounded
+                                              : Icons.volume_up_rounded,
+                                          size: 21,
+                                          color: DuaSesServisi.calanId == d.id
+                                              ? const Color(0xFFD97706)
+                                              : cs.primary,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
                                         tooltip: 'Kart olarak paylaş',
                                         onPressed: () => paylasimKartiGoster(
                                           context: context,
@@ -773,8 +800,9 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                       d.arapca,
                                       textDirection: TextDirection.rtl,
                                       style: const TextStyle(
-                                        fontSize: 22,
-                                        height: 1.75,
+                                        fontFamily: 'MushafNaskh',
+                                        fontSize: 23,
+                                        height: 1.9,
                                       ),
                                     ),
                                   ],

@@ -1,50 +1,50 @@
 import 'package:flutter/material.dart';
 
-/// AlQuran Cloud `quran-tajweed` etiketlerini renkli TextSpan listesine çevirir.
-/// Arapça harflerin bitişmesini (ligature) bozmamak için kelime içine
-/// kesinlikle boşluk eklemez ve harflerin üstünü kapatan arka plan kutusu çizmez.
+/// AlQuran Cloud `quran-tajweed` etiketlerini canlı, yüksek kontrastlı
+/// renkli TextSpan listesine çevirir.
+/// Arapça harf bitişmelerini (ligature) bozmaz ve sesli okumada çirkin sarı kutu
+/// yerine tecvid renklerini koruyan zarif altın-zümrüt parlayan alt çizgi uygular.
 class TecvidParser {
   static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]*)\]');
 
   static Color _renkBul(String kod, bool koyuMod) {
     switch (kod) {
       // Okunmayan / Geçiş harfleri (Hemze-i Vasl, Sakin, Lam-ı Şemsiyye)
-      // Soluk gri leke yerine sıcak, zarif parşömen/kum tonu
       case 'h':
       case 's':
       case 'l':
       case 'd':
       case 'b':
-        return koyuMod ? const Color(0xFFB7AFA0) : const Color(0xFF7D7463);
-      // Med (Uzatma) kuralları
+        return koyuMod ? const Color(0xFF94A3B8) : const Color(0xFF8A8175);
+      // Med (Uzatma) kuralları — Parlak Kraliyet Mavisi & Çivit
       case 'n': // Medd-i Tabîî (2 hareke)
-        return koyuMod ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+        return koyuMod ? const Color(0xFF60A5FA) : const Color(0xFF0055FF);
       case 'p': // Medd-i Câiz / Munfasıl (2-4-6 hareke)
-        return koyuMod ? const Color(0xFF818CF8) : const Color(0xFF3730A3);
+        return koyuMod ? const Color(0xFF818CF8) : const Color(0xFF4338CA);
       case 'o': // Medd-i Vâcib / Muttasıl (4-5 hareke)
-        return koyuMod ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF);
+        return koyuMod ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case 'm': // Medd-i Lâzım (6 hareke)
-        return koyuMod ? const Color(0xFFA5B4FC) : const Color(0xFF1E3A8A);
-      // Kalkale (Vurgulu yankı: ق ط ب ج د)
+        return koyuMod ? const Color(0xFFA78BFA) : const Color(0xFF5B21B6);
+      // Kalkale (Vurgulu yankı: ق ط ب ج د) — Canlı Kızıl
       case 'q':
-        return koyuMod ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-      // İhfâ ve İhfâ-i Şefevî (Genizden gizli okuma)
+        return koyuMod ? const Color(0xFFFF5A5F) : const Color(0xFFDC2626);
+      // İhfâ ve İhfâ-i Şefevî — Canlı Eflatun / Fuşya
       case 'f':
       case 'c':
-        return koyuMod ? const Color(0xFFE879F9) : const Color(0xFFA21CAF);
-      // İdgâm (Harfi sonraki harfe katma)
+        return koyuMod ? const Color(0xFFF472B6) : const Color(0xFFC026D3);
+      // İdgâm — Canlı Zümrüt Yeşili
       case 'a':
       case 'w':
       case 'u':
-        return koyuMod ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
-      // İklâb (Nûn'u Mim'e çevirme)
+        return koyuMod ? const Color(0xFF34D399) : const Color(0xFF059669);
+      // İklâb — Parlak Turkuaz
       case 'i':
-        return koyuMod ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
-      // Gunne (Genizden tutma)
+        return koyuMod ? const Color(0xFF22D3EE) : const Color(0xFF0891B2);
+      // Gunne (Genizden tutma) — Canlı Turuncu
       case 'g':
         return koyuMod ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
       default:
-        return koyuMod ? const Color(0xFFF4EFE4) : const Color(0xFF181D1A);
+        return koyuMod ? const Color(0xFFF8F4EA) : const Color(0xFF141917);
     }
   }
 
@@ -68,7 +68,6 @@ class TecvidParser {
     ];
     for (final b in besmeleler) {
       if (duz.startsWith(b) && duz.length > b.length + 2) {
-        // Tecvidli ham metinden ilk 4 kelimeyi (Besmele) güvenle kes
         final parcalar = metin.trim().split(RegExp(r'\s+'));
         if (parcalar.length > 4) {
           return parcalar.sublist(4).join(' ');
@@ -78,9 +77,7 @@ class TecvidParser {
     return metin;
   }
 
-  /// Tecvid etiketli Arapça metni renkli TextSpan listesine dönüştürür.
-  /// Aktif ayet vurgusunda harflerin üstüne gri kutu koymak yerine
-  /// sıcak altın-zümrüt metin parlaklığı uygular.
+  /// Tecvid etiketli Arapça metni canlı renkli TextSpan listesine dönüştürür.
   static List<TextSpan> parse({
     required String metin,
     required bool tecvidAktif,
@@ -97,7 +94,7 @@ class TecvidParser {
           style: aktifVurgu
               ? TextStyle(
                   color: aktifRenk,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 )
               : null,
         ),
@@ -115,23 +112,25 @@ class TecvidParser {
             style: aktifVurgu
                 ? TextStyle(
                     color: aktifRenk,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   )
                 : null,
           ),
         );
       }
       final kod = m.group(1) ?? '';
-      final icerik = m.group(2) ?? '';
-      spans.add(
-        TextSpan(
-          text: icerik,
-          style: TextStyle(
-            color: _renkBul(kod, koyuMod),
-            fontWeight: aktifVurgu ? FontWeight.w600 : null,
+      final parca = m.group(2) ?? '';
+      if (parca.isNotEmpty) {
+        spans.add(
+          TextSpan(
+            text: parca,
+            style: TextStyle(
+              color: _renkBul(kod, koyuMod),
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      );
+        );
+      }
       sonIndex = m.end;
     }
 
@@ -142,78 +141,104 @@ class TecvidParser {
           style: aktifVurgu
               ? TextStyle(
                   color: aktifRenk,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 )
               : null,
         ),
       );
     }
+
     return spans;
   }
 
+  /// Ok Takipli Hatim (İz Takipli Mukabele) kelime boyaması.
+  /// Okunan kelimeleri zarif bordo-yakut (koyu modda altın) tona çevirir;
+  /// Tecvid aktifse tüm tecvid renklerini korur; sarı kutu kesinlikle kullanmaz.
+  static List<TextSpan> parseKelimeTakip({
+    required String metin,
+    required double ilerleme,
+    required bool koyuMod,
+    bool tecvidAktif = true,
+  }) {
+    final rawKelimeler =
+        metin.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (rawKelimeler.isEmpty) return const [];
+
+    final p = ilerleme.clamp(0.0, 0.9999);
+    final aktifIdx =
+        (p * rawKelimeler.length).floor().clamp(0, rawKelimeler.length - 1);
+
+    final okunanRenk =
+        koyuMod ? const Color(0xFFFFD54F) : const Color(0xFFAD1457);
+    final aktifAltCizgi =
+        koyuMod ? const Color(0xFF5EEAD4) : const Color(0xFFAD1457);
+
+    final spans = <TextSpan>[];
+    for (int i = 0; i < rawKelimeler.length; i++) {
+      final rawKelime = rawKelimeler[i];
+      final sonMu = i == rawKelimeler.length - 1;
+      final altSpanlar = parse(
+        metin: rawKelime,
+        tecvidAktif: tecvidAktif,
+        koyuMod: koyuMod,
+        aktifVurgu: false,
+      );
+
+      if (i <= aktifIdx) {
+        for (final sp in altSpanlar) {
+          final mevcutRenk = sp.style?.color;
+          spans.add(
+            TextSpan(
+              text: sp.text,
+              style: (sp.style ?? const TextStyle()).copyWith(
+                color: tecvidAktif && mevcutRenk != null
+                    ? mevcutRenk
+                    : okunanRenk,
+                fontWeight: i == aktifIdx ? FontWeight.w800 : FontWeight.w600,
+                decoration: i == aktifIdx
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
+                decorationColor: aktifAltCizgi.withValues(alpha: 0.7),
+                decorationThickness: 2.0,
+              ),
+            ),
+          );
+        }
+      } else {
+        spans.addAll(altSpanlar);
+      }
+
+      if (!sonMu) {
+        spans.add(const TextSpan(text: ' '));
+      }
+    }
+    return spans;
+  }
+
+  /// Tecvid renk açıklamaları (kullanıcı kılavuzu diyalogu için).
+  static List<(String, String, Color)> renkAciklamalari(bool koyuMod) => [
+        ('Med (Uzatma)', '2 ila 6 hareke uzatılan harfler', _renkBul('n', koyuMod)),
+        ('Kalkale', 'ق ط ب ج د harflerinde yankılı okuma', _renkBul('q', koyuMod)),
+        ('İhfâ', 'Nûn sesini genizden gizleyerek okuma', _renkBul('f', koyuMod)),
+        ('İdgâm', 'Harfi sonraki harfe katarak okuma', _renkBul('a', koyuMod)),
+        ('Gunne', 'Genizden tınlatarak 2 hareke tutma', _renkBul('g', koyuMod)),
+        ('İklâb', 'Sakin Nûn veya tenvini Mîm\'e çevirme', _renkBul('i', koyuMod)),
+        ('Okunmayan / Geçiş', 'Hemze-i Vasl ve okunmayan geçiş harfleri', _renkBul('h', koyuMod)),
+      ];
+
+  /// Tecvid renk haritası penceresini gösterir.
   static void renkRehberiGoster(BuildContext context) {
     final koyu = Theme.of(context).brightness == Brightness.dark;
-    final kurallar = [
-      (
-        'Kalkale',
-        'ق ط ب ج د harfleri cezimli geldiğinde hafif yankılı okunur.',
-        _renkBul('q', koyu),
-      ),
-      (
-        'Med (Uzatma)',
-        'Medd-i Tabîî, Muttasıl, Munfasıl ve Lâzım uzatmalarını gösterir.',
-        _renkBul('n', koyu),
-      ),
-      (
-        'İhfâ (Gizleme)',
-        'Sâkin nûn veya tenvin genizden hafif gizlenerek okunur.',
-        _renkBul('f', koyu),
-      ),
-      (
-        'İdgâm (Katma)',
-        'Harfin kendisinden sonraki harfe katılarak okunmasını gösterir.',
-        _renkBul('a', koyu),
-      ),
-      (
-        'Gunne (Geniz Sesi)',
-        'Şeddeli nûn ve mim harflerinde ses genizde ~2 hareke tutulur.',
-        _renkBul('g', koyu),
-      ),
-      (
-        'İklâb',
-        'Sâkin nûn veya tenvin "ب" harfinden önce gelince mim sesiyle okunur.',
-        _renkBul('i', koyu),
-      ),
-      (
-        'Geçiş / Okunmayan Harf',
-        'Hemze-i vasl veya şemsî lâm gibi okunmadan geçilen harfleri gösterir.',
-        _renkBul('h', koyu),
-      ),
-    ];
-
+    final kalemler = renkAciklamalari(koyu);
     showModalBottomSheet(
       context: context,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      showDragHandle: true,
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(ctx).colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             Text(
               'Tecvid Renk Rehberi',
               style: Theme.of(ctx)
@@ -221,22 +246,15 @@ class TecvidParser {
                   .titleLarge
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Renklendirilmiş Kur\'an modu, okurken tecvid kurallarını anında görmenizi kolaylaştırır.',
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            ...kurallar.map((k) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+            const SizedBox(height: 12),
+            ...kalemler.map(
+              (k) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       width: 18,
                       height: 18,
-                      margin: const EdgeInsets.only(top: 2),
                       decoration: BoxDecoration(
                         color: k.$3,
                         shape: BoxShape.circle,
@@ -260,69 +278,12 @@ class TecvidParser {
                     ),
                   ],
                 ),
-              );
-            }),
+              ),
+            ),
           ],
         ),
       ),
     );
-  }
-
-  /// Sesli okuma sırasında kelime kelime sağdan sola akan altın işaretçi vurgusu.
-  /// Arapça harfleri asla kelime içinden bölmez; yalnızca boşluklardan ayırır.
-  static List<TextSpan> parseKelimeTakip({
-    required String metin,
-    required double ilerleme,
-    required bool koyuMod,
-  }) {
-    final temiz = temizle(metin);
-    if (temiz.isEmpty) return const [];
-    final kelimeler = temiz.split(' ');
-    final p = ilerleme.clamp(0.0, 0.9999);
-    final aktifIdx = (p * kelimeler.length).floor().clamp(0, kelimeler.length - 1);
-
-    final okunanRenk =
-        koyuMod ? const Color(0xFF6EE7B7) : const Color(0xFF0A6650);
-    final aktifArka =
-        koyuMod ? const Color(0xE0F5B82E) : const Color(0xCCFFD54F);
-    const aktifYazi = Color(0xFF071E17);
-
-    final spans = <TextSpan>[];
-    for (int i = 0; i < kelimeler.length; i++) {
-      final kelime = kelimeler[i];
-      final sonMu = i == kelimeler.length - 1;
-      if (i == aktifIdx) {
-        spans.add(
-          TextSpan(
-            text: kelime,
-            style: TextStyle(
-              backgroundColor: aktifArka,
-              color: aktifYazi,
-              fontWeight: FontWeight.w800,
-              decoration: TextDecoration.underline,
-              decorationColor: const Color(0xFFFFE57F),
-              decorationThickness: 2.0,
-            ),
-          ),
-        );
-        if (!sonMu) spans.add(const TextSpan(text: ' '));
-      } else if (i < aktifIdx) {
-        spans.add(
-          TextSpan(
-            text: sonMu ? kelime : '$kelime ',
-            style: TextStyle(
-              color: okunanRenk,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        );
-      } else {
-        spans.add(
-          TextSpan(text: sonMu ? kelime : '$kelime '),
-        );
-      }
-    }
-    return spans;
   }
 
 }

@@ -9,15 +9,19 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.ersanak.huzurvakti/widget"
     private var soundPool: SoundPool? = null
     private var tikSoundId: Int = 0
     private var tikLoaded: Boolean = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
 
     private fun initSoundPool() {
         if (soundPool != null) return
@@ -36,6 +40,24 @@ class MainActivity : FlutterActivity() {
                 }
                 tikSoundId = load(this@MainActivity, R.raw.tesbih_tik, 1)
             }
+    }
+
+    private fun initTts(onReady: (() -> Unit)? = null) {
+        if (tts != null) {
+            if (ttsReady) onReady?.invoke()
+            return
+        }
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val res = tts?.setLanguage(Locale("ar", "SA"))
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.setLanguage(Locale("ar"))
+                }
+                tts?.setSpeechRate(0.84f)
+                ttsReady = true
+                onReady?.invoke()
+            }
+        }
     }
 
     private fun triggerVibration(strong: Boolean) {
@@ -67,6 +89,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
+        initTts()
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
@@ -118,12 +141,34 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "speakArabic" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        if (text.isNotBlank()) {
+                            if (ttsReady) {
+                                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_dua")
+                            } else {
+                                initTts {
+                                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_dua")
+                                }
+                            }
+                        }
+                        result.success(true)
+                    }
+
+                    "stopSpeak" -> {
+                        tts?.stop()
+                        result.success(true)
+                    }
+
                     else -> result.notImplemented()
                 }
             }
     }
 
     override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         soundPool?.release()
         soundPool = null
         super.onDestroy()

@@ -527,6 +527,59 @@ class NamazRehberiEkrani extends StatelessWidget {
     );
   }
 
+  static String _vakitDetayMetni(String ad) {
+    final a = ad.toLowerCase();
+    if (a.contains('sabah')) {
+      return '2 Rekat Sünnet:\n'
+          '• Niyet: "Niyet ettim Allah rızası için bugünkü sabah namazının sünnetini kılmaya."\n'
+          '• 1. Rekat: Sübhâneke → Eûzü-Besmele → Fâtiha → Zamm-ı Sure → Rükû → Secde\n'
+          '• 2. Rekat: Besmele → Fâtiha → Zamm-ı Sure → Rükû → Secde → Oturuş (Ettehiyyâtü, Salli, Bârik, Rabbenâ) → Selam\n\n'
+          '2 Rekat Farz (Kamet sonrası):\n'
+          '• Sünnetle aynı şekilde 1. ve 2. rekatta Fâtiha + Zamm-ı Sure okunarak kılınır ve selam verilir.';
+    }
+    if (a.contains('öğle')) {
+      return '4 Rekat İlk Sünnet:\n'
+          '• 1. Rekat: Sübhâneke → Eûzü-Besmele → Fâtiha → Zamm-ı Sure\n'
+          '• 2. Rekat: Besmele → Fâtiha → Zamm-ı Sure → İlk Oturuş (Sadece Ettehiyyâtü)\n'
+          '• 3. & 4. Rekat: Besmele → Fâtiha → Zamm-ı Sure → Son Oturuş (Ettehiyyâtü, Salli, Bârik, Rabbenâ) → Selam\n\n'
+          '4 Rekat Farz (Kamet sonrası):\n'
+          '• 1. & 2. Rekat: Fâtiha + Zamm-ı Sure (İlk oturuşta sadece Ettehiyyâtü)\n'
+          '• 3. & 4. Rekat: SADECE Besmele + Fâtiha (Zamm-ı sure okunmaz!) → Son Oturuş → Selam\n\n'
+          '2 Rekat Son Sünnet: Sabah namazının sünneti gibi kılınır.';
+    }
+    if (a.contains('ikindi')) {
+      return '4 Rekat Sünnet (Özel Farka Dikkat!):\n'
+          '• 1. Rekat: Sübhâneke → Eûzü-Besmele → Fâtiha → Zamm-ı Sure\n'
+          '• 2. Rekat: Besmele → Fâtiha → Zamm-ı Sure → İlk Oturuş (Ettehiyyâtü + Salli + Bârik okunur!)\n'
+          '• 3. Rekat: Kalkınca TEKRAR Sübhâneke → Eûzü-Besmele → Fâtiha → Zamm-ı Sure\n'
+          '• 4. Rekat: Besmele → Fâtiha → Zamm-ı Sure → Son Oturuş → Selam\n\n'
+          '4 Rekat Farz (Kamet sonrası): Öğle farzı ile aynıdır (3. ve 4. rekatta sadece Fâtiha okunur).';
+    }
+    if (a.contains('akşam')) {
+      return '3 Rekat Farz (Önce Farz kılınır, Kamet getirilir):\n'
+          '• 1. Rekat: Sübhâneke → Eûzü-Besmele → Fâtiha → Zamm-ı Sure\n'
+          '• 2. Rekat: Besmele → Fâtiha → Zamm-ı Sure → İlk Oturuş (Sadece Ettehiyyâtü)\n'
+          '• 3. Rekat: SADECE Besmele + Fâtiha (Zamm-ı sure okunmaz!) → Son Oturuş (Ettehiyyâtü, Salli, Bârik, Rabbenâ) → Selam\n\n'
+          '2 Rekat Sünnet: Sabah namazının sünneti gibi kılınır.';
+    }
+    if (a.contains('yatsı')) {
+      return '4 Rekat İlk Sünnet: İkindi sünneti ile aynıdır (2. rekat oturuşunda Salli-Bârik, 3. rekat başında tekrar Sübhâneke okunur).\n\n'
+          '4 Rekat Farz (Kamet sonrası): 1. & 2. rekatta Fâtiha + Zamm-ı Sure; 3. & 4. rekatta SADECE Fâtiha okunur.\n\n'
+          '2 Rekat Son Sünnet: Sabah sünneti gibi kılınır.';
+    }
+    if (a.contains('vitir')) {
+      return '3 Rekat Vacip (Yatsıdan sonra tek selamla):\n'
+          '• 1. & 2. Rekat: Fâtiha + Zamm-ı Sure → İlk Oturuş (Sadece Ettehiyyâtü)\n'
+          '• 3. Rekat: Besmele → Fâtiha → Zamm-ı Sure → "Allâhü Ekber" diyerek eller tekrar kulak hizasına kaldırılıp bağlanır → KUNUT DUALARI okunur → Rükû → Secde → Son Oturuş → Selam.';
+    }
+    if (a.contains('cuma')) {
+      return '• 4 Rekat İlk Sünnet: Öğle ilk sünneti gibi kılınır.\n'
+          '• Hutbe dinlenir, Kamet sonrası imama uyularak 2 Rekat Cuma Farzı kılınır (cemaat sadece Sübhâneke okuyup imamı dinler).\n'
+          '• 4 Rekat Son Sünnet: Öğle ilk sünneti gibi kılınır.';
+    }
+    return '• Her 2 rekatta bir oturuş yapılır; ilk oturuşta Ettehiyyâtü, son oturuşta Ettehiyyâtü, Allâhümme Salli, Allâhümme Bârik ve Rabbenâ duaları okunup sağa ve sola selam verilir.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1013,6 +1066,40 @@ class NamazRehberiEkrani extends StatelessWidget {
                             .textTheme
                             .bodyMedium
                             ?.copyWith(height: 1.45, fontSize: 13.8),
+                      ),
+                      const SizedBox(height: 6),
+                      Theme(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(top: 6),
+                          title: Text(
+                            'Rekat Rekat Kılınışı ve Okunacak Dualar',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: cs.primary,
+                            ),
+                          ),
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: cs.surface.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _vakitDetayMetni(r.ad),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(height: 1.55, fontSize: 13.2),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

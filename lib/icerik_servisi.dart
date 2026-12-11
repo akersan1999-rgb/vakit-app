@@ -301,8 +301,8 @@ class IcerikServisi {
     SharedPreferences prefs, {
     required bool zorla,
   }) async {
-    const cacheTrKey = 'hisn_tr_cache_v1';
-    const cacheArKey = 'hisn_ar_cache_v1';
+    const cacheTrKey = 'hisn_tr_cache_v2';
+    const cacheArKey = 'hisn_ar_cache_v2';
 
     final kayitliTr = prefs.getString(cacheTrKey);
     final kayitliAr = prefs.getString(cacheArKey);
@@ -361,13 +361,14 @@ class IcerikServisi {
         final catName = (c['category'] ?? '').toString().trim();
         final arr = c['array'];
         if (catId is! int || catName.isEmpty || arr is! List) continue;
+        if (_bozukCeviriMi(catName)) continue;
         final arArr = arMap[catId] ?? [];
 
         for (int idx = 0; idx < arr.length; idx++) {
           final item = arr[idx];
           if (item is! Map<String, dynamic>) continue;
           final trText = (item['text'] ?? '').toString().trim();
-          if (trText.isEmpty) continue;
+          if (trText.isEmpty || _bozukCeviriMi(trText)) continue;
           final count = item['count'] is int ? item['count'] as int : 1;
           String arText = '';
           if (idx < arArr.length && arArr[idx] is Map<String, dynamic>) {

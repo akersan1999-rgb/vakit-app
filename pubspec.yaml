@@ -2,7 +2,7 @@ name: vakit_app
 description: "Huzur Vakti - Reklamsız Namaz Vakitleri, Tecvidli Kur'an, Kaza Takibi ve İbadet Yardımcısı"
 publish_to: 'none'
 
-version: 1.4.1+6
+version: 1.6.1+9
 
 environment:
   sdk: ^3.14.0
@@ -35,3 +35,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/rehber/
+  fonts:
+    - family: MushafNaskh
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
+        - asset: assets/fonts/NotoNaskhArabic-Bold.ttf
+          weight: 700
