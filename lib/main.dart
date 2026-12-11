@@ -328,7 +328,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       'Yatsı': 5,
     };
     final siradakiIndex = vakitIndeksleri[_sonrakiVakitAdi] ?? -1;
-    final hicri = hicriTarihMetni(DateTime.now());
+    final hicri = TakvimEkrani.hicriTarih(DateTime.now());
 
     await WidgetServisi.guncelle(
       sehir: _konumDurumu,
