@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'tecvid_parser.dart';
 
@@ -24,8 +25,8 @@ String _kitapArapcaRakam(int n) {
 }
 
 /// Gerçek basılı Kur'an-ı Kerim (Mushaf) sayfası görünümü.
-/// Çift altın tezhip çerçevesi, köşe süslemeleri, parşömen kağıt tonu,
-/// sure başlık kartuşu, tecvid renklendirmesi ve sayfa çevirme desteği sunar.
+/// Çift altın tezhip çerçevesi, köşe rozetleri, parşömen kağıt dokusu,
+/// sure kartuşu, saf Arapça bitişme (harf aralığı bozulmadan) ve dokunarak ayet çalma sunar.
 class KitapMushafSayfasi extends StatelessWidget {
   final List<KitapAyetVerisi> ayetler;
   final String ustSolBaslik;
@@ -36,6 +37,7 @@ class KitapMushafSayfasi extends StatelessWidget {
   final int? calanIndex;
   final VoidCallback? onOncekiSayfa;
   final VoidCallback? onSonrakiSayfa;
+  final void Function(int index)? onAyetDokun;
 
   const KitapMushafSayfasi({
     super.key,
@@ -48,6 +50,7 @@ class KitapMushafSayfasi extends StatelessWidget {
     this.calanIndex,
     this.onOncekiSayfa,
     this.onSonrakiSayfa,
+    this.onAyetDokun,
   });
 
   @override
@@ -63,8 +66,6 @@ class KitapMushafSayfasi extends StatelessWidget {
       onHorizontalDragEnd: (details) {
         final v = details.primaryVelocity ?? 0;
         if (v.abs() < 260) return;
-        // Arapça Mushaf yönü: sağa kaydır -> sonraki sayfa, sola kaydır -> önceki sayfa
-        // Kullanıcı alışkanlığı için: sola kaydır -> sonraki, sağa kaydır -> önceki
         if (v < 0 && onSonrakiSayfa != null) {
           onSonrakiSayfa!();
         } else if (v > 0 && onOncekiSayfa != null) {
@@ -104,7 +105,6 @@ class KitapMushafSayfasi extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Üst Sayfa Bilgisi (Cüz & Sure)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -130,43 +130,38 @@ class KitapMushafSayfasi extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Container(
-                    height: 1,
+                    height: 1.2,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
                           altin.withValues(alpha: 0.1),
-                          altin.withValues(alpha: 0.75),
+                          altin.withValues(alpha: 0.8),
                           altin.withValues(alpha: 0.1),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // Akan Mushaf Metni (Sure Kartuşları + Tecvidli Ayetler)
                   ..._bolumleriOlustur(
                     koyu: koyu,
                     altin: altin,
                     zumrut: zumrut,
                     metinRengi: metinRengi,
                   ),
-
                   const SizedBox(height: 14),
                   Container(
-                    height: 1,
+                    height: 1.2,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
                           altin.withValues(alpha: 0.1),
-                          altin.withValues(alpha: 0.75),
+                          altin.withValues(alpha: 0.8),
                           altin.withValues(alpha: 0.1),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
-
-                  // Alt Sayfa Madalyonu
                   Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -194,11 +189,11 @@ class KitapMushafSayfasi extends StatelessWidget {
                   if (onOncekiSayfa != null || onSonrakiSayfa != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      '‹ Sayfa çevirmek için sola/sağa kaydırın ›',
+                      '‹ Sayfa çevirmek için sola/sağa kaydırın • Ayeti dinlemek için numarasına dokunun ›',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10,
-                        color: metinRengi.withValues(alpha: 0.45),
+                        color: metinRengi.withValues(alpha: 0.48),
                       ),
                     ),
                   ],
@@ -246,7 +241,7 @@ class KitapMushafSayfasi extends StatelessWidget {
         widgetlar.add(
           Container(
             margin: const EdgeInsets.symmetric(vertical: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: koyu
@@ -288,21 +283,31 @@ class KitapMushafSayfasi extends StatelessWidget {
       }
 
       final aktif = calanIndex == i;
-      final vurgu = aktif ? altin.withValues(alpha: 0.30) : null;
+      final temizAyet = TecvidParser.basBesmeleTemizle(
+        a.sureNo,
+        a.ayetNo,
+        a.tecvidliArapca,
+      );
+
       mevcutParagraf.addAll(
         TecvidParser.parse(
-          metin: '${a.tecvidliArapca} ',
+          metin: temizAyet,
           tecvidAktif: tecvidRenkli,
           koyuMod: koyu,
-          arkaPlan: vurgu,
+          aktifVurgu: aktif,
         ),
       );
+
+      final idx = i;
       mevcutParagraf.add(
         TextSpan(
-          text: '﴿${_kitapArapcaRakam(a.ayetNo)}﴾ ',
+          text: ' ﴿${_kitapArapcaRakam(a.ayetNo)}﴾ ',
+          recognizer: onAyetDokun != null
+              ? (TapGestureRecognizer()..onTap = () => onAyetDokun!(idx))
+              : null,
           style: TextStyle(
-            fontSize: yaziBoyutu * 0.78,
-            color: altin,
+            fontSize: yaziBoyutu * (aktif ? 0.86 : 0.78),
+            color: aktif ? const Color(0xFFD97706) : altin,
             fontWeight: FontWeight.bold,
           ),
         ),

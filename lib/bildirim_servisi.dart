@@ -1,3 +1,4 @@
+import 'dart:ui' show Color;
 import 'package:adhan/adhan.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +12,7 @@ class BildirimServisi {
 
   static const String _ozelKanalId = 'huzur_vakti_sesli_v2';
   static const String _sistemKanalId = 'huzur_vakti_sistem_v2';
-  static const String _sabitKanalId = 'huzur_vakti_sabit_v1';
+  static const String _sabitKanalId = 'huzur_vakti_sabit_v2';
   static const int _sabitBildirimId = 777;
 
   static AndroidNotificationDetails _kanalDetay(bool ozelSes) {
@@ -22,6 +23,7 @@ class BildirimServisi {
         channelDescription:
             'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
         icon: 'ic_stat_huzur',
+        color: Color(0xFF0B5D4B),
         importance: Importance.max,
         priority: Priority.high,
         playSound: true,
@@ -37,6 +39,7 @@ class BildirimServisi {
       channelDescription:
           'Telefonun varsayılan bildirim sesiyle vakit bildirimleri',
       icon: 'ic_stat_huzur',
+      color: Color(0xFF0B5D4B),
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
@@ -84,9 +87,9 @@ class BildirimServisi {
     await android?.createNotificationChannel(
       const AndroidNotificationChannel(
         _sabitKanalId,
-        'Kilit Ekranı Sabit Vakit Çubuğu',
+        'Kilit Ekranı Canlı Vakit Kartı',
         description:
-            'Kilit ekranında ve bildirim çubuğunda sessiz sıradaki vakit göstergesi',
+            'Kilit ekranında ve durum çubuğunda canlı geri sayımlı vakit kartı',
         importance: Importance.low,
         playSound: false,
         enableVibration: false,
@@ -97,8 +100,8 @@ class BildirimServisi {
     _baslatildi = true;
   }
 
-  /// Kilit ekranında ve durum çubuğunda monokrom küçük hilal simgesiyle
-  /// sıradaki vakti ve günün vakit özetini sessizce gösterir.
+  /// Kilit ekranında canlı geri sayım (chronometer) ve 6 vakit özetiyle
+  /// şık, sessiz, her zaman görünür vakit kartı gösterir.
   static Future<void> sabitVakitBildirimiGuncelle({
     required String sehir,
     required String siradakiAd,
@@ -106,6 +109,7 @@ class BildirimServisi {
     required String kalanMetin,
     required String ozetSatir,
     required bool aktif,
+    DateTime? siradakiZaman,
   }) async {
     await baslat();
     if (!aktif) {
@@ -113,13 +117,21 @@ class BildirimServisi {
       return;
     }
 
-    const detay = NotificationDetails(
+    final canliKronometre =
+        siradakiZaman != null && siradakiZaman.isAfter(DateTime.now());
+
+    final baslik = '$siradakiAd  •  $siradakiSaat';
+    final altBilgi = '$sehir  •  Kalan: $kalanMetin';
+
+    final detay = NotificationDetails(
       android: AndroidNotificationDetails(
         _sabitKanalId,
-        'Kilit Ekranı Sabit Vakit Çubuğu',
+        'Kilit Ekranı Canlı Vakit Kartı',
         channelDescription:
-            'Kilit ekranında ve bildirim çubuğunda sessiz sıradaki vakit göstergesi',
+            'Kilit ekranında ve durum çubuğunda canlı geri sayımlı vakit kartı',
         icon: 'ic_stat_huzur',
+        color: const Color(0xFF0B5D4B),
+        colorized: true,
         importance: Importance.low,
         priority: Priority.low,
         ongoing: true,
@@ -127,15 +139,23 @@ class BildirimServisi {
         onlyAlertOnce: true,
         playSound: false,
         enableVibration: false,
-        showWhen: false,
+        showWhen: canliKronometre,
+        when: canliKronometre ? siradakiZaman.millisecondsSinceEpoch : null,
+        usesChronometer: canliKronometre,
+        chronometerCountDown: canliKronometre,
+        subText: sehir,
         visibility: NotificationVisibility.public,
-        styleInformation: BigTextStyleInformation(''),
+        styleInformation: BigTextStyleInformation(
+          ozetSatir,
+          contentTitle: baslik,
+          summaryText: altBilgi,
+        ),
       ),
     );
 
     await _plugin.show(
       id: _sabitBildirimId,
-      title: '$siradakiAd $siradakiSaat  •  $kalanMetin  ($sehir)',
+      title: baslik,
       body: ozetSatir,
       notificationDetails: detay,
     );
@@ -166,7 +186,6 @@ class BildirimServisi {
     bool? ozelSes,
   }) async {
     await baslat();
-    // Sabit kilit ekranı bildirimini (777) silmeden sadece planlı vakit alarmlarını temizle
     for (int i = 100; i < 160; i++) {
       await _plugin.cancel(id: i);
     }

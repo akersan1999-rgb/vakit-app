@@ -290,7 +290,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? true;
       _lat = prefs.getDouble('secili_lat') ?? _lat;
       _lng = prefs.getDouble('secili_lng') ?? _lng;
-      _konumDurumu = prefs.getString('secili_sehir') ?? _konumDurumu;
+      final kayitliSehir = prefs.getString('secili_sehir') ?? _konumDurumu;
+      _konumDurumu = kayitliSehir.startsWith('GPS (')
+          ? KonumServisi.enYakinYerAdi(_lat, _lng)
+          : kayitliSehir;
       _temaOnizleme = onizleme;
     });
     _vakitleriHesapla();
@@ -316,10 +319,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final aksam = fmt.format(_bugunVakitleri.maghrib);
     final yatsi = fmt.format(_bugunVakitleri.isha);
 
+    const vakitIndeksleri = {
+      'İmsak': 0,
+      'Güneş': 1,
+      'Öğle': 2,
+      'İkindi': 3,
+      'Akşam': 4,
+      'Yatsı': 5,
+    };
+    final siradakiIndex = vakitIndeksleri[_sonrakiVakitAdi] ?? -1;
+    final hicri = hicriTarihMetni(DateTime.now());
+
     await WidgetServisi.guncelle(
       sehir: _konumDurumu,
-      siradaki: '$_sonrakiVakitAdi $siradakiSaat',
-      kalan: '$_sonrakiVakitAdi vaktine $kalanKisa',
+      hicri: hicri,
+      siradaki: '$_sonrakiVakitAdi  •  $siradakiSaat',
+      kalan: kalanKisa,
+      siradakiIndex: siradakiIndex,
       imsak: imsak,
       gunes: gunes,
       ogle: ogle,
@@ -333,8 +349,9 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       siradakiAd: _sonrakiVakitAdi,
       siradakiSaat: siradakiSaat,
       kalanMetin: kalanKisa,
+      siradakiZaman: _sonrakiVakitZamani,
       ozetSatir:
-          'İmsak $imsak • Öğle $ogle • İkindi $ikindi • Akşam $aksam • Yatsı $yatsi',
+          'İmsak $imsak • Güneş $gunes • Öğle $ogle\nİkindi $ikindi • Akşam $aksam • Yatsı $yatsi',
       aktif: _sabitBildirim,
     );
   }
@@ -453,8 +470,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       await prefs.setBool('manuel_sehir_modu', false);
       await prefs.setDouble('secili_lat', pos.latitude);
       await prefs.setDouble('secili_lng', pos.longitude);
-      final etiket =
-          'GPS (${pos.latitude.toStringAsFixed(2)}, ${pos.longitude.toStringAsFixed(2)})';
+      final etiket = await KonumServisi.koordinattanYerAdi(
+        pos.latitude,
+        pos.longitude,
+      );
       await prefs.setString('secili_sehir', etiket);
 
       _lat = pos.latitude;
@@ -725,6 +744,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           context: context,
                           mevcutSehir: _konumDurumu,
                           onSehirSecildi: _manuelSehirSec,
+                          onGpsSec: _konumuGuncelle,
                         ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -866,7 +886,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _hizliKart(
                 context: context,
                 ikon: Icons.menu_book_outlined,
-                baslik: 'Namaz Rehberi',
+                baslik: 'Abdest & Namaz',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,

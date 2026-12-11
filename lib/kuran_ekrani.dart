@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -55,9 +56,10 @@ String _kariAdi(String kod) {
       .$2;
 }
 
-// ---------------- PREMIUM ALT SES OYNATICI DOCK ----------------
+// ---------------- PREMIUM ANİMASYONLU & KAYDIRILABİLİR SES OYNATICI DOCK ----------------
 
-class _SesOynaticiDock extends StatelessWidget {
+class _SesOynaticiDock extends StatefulWidget {
+  final AudioPlayer player;
   final bool caliyor;
   final String baslik;
   final String kariKodu;
@@ -72,6 +74,7 @@ class _SesOynaticiDock extends StatelessWidget {
   final void Function(String kod) onKariSec;
 
   const _SesOynaticiDock({
+    required this.player,
     required this.caliyor,
     required this.baslik,
     required this.kariKodu,
@@ -87,218 +90,430 @@ class _SesOynaticiDock extends StatelessWidget {
   });
 
   @override
+  State<_SesOynaticiDock> createState() => _SesOynaticiDockState();
+}
+
+class _SesOynaticiDockState extends State<_SesOynaticiDock>
+    with SingleTickerProviderStateMixin {
+  Duration _pozisyon = Duration.zero;
+  Duration _sure = Duration.zero;
+  bool _duraklatildi = false;
+  bool _surukleniyor = false;
+  double _suruklemeMs = 0;
+
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
+  StreamSubscription<PlayerState>? _stateSub;
+  late final AnimationController _eqCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _eqCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 750),
+    );
+    _posSub = widget.player.onPositionChanged.listen((d) {
+      if (!mounted || _surukleniyor) return;
+      setState(() => _pozisyon = d);
+    });
+    _durSub = widget.player.onDurationChanged.listen((d) {
+      if (!mounted) return;
+      setState(() => _sure = d);
+    });
+    _stateSub = widget.player.onPlayerStateChanged.listen((st) {
+      if (!mounted) return;
+      final paused = st == PlayerState.paused;
+      final playing = st == PlayerState.playing;
+      setState(() => _duraklatildi = paused);
+      if (playing) {
+        if (!_eqCtrl.isAnimating) _eqCtrl.repeat(reverse: true);
+      } else {
+        _eqCtrl.stop();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SesOynaticiDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.caliyor && oldWidget.caliyor) {
+      _eqCtrl.stop();
+      setState(() {
+        _pozisyon = Duration.zero;
+        _sure = Duration.zero;
+        _duraklatildi = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _stateSub?.cancel();
+    _eqCtrl.dispose();
+    super.dispose();
+  }
+
+  String _sureMetni(Duration d) {
+    final dk = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final sn = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$dk:$sn';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final maxMs = _sure.inMilliseconds > 0 ? _sure.inMilliseconds.toDouble() : 1.0;
+    final curMs = _surukleniyor
+        ? _suruklemeMs.clamp(0.0, maxMs)
+        : _pozisyon.inMilliseconds.toDouble().clamp(0.0, maxMs);
+    final aktifOynuyor = widget.caliyor && !_duraklatildi;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0B5D4B), Color(0xFF052B23)],
+          colors: [Color(0xFF0E604E), Color(0xFF052921)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+          color: const Color(0xFFF0C75E).withValues(alpha: 0.5),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 14,
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 16,
             offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
-            child: LinearProgressIndicator(
-              value: ilerleme.clamp(0.0, 1.0),
-              minHeight: 4,
-              backgroundColor: Colors.white12,
-              color: const Color(0xFFF0C75E),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-            child: Column(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Üst Satır: Animasyonlu Ekolayzer + Başlık + Kâri Seçici
+            Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.headphones, size: 16, color: Color(0xFFF0C75E)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        baslik,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Kâri (Okuyucu) Seç',
-                      onSelected: onKariSec,
-                      itemBuilder: (_) => kariler
-                          .map(
-                            (k) => PopupMenuItem(
-                              value: k.$1,
-                              child: Row(
-                                children: [
-                                  if (k.$1 == kariKodu)
-                                    const Icon(
-                                      Icons.check,
-                                      size: 16,
-                                      color: Color(0xFF0B5D4B),
-                                    )
-                                  else
-                                    const SizedBox(width: 16),
-                                  const SizedBox(width: 6),
-                                  Text(k.$2),
-                                ],
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                if (aktifOynuyor)
+                  AnimatedBuilder(
+                    animation: _eqCtrl,
+                    builder: (_, _) {
+                      final t = _eqCtrl.value;
+                      return SizedBox(
+                        width: 20,
+                        height: 16,
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(
-                              _kariAdi(kariKodu).split(' ').first,
-                              style: const TextStyle(
-                                color: Color(0xFFE8D5A3),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_drop_down,
-                              size: 16,
-                              color: Color(0xFFE8D5A3),
-                            ),
+                            _EqBar(height: 5 + 10 * t),
+                            _EqBar(height: 14 - 8 * t),
+                            _EqBar(height: 7 + 9 * (1 - t)),
+                            _EqBar(height: 4 + 11 * t),
                           ],
                         ),
+                      );
+                    },
+                  )
+                else
+                  const Icon(
+                    Icons.headphones_rounded,
+                    size: 18,
+                    color: Color(0xFFF6D97A),
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.baslik,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                PopupMenuButton<String>(
+                  tooltip: 'Kâri (Okuyucu) Seç',
+                  onSelected: widget.onKariSec,
+                  itemBuilder: (_) => kariler
+                      .map(
+                        (k) => PopupMenuItem(
+                          value: k.$1,
+                          child: Row(
+                            children: [
+                              if (k.$1 == widget.kariKodu)
+                                const Icon(
+                                  Icons.check,
+                                  size: 16,
+                                  color: Color(0xFF0B5D4B),
+                                )
+                              else
+                                const SizedBox(width: 16),
+                              const SizedBox(width: 6),
+                              Text(k.$2),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFF0C75E).withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _kariAdi(widget.kariKodu).split(' ').first,
+                          style: const TextStyle(
+                            color: Color(0xFFF6D97A),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_drop_down,
+                          size: 16,
+                          color: Color(0xFFF6D97A),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Kaydırılabilir (Seekable) Altın Ses İlerleme Çubuğu
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Text(
+                  widget.caliyor
+                      ? _sureMetni(Duration(milliseconds: curMs.round()))
+                      : '00:00',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10.5,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 7,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 14,
+                      ),
+                      activeTrackColor: const Color(0xFFF6D97A),
+                      inactiveTrackColor: Colors.white24,
+                      thumbColor: const Color(0xFFFFE082),
+                      overlayColor:
+                          const Color(0xFFF6D97A).withValues(alpha: 0.25),
+                    ),
+                    child: Slider(
+                      min: 0,
+                      max: widget.caliyor ? maxMs : 1.0,
+                      value: widget.caliyor
+                          ? curMs
+                          : widget.ilerleme.clamp(0.0, 1.0),
+                      onChangeStart: widget.caliyor
+                          ? (v) => setState(() {
+                                _surukleniyor = true;
+                                _suruklemeMs = v;
+                              })
+                          : null,
+                      onChanged: widget.caliyor
+                          ? (v) => setState(() => _suruklemeMs = v)
+                          : null,
+                      onChangeEnd: widget.caliyor
+                          ? (v) async {
+                              await widget.player
+                                  .seek(Duration(milliseconds: v.round()));
+                              if (mounted) {
+                                setState(() {
+                                  _pozisyon = Duration(milliseconds: v.round());
+                                  _surukleniyor = false;
+                                });
+                              }
+                            }
+                          : null,
+                    ),
+                  ),
+                ),
+                Text(
+                  widget.caliyor && _sure.inMilliseconds > 0
+                      ? _sureMetni(_sure)
+                      : '--:--',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 10.5,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+
+            // Alt Kontrol Satırı: Hız + Önceki / Oynat-Duraklat / Durdur / Sonraki + Tekrar
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: widget.onHizDegistir,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${widget.hiz}x',
+                      style: const TextStyle(
+                        color: Color(0xFFF6D97A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onOnceki,
+                      icon: const Icon(
+                        Icons.skip_previous_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFF6D97A),
+                        foregroundColor: const Color(0xFF062E25),
+                        shape: const CircleBorder(),
+                        padding: const EdgeInsets.all(11),
+                      ),
+                      onPressed: () async {
+                        if (!widget.caliyor) {
+                          widget.onOynatDurdur();
+                        } else if (_duraklatildi) {
+                          await widget.player.resume();
+                        } else {
+                          await widget.player.pause();
+                        }
+                      },
+                      child: Icon(
+                        aktifOynuyor
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 26,
+                      ),
+                    ),
+                    if (widget.caliyor) ...[
+                      const SizedBox(width: 2),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Durdur',
+                        onPressed: widget.onOynatDurdur,
+                        icon: const Icon(
+                          Icons.stop_circle_outlined,
+                          color: Colors.white70,
+                          size: 23,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 2),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: widget.onSonraki,
+                      icon: const Icon(
+                        Icons.skip_next_rounded,
+                        color: Colors.white,
+                        size: 26,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Hız butonu
-                    InkWell(
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: widget.onTekrarDegistir,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: widget.tekrar > 1
+                          ? const Color(0xFFF0C75E).withValues(alpha: 0.28)
+                          : Colors.white12,
                       borderRadius: BorderRadius.circular(10),
-                      onTap: onHizDegistir,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.repeat_rounded,
+                          size: 13,
+                          color: Color(0xFFF6D97A),
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${hiz}x',
+                        const SizedBox(width: 3),
+                        Text(
+                          '${widget.tekrar}x',
                           style: const TextStyle(
-                            color: Color(0xFFF0C75E),
+                            color: Colors.white,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
                         ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: onOnceki,
-                          icon: const Icon(
-                            Icons.skip_previous,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFF0C75E),
-                            foregroundColor: const Color(0xFF062E25),
-                            shape: const CircleBorder(),
-                            padding: const EdgeInsets.all(10),
-                          ),
-                          onPressed: onOynatDurdur,
-                          child: Icon(
-                            caliyor ? Icons.stop : Icons.play_arrow,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: onSonraki,
-                          icon: const Icon(
-                            Icons.skip_next,
-                            color: Colors.white,
-                          ),
-                        ),
                       ],
                     ),
-                    // Ezber tekrar modu (1x / 3x / 5x)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: onTekrarDegistir,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tekrar > 1
-                              ? const Color(0xFFF0C75E).withValues(alpha: 0.25)
-                              : Colors.white12,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.repeat,
-                              size: 13,
-                              color: Color(0xFFF0C75E),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${tekrar}x',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EqBar extends StatelessWidget {
+  final double height;
+  const _EqBar({required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 3.2,
+      height: height.clamp(3.0, 16.0),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6D97A),
+        borderRadius: BorderRadius.circular(2),
       ),
     );
   }
@@ -1285,6 +1500,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                           yaziBoyutu: _yaziBoyutu,
                           tecvidRenkli: _tecvidRenkli,
                           calanIndex: _calanIndex,
+                          onAyetDokun: _indeksiCal,
                           onOncekiSayfa:
                               _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
                           onSonrakiSayfa: _sayfa < 604
@@ -1403,6 +1619,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
         // Premium Alt Ses Oynatıcı Dock
         if (!_yukleniyor && _ayetler.isNotEmpty)
           _SesOynaticiDock(
+            player: _player,
             caliyor: _calanIndex != null,
             baslik: dockBaslik,
             kariKodu: _kariKodu,
@@ -1719,6 +1936,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                             yaziBoyutu: _yaziBoyutu,
                             tecvidRenkli: _tecvidRenkli,
                             calanIndex: _calanIndex,
+                          onAyetDokun: _indeksiCal,
                           )
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
@@ -1835,6 +2053,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
           ),
           if (!_yukleniyor && _ayetler.isNotEmpty)
             _SesOynaticiDock(
+            player: _player,
               caliyor: _calanIndex != null,
               baslik: _calanIndex != null
                   ? '$sureAd • ${_ayetler[_calanIndex!].$2}. Ayet'
@@ -2057,6 +2276,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
           ),
           if (!_yukleniyor && _ayetler.isNotEmpty)
             _SesOynaticiDock(
+            player: _player,
               caliyor: _calanIndex != null,
               baslik: _calanIndex != null
                   ? '${_ayetler[_calanIndex!].$2} • ${_ayetler[_calanIndex!].$3}. Ayet'

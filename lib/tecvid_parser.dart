@@ -1,68 +1,105 @@
 import 'package:flutter/material.dart';
 
 /// AlQuran Cloud `quran-tajweed` etiketlerini renkli TextSpan listesine çevirir.
-/// Format örneği: [h:1[ٱ]للَّهِ [q[قُ]لْ
+/// Arapça harflerin bitişmesini (ligature) bozmamak için kelime içine
+/// kesinlikle boşluk eklemez ve harflerin üstünü kapatan arka plan kutusu çizmez.
 class TecvidParser {
   static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]*)\]');
 
   static Color _renkBul(String kod, bool koyuMod) {
     switch (kod) {
       // Okunmayan / Geçiş harfleri (Hemze-i Vasl, Sakin, Lam-ı Şemsiyye)
+      // Soluk gri leke yerine sıcak, zarif parşömen/kum tonu
       case 'h':
       case 's':
       case 'l':
       case 'd':
       case 'b':
-        return koyuMod ? const Color(0xFF9E9E9E) : const Color(0xFF8A8A8A);
+        return koyuMod ? const Color(0xFFB7AFA0) : const Color(0xFF7D7463);
       // Med (Uzatma) kuralları
-      case 'n': // Medd-i Tabii (2 hareke)
-        return koyuMod ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
-      case 'p': // Medd-i Caiz / Munfasıl (2-4-6 hareke)
-        return koyuMod ? const Color(0xFF818CF8) : const Color(0xFF3B5BDB);
-      case 'o': // Medd-i Vacib / Muttasıl (4-5 hareke)
-        return koyuMod ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
-      case 'm': // Medd-i Lazım (6 hareke)
+      case 'n': // Medd-i Tabîî (2 hareke)
+        return koyuMod ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+      case 'p': // Medd-i Câiz / Munfasıl (2-4-6 hareke)
+        return koyuMod ? const Color(0xFF818CF8) : const Color(0xFF3730A3);
+      case 'o': // Medd-i Vâcib / Muttasıl (4-5 hareke)
+        return koyuMod ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF);
+      case 'm': // Medd-i Lâzım (6 hareke)
         return koyuMod ? const Color(0xFFA5B4FC) : const Color(0xFF1E3A8A);
       // Kalkale (Vurgulu yankı: ق ط ب ج د)
       case 'q':
         return koyuMod ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-      // İhfa ve İhfa-i Şefevi (Genizden gizli okuma)
+      // İhfâ ve İhfâ-i Şefevî (Genizden gizli okuma)
       case 'f':
       case 'c':
         return koyuMod ? const Color(0xFFE879F9) : const Color(0xFFA21CAF);
-      // İdgam (Harfi sonraki harfe katma)
+      // İdgâm (Harfi sonraki harfe katma)
       case 'a':
       case 'w':
       case 'u':
         return koyuMod ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
-      // İklab (Nûn'u Mim'e çevirme)
+      // İklâb (Nûn'u Mim'e çevirme)
       case 'i':
-        return koyuMod ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+        return koyuMod ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       // Gunne (Genizden tutma)
       case 'g':
         return koyuMod ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
       default:
-        return koyuMod ? const Color(0xFFF3EFE6) : const Color(0xFF1A221F);
+        return koyuMod ? const Color(0xFFF4EFE4) : const Color(0xFF181D1A);
     }
   }
 
-  /// Tecvid etiketlerini temizleyip düz Arapça metin döndürür (paylaşım/kopyalama için).
+  /// Tecvid etiketlerini temizleyip bozulmamış saf Arapça metin döndürür.
   static String temizle(String metin) {
-    return metin.replaceAllMapped(_tagRegex, (m) => m.group(2) ?? '');
+    return metin
+        .replaceAllMapped(_tagRegex, (m) => m.group(2) ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  /// Sure 1. ayetinin başında API'den fazladan gelen Besmele varsa (Fatiha ve Tevbe hariç)
+  /// sure başlık kartuşuyla çift yazılmaması için temizler.
+  static String basBesmeleTemizle(int sureNo, int ayetNo, String metin) {
+    if (ayetNo != 1 || sureNo == 1 || sureNo == 9) return metin;
+    final duz = temizle(metin);
+    const besmeleler = [
+      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+      'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ',
+    ];
+    for (final b in besmeleler) {
+      if (duz.startsWith(b) && duz.length > b.length + 2) {
+        // Tecvidli ham metinden ilk 4 kelimeyi (Besmele) güvenle kes
+        final parcalar = metin.trim().split(RegExp(r'\s+'));
+        if (parcalar.length > 4) {
+          return parcalar.sublist(4).join(' ');
+        }
+      }
+    }
+    return metin;
   }
 
   /// Tecvid etiketli Arapça metni renkli TextSpan listesine dönüştürür.
+  /// Aktif ayet vurgusunda harflerin üstüne gri kutu koymak yerine
+  /// sıcak altın-zümrüt metin parlaklığı uygular.
   static List<TextSpan> parse({
     required String metin,
     required bool tecvidAktif,
     required bool koyuMod,
-    Color? arkaPlan,
+    bool aktifVurgu = false,
   }) {
+    final aktifRenk =
+        koyuMod ? const Color(0xFFFFE082) : const Color(0xFF0A5443);
+
     if (!tecvidAktif) {
       return [
         TextSpan(
           text: temizle(metin),
-          style: arkaPlan != null ? TextStyle(backgroundColor: arkaPlan) : null,
+          style: aktifVurgu
+              ? TextStyle(
+                  color: aktifRenk,
+                  fontWeight: FontWeight.w600,
+                )
+              : null,
         ),
       ];
     }
@@ -75,7 +112,12 @@ class TecvidParser {
         spans.add(
           TextSpan(
             text: metin.substring(sonIndex, m.start),
-            style: arkaPlan != null ? TextStyle(backgroundColor: arkaPlan) : null,
+            style: aktifVurgu
+                ? TextStyle(
+                    color: aktifRenk,
+                    fontWeight: FontWeight.w600,
+                  )
+                : null,
           ),
         );
       }
@@ -86,7 +128,7 @@ class TecvidParser {
           text: icerik,
           style: TextStyle(
             color: _renkBul(kod, koyuMod),
-            backgroundColor: arkaPlan,
+            fontWeight: aktifVurgu ? FontWeight.w600 : null,
           ),
         ),
       );
@@ -97,7 +139,12 @@ class TecvidParser {
       spans.add(
         TextSpan(
           text: metin.substring(sonIndex),
-          style: arkaPlan != null ? TextStyle(backgroundColor: arkaPlan) : null,
+          style: aktifVurgu
+              ? TextStyle(
+                  color: aktifRenk,
+                  fontWeight: FontWeight.w600,
+                )
+              : null,
         ),
       );
     }
@@ -118,12 +165,12 @@ class TecvidParser {
         _renkBul('n', koyu),
       ),
       (
-        'İhfa (Gizleme)',
+        'İhfâ (Gizleme)',
         'Sâkin nûn veya tenvin genizden hafif gizlenerek okunur.',
         _renkBul('f', koyu),
       ),
       (
-        'İdgam (Katma)',
+        'İdgâm (Katma)',
         'Harfin kendisinden sonraki harfe katılarak okunmasını gösterir.',
         _renkBul('a', koyu),
       ),
@@ -133,7 +180,7 @@ class TecvidParser {
         _renkBul('g', koyu),
       ),
       (
-        'İklab',
+        'İklâb',
         'Sâkin nûn veya tenvin "ب" harfinden önce gelince mim sesiyle okunur.',
         _renkBul('i', koyu),
       ),

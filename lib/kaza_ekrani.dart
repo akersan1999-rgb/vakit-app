@@ -79,6 +79,23 @@ class _KazaEkraniState extends State<KazaEkrani> {
     _arsiv.insert(0, '$zaman  •  $kayit');
   }
 
+  Future<void> _kazaDegistir(String anahtar, String ad, int fark) async {
+    final mevcut = _borclar[anahtar] ?? 0;
+    final yeni = (mevcut + fark).clamp(0, 100000);
+    if (yeni == mevcut) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _borclar[anahtar] = yeni;
+      if (fark < 0) {
+        _bugunKilinan += (-fark);
+        _arsiveEkle('${-fark} $ad kazası kılındı');
+      } else {
+        _arsiveEkle('+$fark $ad kaza borcu eklendi');
+      }
+    });
+    await _kaydet();
+  }
+
   Future<void> _kazaKil(String anahtar, String ad) async {
     final mevcut = _borclar[anahtar] ?? 0;
     if (mevcut <= 0) return;
@@ -385,11 +402,16 @@ class _KazaEkraniState extends State<KazaEkrani> {
                         return Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 10,
+                            vertical: 12,
                           ),
                           decoration: BoxDecoration(
                             color: cs.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: kalan > 0
+                                  ? cs.primary.withValues(alpha: 0.22)
+                                  : cs.outlineVariant.withValues(alpha: 0.4),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -402,27 +424,72 @@ class _KazaEkraniState extends State<KazaEkrani> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium
-                                          ?.copyWith(fontWeight: FontWeight.w600),
+                                          ?.copyWith(fontWeight: FontWeight.bold),
                                     ),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      'Kalan: $kalan',
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
+                                      kalan == 0
+                                          ? 'Borç tamamlandı'
+                                          : 'Sayıya dokunup toplu düzenleyin',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 11),
                                     ),
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                onPressed: () =>
-                                    _tekVakitDuzenleDialog(anahtar, ad),
-                                icon: const Icon(Icons.edit_outlined, size: 20),
-                                tooltip: 'Sayıyı düzenle',
-                              ),
                               FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  shape: const CircleBorder(),
+                                  padding: const EdgeInsets.all(10),
+                                  minimumSize: const Size(42, 42),
+                                ),
                                 onPressed: kalan > 0
-                                    ? () => _kazaKil(anahtar, ad)
+                                    ? () => _kazaDegistir(anahtar, ad, -1)
                                     : null,
-                                child: const Text('Kıldım (-1)'),
+                                child: const Icon(Icons.remove, size: 20),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () =>
+                                      _tekVakitDuzenleDialog(anahtar, ad),
+                                  child: Container(
+                                    constraints: const BoxConstraints(minWidth: 54),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.primaryContainer,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 180),
+                                      child: Text(
+                                        '$kalan',
+                                        key: ValueKey(kalan),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.bold,
+                                          color: cs.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  shape: const CircleBorder(),
+                                  padding: const EdgeInsets.all(10),
+                                  minimumSize: const Size(42, 42),
+                                ),
+                                onPressed: () => _kazaDegistir(anahtar, ad, 1),
+                                child: const Icon(Icons.add, size: 20),
                               ),
                             ],
                           ),

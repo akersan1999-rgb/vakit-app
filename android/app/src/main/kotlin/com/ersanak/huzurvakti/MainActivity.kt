@@ -3,46 +3,129 @@ package com.ersanak.huzurvakti
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.ersanak.huzurvakti/widget"
+    private var soundPool: SoundPool? = null
+    private var tikSoundId: Int = 0
+    private var tikLoaded: Boolean = false
+
+    private fun initSoundPool() {
+        if (soundPool != null) return
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        soundPool = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(attrs)
+            .build().apply {
+                setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0 && sampleId == tikSoundId) {
+                        tikLoaded = true
+                    }
+                }
+                tikSoundId = load(this@MainActivity, R.raw.tesbih_tik, 1)
+            }
+    }
+
+    private fun triggerVibration(strong: Boolean) {
+        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vm?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (strong) {
+                vibrator.vibrate(
+                    VibrationEffect.createWaveform(longArrayOf(0, 55, 45, 95), -1)
+                )
+            } else {
+                vibrator.vibrate(
+                    VibrationEffect.createOneShot(28, 210)
+                )
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(if (strong) 120L else 28L)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        initSoundPool()
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "updateWidget") {
-                    val prefs = getSharedPreferences(
-                        HuzurVaktiWidgetProvider.PREFS_NAME,
-                        Context.MODE_PRIVATE
-                    )
-                    prefs.edit().apply {
-                        putString("sehir", call.argument<String>("sehir") ?: "Huzur Vakti")
-                        putString("siradaki", call.argument<String>("siradaki") ?: "Vakitler")
-                        putString("kalan", call.argument<String>("kalan") ?: "")
-                        putString("imsak", call.argument<String>("imsak") ?: "--:--")
-                        putString("gunes", call.argument<String>("gunes") ?: "--:--")
-                        putString("ogle", call.argument<String>("ogle") ?: "--:--")
-                        putString("ikindi", call.argument<String>("ikindi") ?: "--:--")
-                        putString("aksam", call.argument<String>("aksam") ?: "--:--")
-                        putString("yatsi", call.argument<String>("yatsi") ?: "--:--")
-                        apply()
+                when (call.method) {
+                    "updateWidget" -> {
+                        val prefs = getSharedPreferences(
+                            HuzurVaktiWidgetProvider.PREFS_NAME,
+                            Context.MODE_PRIVATE
+                        )
+                        prefs.edit().apply {
+                            putString("sehir", call.argument<String>("sehir") ?: "Huzur Vakti")
+                            putString("hicri", call.argument<String>("hicri") ?: "")
+                            putString("siradaki", call.argument<String>("siradaki") ?: "Vakitler")
+                            putString("kalan", call.argument<String>("kalan") ?: "")
+                            putInt("siradaki_index", call.argument<Int>("siradaki_index") ?: -1)
+                            putString("imsak", call.argument<String>("imsak") ?: "--:--")
+                            putString("gunes", call.argument<String>("gunes") ?: "--:--")
+                            putString("ogle", call.argument<String>("ogle") ?: "--:--")
+                            putString("ikindi", call.argument<String>("ikindi") ?: "--:--")
+                            putString("aksam", call.argument<String>("aksam") ?: "--:--")
+                            putString("yatsi", call.argument<String>("yatsi") ?: "--:--")
+                            apply()
+                        }
+
+                        val manager = AppWidgetManager.getInstance(this)
+                        val ids = manager.getAppWidgetIds(
+                            ComponentName(this, HuzurVaktiWidgetProvider::class.java)
+                        )
+                        for (id in ids) {
+                            HuzurVaktiWidgetProvider.updateAppWidget(this, manager, id)
+                        }
+                        result.success(true)
                     }
 
-                    val manager = AppWidgetManager.getInstance(this)
-                    val ids = manager.getAppWidgetIds(
-                        ComponentName(this, HuzurVaktiWidgetProvider::class.java)
-                    )
-                    for (id in ids) {
-                        HuzurVaktiWidgetProvider.updateAppWidget(this, manager, id)
+                    "playTasbihFeedback" -> {
+                        val sound = call.argument<Boolean>("sound") ?: true
+                        val vibrate = call.argument<Boolean>("vibrate") ?: true
+                        val strong = call.argument<Boolean>("strong") ?: false
+
+                        if (sound) {
+                            initSoundPool()
+                            if (tikLoaded && tikSoundId != 0) {
+                                soundPool?.play(tikSoundId, 1.0f, 1.0f, 1, 0, if (strong) 1.18f else 1.0f)
+                            }
+                        }
+                        if (vibrate) {
+                            triggerVibration(strong)
+                        }
+                        result.success(true)
                     }
-                    result.success(true)
-                } else {
-                    result.notImplemented()
+
+                    else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        soundPool?.release()
+        soundPool = null
+        super.onDestroy()
     }
 }

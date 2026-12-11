@@ -5,14 +5,25 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingLeft="13dp"
+    android:paddingTop="11dp"
+    android:paddingRight="13dp"
+    android:paddingBottom="11dp">
 
-    <!-- Üst satır: Şehir ve Sıradaki Vakit -->
+    <!-- Üst Şerit: Hilal İkonu + Şehir/İlçe + Hicri Tarih -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="Huzur Vakti"
+            android:src="@drawable/ic_stat_huzur"
+            android:tint="#F0C75E" />
 
         <TextView
             android:id="@+id/widget_sehir"
@@ -22,93 +33,149 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Huzur Vakti"
-            android:textColor="#F0C75E"
+            android:textColor="#F6D97A"
             android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_siradaki"
+            android:id="@+id/widget_hicri"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="#B7D4CB"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <!-- Orta Şerit: Sıradaki Vakit + Altın Kalan Süre Kapsülü -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="9dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_siradaki"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Vakitler"
             android:textColor="#FFFFFF"
-            android:textSize="13sp"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_kalan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_badge_bg"
+            android:paddingLeft="9dp"
+            android:paddingTop="3dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="3dp"
+            android:text="Dokunun"
+            android:textColor="#FFE082"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/widget_kalan"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="8dp"
-        android:text="Güncellemek için dokunun"
-        android:textColor="#D9E6E1"
-        android:textSize="11sp" />
-
-    <!-- 6 Vakit Alt Şeridi -->
+    <!-- 6 Vakit Cam Kart Şeridi (Aktif Vakit Altın Parlar) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
         <LinearLayout
+            android:id="@+id/col_imsak"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İmsak" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_imsak" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İmsak" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_imsak" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/col_gunes"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Güneş" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_gunes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Güneş" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_gunes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/col_ogle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Öğle" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_ogle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Öğle" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_ogle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/col_ikindi"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İkindi" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_ikindi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İkindi" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_ikindi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/col_aksam"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Akşam" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_aksam" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Akşam" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_aksam" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/col_yatsi"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:background="@drawable/widget_pill_normal"
             android:gravity="center"
-            android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yatsı" android:textColor="#CBE0D8" android:textSize="9.5sp" />
+            android:orientation="vertical"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp">
+            <TextView android:id="@+id/lbl_yatsi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yatsı" android:textColor="#CBE0D8" android:textSize="9.5sp" />
             <TextView android:id="@+id/w_yatsi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:math' as math;
 import 'icerik_servisi.dart';
+import 'widget_servisi.dart';
 import 'paylasim_karti.dart';
 
 class DuaItem {
@@ -547,22 +549,30 @@ class _DualarEkraniState extends State<DualarEkrani> {
 
   Future<void> _zikirArtir() async {
     final hedef = _zikirler[_seciliZikir].$2;
+    final yeniSayac = _sayac + 1;
+    final turTamamlandi = yeniSayac % hedef == 0;
     setState(() {
-      _sayac++;
+      _sayac = yeniSayac;
       _toplam++;
       _basili = true;
     });
-    if (_sesAcik) SystemSound.play(SystemSoundType.click);
-    if (_titresimAcik) {
-      if (_sayac % hedef == 0) {
-        HapticFeedback.heavyImpact();
-      } else {
-        HapticFeedback.lightImpact();
-      }
-    }
+    WidgetServisi.tesbihGeriBildirim(
+      ses: _sesAcik,
+      titresim: _titresimAcik,
+      guclu: turTamamlandi,
+    );
     await _zikirKaydet();
-    await Future.delayed(const Duration(milliseconds: 85));
+    await Future.delayed(const Duration(milliseconds: 90));
     if (mounted) setState(() => _basili = false);
+  }
+
+  Future<void> _zikirGeriAl() async {
+    if (_sayac <= 0) return;
+    setState(() {
+      _sayac--;
+      if (_toplam > 0) _toplam--;
+    });
+    await _zikirKaydet();
   }
 
   @override
@@ -854,6 +864,12 @@ class _DualarEkraniState extends State<DualarEkrani> {
                       ),
                       const SizedBox(width: 8),
                       ActionChip(
+                        avatar: const Icon(Icons.undo, size: 18),
+                        label: const Text('-1'),
+                        onPressed: _sayac > 0 ? _zikirGeriAl : null,
+                      ),
+                      const SizedBox(width: 6),
+                      ActionChip(
                         avatar: const Icon(Icons.refresh, size: 18),
                         label: const Text('Sıfırla'),
                         onPressed: () {
@@ -879,24 +895,25 @@ class _DualarEkraniState extends State<DualarEkrani> {
                       scale: _basili ? 0.93 : 1.0,
                       duration: const Duration(milliseconds: 85),
                       child: SizedBox(
-                        width: 220,
-                        height: 220,
+                        width: 248,
+                        height: 248,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            SizedBox(
-                              width: 220,
-                              height: 220,
-                              child: CircularProgressIndicator(
-                                value:
+                            CustomPaint(
+                              size: const Size(248, 248),
+                              painter: _TesbihHalkaPainter(
+                                ilerleme:
                                     ilerleme == 0 && _sayac > 0 ? 1.0 : ilerleme,
-                                strokeWidth: 11,
-                                backgroundColor: cs.surfaceContainerHighest,
+                                boncukSayisi: hedef <= 33 ? hedef : 33,
+                                basili: _basili,
+                                koyu: Theme.of(context).brightness ==
+                                    Brightness.dark,
                               ),
                             ),
                             Container(
-                              width: 182,
-                              height: 182,
+                              width: 184,
+                              height: 184,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 gradient: const LinearGradient(
@@ -952,4 +969,64 @@ class _DualarEkraniState extends State<DualarEkrani> {
       ),
     );
   }
+}
+
+
+class _TesbihHalkaPainter extends CustomPainter {
+  final double ilerleme;
+  final int boncukSayisi;
+  final bool basili;
+  final bool koyu;
+
+  const _TesbihHalkaPainter({
+    required this.ilerleme,
+    required this.boncukSayisi,
+    required this.basili,
+    required this.koyu,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 12;
+    final adet = boncukSayisi.clamp(12, 33);
+    final aktifAdet = (ilerleme * adet).round().clamp(0, adet);
+
+    final ip = Paint()
+      ..color = const Color(0xFFC59B27).withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    canvas.drawCircle(c, r, ip);
+
+    for (int i = 0; i < adet; i++) {
+      final aci = -math.pi / 2 + (2 * math.pi * i / adet);
+      final p = Offset(c.dx + r * math.cos(aci), c.dy + r * math.sin(aci));
+      final aktif = i < aktifAdet;
+      final sonAktif = aktif && i == aktifAdet - 1;
+
+      if (sonAktif) {
+        canvas.drawCircle(
+          p,
+          basili ? 9.5 : 8.0,
+          Paint()..color = const Color(0xFFF6D97A).withValues(alpha: 0.38),
+        );
+      }
+
+      canvas.drawCircle(
+        p,
+        sonAktif ? 5.8 : (aktif ? 4.8 : 3.6),
+        Paint()
+          ..color = aktif
+              ? (sonAktif ? const Color(0xFFFFD54F) : const Color(0xFF149174))
+              : (koyu ? Colors.white24 : Colors.black12),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TesbihHalkaPainter oldDelegate) =>
+      oldDelegate.ilerleme != ilerleme ||
+      oldDelegate.basili != basili ||
+      oldDelegate.boncukSayisi != boncukSayisi ||
+      oldDelegate.koyu != koyu;
 }
