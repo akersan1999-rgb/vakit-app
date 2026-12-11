@@ -1,0 +1,2095 @@
+import 'dart:convert';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'paylasim_karti.dart';
+import 'sure_isimleri.dart';
+import 'kitap_mushaf_widget.dart';
+import 'tecvid_parser.dart';
+
+const List<(String, String)> mealDilleri = [
+  ('tr.diyanet', 'Türkçe (Diyanet)'),
+  ('tr.yazir', 'Türkçe (Elmalılı)'),
+  ('en.sahih', 'English (Sahih Intl)'),
+  ('de.bubenheim', 'Deutsch'),
+  ('fr.hamidullah', 'Français'),
+];
+
+const List<(String, String)> kariler = [
+  ('ar.alafasy', 'Mishary Alafasy'),
+  ('ar.husary', 'El-Husarî (Tecvid İçin)'),
+  ('ar.abdulbasitmurattal', 'Abdülbâsıt Abdüssamed'),
+  ('ar.mahermuaiqly', 'Mâhir el-Muaykilî'),
+  ('ar.abdurrahmaansudais', 'Abdurrahman es-Sudeys'),
+  ('ar.shaatree', 'Ebû Bekir eş-Şâtırî'),
+];
+
+const List<double> oynatmaHizlari = [0.75, 1.0, 1.25, 1.5, 2.0];
+const List<int> tekrarSecenekleri = [1, 3, 5];
+
+enum OkumaModu {
+  sadeceArapca('Kitap Modu (Arapça)'),
+  arapcaOkunus('Arapça + Okunuş'),
+  arapcaMeal('Arapça + Meal'),
+  hepsi('Hepsi');
+
+  final String etiket;
+  const OkumaModu(this.etiket);
+}
+
+String _trNorm(String s) {
+  return s
+      .replaceAll('İ', 'i')
+      .replaceAll('I', 'ı')
+      .toLowerCase()
+      .replaceAll('â', 'a')
+      .replaceAll('î', 'i')
+      .replaceAll('û', 'u')
+      .replaceAll('\'', '');
+}
+
+String _kariAdi(String kod) {
+  return kariler
+      .firstWhere((e) => e.$1 == kod, orElse: () => kariler.first)
+      .$2;
+}
+
+// ---------------- PREMIUM ALT SES OYNATICI DOCK ----------------
+
+class _SesOynaticiDock extends StatelessWidget {
+  final bool caliyor;
+  final String baslik;
+  final String kariKodu;
+  final double hiz;
+  final int tekrar;
+  final double ilerleme;
+  final VoidCallback onOnceki;
+  final VoidCallback onOynatDurdur;
+  final VoidCallback onSonraki;
+  final VoidCallback onHizDegistir;
+  final VoidCallback onTekrarDegistir;
+  final void Function(String kod) onKariSec;
+
+  const _SesOynaticiDock({
+    required this.caliyor,
+    required this.baslik,
+    required this.kariKodu,
+    required this.hiz,
+    required this.tekrar,
+    required this.ilerleme,
+    required this.onOnceki,
+    required this.onOynatDurdur,
+    required this.onSonraki,
+    required this.onHizDegistir,
+    required this.onTekrarDegistir,
+    required this.onKariSec,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B5D4B), Color(0xFF052B23)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+            child: LinearProgressIndicator(
+              value: ilerleme.clamp(0.0, 1.0),
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              color: const Color(0xFFF0C75E),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.headphones, size: 16, color: Color(0xFFF0C75E)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        baslik,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Kâri (Okuyucu) Seç',
+                      onSelected: onKariSec,
+                      itemBuilder: (_) => kariler
+                          .map(
+                            (k) => PopupMenuItem(
+                              value: k.$1,
+                              child: Row(
+                                children: [
+                                  if (k.$1 == kariKodu)
+                                    const Icon(
+                                      Icons.check,
+                                      size: 16,
+                                      color: Color(0xFF0B5D4B),
+                                    )
+                                  else
+                                    const SizedBox(width: 16),
+                                  const SizedBox(width: 6),
+                                  Text(k.$2),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _kariAdi(kariKodu).split(' ').first,
+                              style: const TextStyle(
+                                color: Color(0xFFE8D5A3),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_drop_down,
+                              size: 16,
+                              color: Color(0xFFE8D5A3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Hız butonu
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: onHizDegistir,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${hiz}x',
+                          style: const TextStyle(
+                            color: Color(0xFFF0C75E),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onOnceki,
+                          icon: const Icon(
+                            Icons.skip_previous,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFF0C75E),
+                            foregroundColor: const Color(0xFF062E25),
+                            shape: const CircleBorder(),
+                            padding: const EdgeInsets.all(10),
+                          ),
+                          onPressed: onOynatDurdur,
+                          child: Icon(
+                            caliyor ? Icons.stop : Icons.play_arrow,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onSonraki,
+                          icon: const Icon(
+                            Icons.skip_next,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Ezber tekrar modu (1x / 3x / 5x)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: onTekrarDegistir,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tekrar > 1
+                              ? const Color(0xFFF0C75E).withValues(alpha: 0.25)
+                              : Colors.white12,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.repeat,
+                              size: 13,
+                              color: Color(0xFFF0C75E),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${tekrar}x',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SureOzet {
+  final int numara;
+  final String arapcaAd;
+  final String turkceAd;
+  final int ayetSayisi;
+
+  SureOzet({
+    required this.numara,
+    required this.arapcaAd,
+    required this.turkceAd,
+    required this.ayetSayisi,
+  });
+}
+
+class KuranEkrani extends StatefulWidget {
+  const KuranEkrani({super.key});
+
+  @override
+  State<KuranEkrani> createState() => _KuranEkraniState();
+}
+
+class _KuranEkraniState extends State<KuranEkrani> {
+  static const _oneCikanlar = [
+    (36, 'Yâsîn'),
+    (67, 'Mülk'),
+    (48, 'Fetih'),
+    (55, 'Rahmân'),
+    (56, 'Vâkıa'),
+    (18, 'Kehf'),
+  ];
+
+  List<SureOzet> _sureler = [];
+  bool _yukleniyor = true;
+  String? _hata;
+  String _arama = '';
+  final Set<int> _tamamlananCuzler = {};
+  int? _sonSureNo;
+  String? _sonSureAd;
+  int _hatimHedefGun = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _sureleriYukle();
+    _kayitlariYukle();
+  }
+
+  Future<void> _kayitlariYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final liste = prefs.getStringList('hatim_cuzler') ?? [];
+    setState(() {
+      _tamamlananCuzler
+        ..clear()
+        ..addAll(liste.map(int.parse));
+      _sonSureNo = prefs.getInt('son_sure_no');
+      _sonSureAd = _sonSureNo != null
+          ? sureTurkceAdi(_sonSureNo!, prefs.getString('son_sure_ad') ?? '')
+          : prefs.getString('son_sure_ad');
+      _hatimHedefGun = prefs.getInt('hatim_hedef_gun') ?? 30;
+    });
+  }
+
+  Future<void> _cuzDegistir(int cuzNo) async {
+    setState(() {
+      if (_tamamlananCuzler.contains(cuzNo)) {
+        _tamamlananCuzler.remove(cuzNo);
+      } else {
+        _tamamlananCuzler.add(cuzNo);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'hatim_cuzler',
+      _tamamlananCuzler.map((e) => e.toString()).toList(),
+    );
+  }
+
+  Future<void> _sureleriYukle() async {
+    setState(() {
+      _yukleniyor = true;
+      _hata = null;
+    });
+    try {
+      final res = await http
+          .get(Uri.parse('https://api.alquran.cloud/v1/surah'))
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final data = json['data'] as List<dynamic>;
+        setState(() {
+          _sureler = data.map((e) {
+            final no = e['number'] as int;
+            return SureOzet(
+              numara: no,
+              arapcaAd: e['name'] as String,
+              turkceAd: sureTurkceAdi(no, e['englishName'] as String),
+              ayetSayisi: e['numberOfAyahs'] as int,
+            );
+          }).toList();
+          _yukleniyor = false;
+        });
+      } else {
+        setState(() {
+          _hata = 'Sure listesi alınamadı (${res.statusCode}).';
+          _yukleniyor = false;
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _hata = 'İnternet bağlantısı gerekli. Bağlanıp tekrar deneyin.';
+        _yukleniyor = false;
+      });
+    }
+  }
+
+  Future<void> _sureAc(SureOzet s) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('son_sure_no', s.numara);
+    await prefs.setString('son_sure_ad', s.turkceAd);
+    setState(() {
+      _sonSureNo = s.numara;
+      _sonSureAd = s.turkceAd;
+    });
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SureDetayEkrani(sure: s)),
+    );
+  }
+
+  void _numaraIleAc(int no, String ad) {
+    final eslesen = _sureler.where((e) => e.numara == no);
+    if (eslesen.isNotEmpty) {
+      _sureAc(eslesen.first);
+    } else {
+      _sureAc(
+        SureOzet(
+          numara: no,
+          arapcaAd: '',
+          turkceAd: sureTurkceAdi(no, ad),
+          ayetSayisi: 0,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final q = _trNorm(_arama.trim());
+    final filtreli = _sureler
+        .where(
+          (s) =>
+              q.isEmpty ||
+              _trNorm(s.turkceAd).contains(q) ||
+              s.numara.toString() == _arama.trim(),
+        )
+        .toList();
+    final hatimOran = _tamamlananCuzler.length / 30.0;
+    final kalanSayfa = (30 - _tamamlananCuzler.length) * 20;
+    final gunlukSayfa =
+        _hatimHedefGun > 0 ? (kalanSayfa / _hatimHedefGun).ceil() : 20;
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("Kur'an & Tecvidli Mushaf"),
+          centerTitle: true,
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.list_alt), text: 'Sureler'),
+              Tab(icon: Icon(Icons.auto_stories), text: 'Mushaf (604)'),
+              Tab(icon: Icon(Icons.headphones), text: 'Hatim'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            // TAB 1: SURELER
+            Column(
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    children: _oneCikanlar.map((item) {
+                      final (no, ad) = item;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.play_arrow, size: 18),
+                          label: Text(ad),
+                          onPressed: () => _numaraIleAc(no, ad),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                if (_sonSureNo != null && _sonSureAd != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _numaraIleAc(_sonSureNo!, _sonSureAd!),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.bookmark, color: Color(0xFFFFD54F)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Kaldığınız Yer: $_sonSureNo. $_sonSureAd Suresi',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              color: Colors.white70,
+                              size: 14,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Sure adı veya numarası ara (örn. Bakara, 36)...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _arama = v),
+                  ),
+                ),
+                Expanded(
+                  child: _yukleniyor
+                      ? const Center(child: CircularProgressIndicator())
+                      : _hata != null
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(_hata!, textAlign: TextAlign.center),
+                                  const SizedBox(height: 12),
+                                  FilledButton(
+                                    onPressed: _sureleriYukle,
+                                    child: const Text('Tekrar Dene'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filtreli.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, i) {
+                                final s = filtreli[i];
+                                return Card(
+                                  elevation: 0,
+                                  color: cs.surfaceContainerHighest,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor: cs.primaryContainer,
+                                      child: Text(
+                                        '${s.numara}',
+                                        style: TextStyle(
+                                          color: cs.onPrimaryContainer,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      '${s.turkceAd} Suresi',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${s.ayetSayisi} ayet • Tecvidli & Sesli',
+                                    ),
+                                    trailing: Text(
+                                      s.arapcaAd,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    onTap: () => _sureAc(s),
+                                  ),
+                                );
+                              },
+                            ),
+                ),
+              ],
+            ),
+
+            // TAB 2: TECVİDLİ TAM SAYFA MUSHAF (1-604)
+            const _MushafSayfaSekmesi(),
+
+            // TAB 3: HATİM & SESLİ CÜZLER
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '${_tamamlananCuzler.length} / 30 Cüz Tamamlandı',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$_hatimHedefGun gün hedefi • Günde ~$gunlukSayfa sayfa',
+                          style: const TextStyle(
+                            color: Color(0xFFE8D5A3),
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: hatimOran,
+                            minHeight: 10,
+                            backgroundColor: Colors.white24,
+                            color: const Color(0xFFFFD54F),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [15, 30, 60, 90].map((gun) {
+                      return ChoiceChip(
+                        label: Text('$gun Gün'),
+                        selected: _hatimHedefGun == gun,
+                        onSelected: (_) async {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setInt('hatim_hedef_gun', gun);
+                          setState(() => _hatimHedefGun = gun);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: GridView.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 2.2,
+                      ),
+                      itemCount: 30,
+                      itemBuilder: (context, i) {
+                        final cuzNo = i + 1;
+                        final bitti = _tamamlananCuzler.contains(cuzNo);
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: bitti
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: bitti ? cs.primary : Colors.transparent,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              InkWell(
+                                onTap: () => _cuzDegistir(cuzNo),
+                                child: Icon(
+                                  bitti
+                                      ? Icons.check_circle
+                                      : Icons.radio_button_unchecked,
+                                  color: bitti ? cs.primary : cs.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => _cuzDegistir(cuzNo),
+                                  child: Text(
+                                    '$cuzNo. Cüz',
+                                    style: TextStyle(
+                                      fontWeight: bitti
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          CuzDetayEkrani(cuzNo: cuzNo),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  Icons.play_circle_fill,
+                                  color: cs.primary,
+                                ),
+                                tooltip: '$cuzNo. Cüzü sesli dinle',
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- TAM SAYFA TECVİDLİ MUSHAF (1 - 604) ----------------
+
+class _MushafAyet {
+  final int globalNo;
+  final int sureNo;
+  final int ayetNo;
+  final String tecvidliArapca;
+  final String okunus;
+  final String meal;
+  final int cuzNo;
+
+  _MushafAyet({
+    required this.globalNo,
+    required this.sureNo,
+    required this.ayetNo,
+    required this.tecvidliArapca,
+    required this.okunus,
+    required this.meal,
+    required this.cuzNo,
+  });
+}
+
+class _MushafSayfaSekmesi extends StatefulWidget {
+  const _MushafSayfaSekmesi();
+
+  @override
+  State<_MushafSayfaSekmesi> createState() => _MushafSayfaSekmesiState();
+}
+
+class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
+  final AudioPlayer _player = AudioPlayer();
+  int _sayfa = 1;
+  bool _tecvidRenkli = true;
+  OkumaModu _mod = OkumaModu.sadeceArapca;
+  String _mealKodu = 'tr.diyanet';
+  String _kariKodu = 'ar.alafasy';
+  double _yaziBoyutu = 24;
+  double _hiz = 1.0;
+  int _tekrar = 1;
+  int _mevcutTekrarSayac = 0;
+  bool _yukleniyor = true;
+  String? _hata;
+  List<_MushafAyet> _ayetler = [];
+  int? _calanIndex;
+  final Set<int> _yerImleri = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _tercihleriYukle();
+    _player.onPlayerComplete.listen((_) {
+      if (!mounted || _calanIndex == null) return;
+      _mevcutTekrarSayac++;
+      if (_mevcutTekrarSayac < _tekrar) {
+        _indeksiCal(_calanIndex!, sayaciSifirla: false);
+        return;
+      }
+      final sonraki = _calanIndex! + 1;
+      if (sonraki < _ayetler.length) {
+        _indeksiCal(sonraki);
+      } else {
+        setState(() => _calanIndex = null);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tercihleriYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final imler = prefs.getStringList('mushaf_yer_imleri') ?? [];
+    setState(() {
+      _sayfa = (prefs.getInt('mushaf_son_sayfa') ?? 1).clamp(1, 604);
+      _mealKodu = prefs.getString('kuran_meal_kodu') ?? 'tr.diyanet';
+      _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
+      _hiz = prefs.getDouble('kuran_ses_hizi') ?? 1.0;
+      _tecvidRenkli = prefs.getBool('kuran_tecvid') ?? true;
+      _yerImleri
+        ..clear()
+        ..addAll(imler.map(int.parse));
+    });
+    await _sayfayiYukle();
+  }
+
+  Future<void> _yerImiDegistir() async {
+    setState(() {
+      if (_yerImleri.contains(_sayfa)) {
+        _yerImleri.remove(_sayfa);
+      } else {
+        _yerImleri.add(_sayfa);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'mushaf_yer_imleri',
+      _yerImleri.map((e) => e.toString()).toList(),
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 1),
+          content: Text(
+            _yerImleri.contains(_sayfa)
+                ? 'Sayfa $_sayfa ayraçlara eklendi.'
+                : 'Sayfa $_sayfa ayraçlardan çıkarıldı.',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _yerImleriniGoster() {
+    final sirali = _yerImleri.toList()..sort();
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Kayıtlı Sayfa Ayraçlarım',
+              style: Theme.of(ctx)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            if (sirali.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text('Henüz ayraç eklemediniz. Üstteki ayraç simgesine dokunun.'),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: sirali.map((s) {
+                  return ActionChip(
+                    avatar: const Icon(Icons.bookmark, size: 16),
+                    label: Text('Sayfa $s'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _sayfayaGit(s);
+                    },
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sayfayaGit(int yeniSayfa) async {
+    final hedef = yeniSayfa.clamp(1, 604);
+    await _durdur();
+    setState(() => _sayfa = hedef);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('mushaf_son_sayfa', hedef);
+    await _sayfayiYukle();
+  }
+
+  Future<void> _sayfayiYukle() async {
+    setState(() {
+      _yukleniyor = true;
+      _hata = null;
+    });
+    try {
+      final sonuclar = await Future.wait([
+        http
+            .get(Uri.parse('https://api.alquran.cloud/v1/page/$_sayfa/quran-tajweed'))
+            .timeout(const Duration(seconds: 14)),
+        http
+            .get(Uri.parse('https://api.alquran.cloud/v1/page/$_sayfa/en.transliteration'))
+            .timeout(const Duration(seconds: 14)),
+        http
+            .get(Uri.parse('https://api.alquran.cloud/v1/page/$_sayfa/$_mealKodu'))
+            .timeout(const Duration(seconds: 14)),
+      ]);
+      if (sonuclar[0].statusCode == 200 && sonuclar[2].statusCode == 200) {
+        final arAyahs =
+            (jsonDecode(sonuclar[0].body)['data']['ayahs'] as List<dynamic>);
+        final okAyahs = sonuclar[1].statusCode == 200
+            ? (jsonDecode(sonuclar[1].body)['data']['ayahs'] as List<dynamic>)
+            : <dynamic>[];
+        final trAyahs =
+            (jsonDecode(sonuclar[2].body)['data']['ayahs'] as List<dynamic>);
+        final liste = <_MushafAyet>[];
+        for (int i = 0; i < arAyahs.length; i++) {
+          final a = arAyahs[i] as Map<String, dynamic>;
+          liste.add(
+            _MushafAyet(
+              globalNo: a['number'] as int,
+              sureNo: a['surah']['number'] as int,
+              ayetNo: a['numberInSurah'] as int,
+              tecvidliArapca: a['text'] as String,
+              okunus: i < okAyahs.length ? (okAyahs[i]['text'] as String? ?? '') : '',
+              meal: i < trAyahs.length ? (trAyahs[i]['text'] as String? ?? '') : '',
+              cuzNo: (a['juz'] as int?) ?? 1,
+            ),
+          );
+        }
+        if (mounted) {
+          setState(() {
+            _ayetler = liste;
+            _yukleniyor = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _hata = 'Sayfa yüklenemedi.';
+            _yukleniyor = false;
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _hata = 'İnternet bağlantınızı kontrol edin.';
+          _yukleniyor = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _indeksiCal(int index, {bool sayaciSifirla = true}) async {
+    if (index < 0 || index >= _ayetler.length) return;
+    if (sayaciSifirla) _mevcutTekrarSayac = 0;
+    final globalNo = _ayetler[index].globalNo;
+    try {
+      setState(() => _calanIndex = index);
+      await _player.play(
+        UrlSource(
+          'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
+        ),
+      );
+      await _player.setPlaybackRate(_hiz);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _calanIndex = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ses oynatılamadı, interneti kontrol edin.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _durdur() async {
+    await _player.stop();
+    if (mounted) setState(() => _calanIndex = null);
+  }
+
+  Future<void> _hizDegistir() async {
+    final idx = oynatmaHizlari.indexOf(_hiz);
+    final yeni = oynatmaHizlari[(idx + 1) % oynatmaHizlari.length];
+    setState(() => _hiz = yeni);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('kuran_ses_hizi', yeni);
+    if (_calanIndex != null) await _player.setPlaybackRate(yeni);
+  }
+
+  void _tekrarDegistir() {
+    final idx = tekrarSecenekleri.indexOf(_tekrar);
+    setState(() => _tekrar = tekrarSecenekleri[(idx + 1) % tekrarSecenekleri.length]);
+  }
+
+  Future<void> _kariDegistir(String kod) async {
+    setState(() => _kariKodu = kod);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kuran_kari_kodu', kod);
+    if (_calanIndex != null) {
+      await _indeksiCal(_calanIndex!);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    final ilkSureAdi =
+        _ayetler.isNotEmpty ? sureTurkceAdi(_ayetler.first.sureNo) : '';
+    final cuzNo = _ayetler.isNotEmpty ? _ayetler.first.cuzNo : 1;
+    final ayracta = _yerImleri.contains(_sayfa);
+
+    final dockBaslik = _calanIndex != null && _calanIndex! < _ayetler.length
+        ? '${sureTurkceAdi(_ayetler[_calanIndex!].sureNo)} • ${_ayetler[_calanIndex!].ayetNo}. Ayet'
+        : 'Sayfa $_sayfa ${ilkSureAdi.isNotEmpty ? "• $ilkSureAdi" : ""}';
+
+    final sesIlerleme = (_calanIndex != null && _ayetler.isNotEmpty)
+        ? (_calanIndex! + 1) / _ayetler.length
+        : _sayfa / 604.0;
+
+    return Column(
+      children: [
+        // Üst sayfa bilgi + Ayraç + Tecvid Rehberi çubuğu
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          'Sayfa $_sayfa / 604${ilkSureAdi.isNotEmpty ? " • $ilkSureAdi" : ""}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          '$cuzNo. Cüz • %${((_sayfa / 604) * 100).toStringAsFixed(0)}',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _sayfa < 604 ? () => _sayfayaGit(_sayfa + 1) : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _yerImiDegistir,
+                    icon: Icon(
+                      ayracta ? Icons.bookmark : Icons.bookmark_border,
+                      color: ayracta ? const Color(0xFFC59B27) : null,
+                    ),
+                    tooltip: 'Bu sayfayı ayraçla',
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _yerImleriniGoster,
+                    icon: const Icon(Icons.bookmarks_outlined, size: 20),
+                    tooltip: 'Kayıtlı ayraçlarım',
+                  ),
+                ],
+              ),
+              // Renkli İşaret Çubuğu (Sayfa Slider)
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                ),
+                child: Slider(
+                  min: 1,
+                  max: 604,
+                  value: _sayfa.toDouble(),
+                  activeColor: const Color(0xFFC59B27),
+                  inactiveColor: cs.outlineVariant,
+                  onChanged: (v) => setState(() => _sayfa = v.round()),
+                  onChangeEnd: (v) => _sayfayaGit(v.round()),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Seçenekler Şeridi: Tecvid Renkli + Mod (Arapça/Okunuş/Meal) + Dil + Yazı Boyutu
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              FilterChip(
+                avatar: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 16,
+                  color: _mod == OkumaModu.sadeceArapca
+                      ? const Color(0xFFB8891E)
+                      : null,
+                ),
+                label: const Text('Kitap Modu'),
+                selected: _mod == OkumaModu.sadeceArapca,
+                onSelected: (v) {
+                  setState(() {
+                    _mod = v ? OkumaModu.sadeceArapca : OkumaModu.arapcaMeal;
+                  });
+                },
+              ),
+              const SizedBox(width: 6),
+              FilterChip(
+                avatar: Icon(
+                  Icons.palette_outlined,
+                  size: 16,
+                  color: _tecvidRenkli ? const Color(0xFFDC2626) : null,
+                ),
+                label: const Text('Tecvid Renkli'),
+                selected: _tecvidRenkli,
+                onSelected: (v) async {
+                  setState(() => _tecvidRenkli = v);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('kuran_tecvid', v);
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => TecvidParser.renkRehberiGoster(context),
+                icon: const Icon(Icons.help_outline, size: 19),
+                tooltip: 'Tecvid renk anlamları',
+              ),
+              const SizedBox(width: 4),
+              PopupMenuButton<OkumaModu>(
+                tooltip: 'Görünüm modu',
+                onSelected: (m) => setState(() => _mod = m),
+                itemBuilder: (_) => OkumaModu.values
+                    .map((m) => PopupMenuItem(value: m, child: Text(m.etiket)))
+                    .toList(),
+                child: Chip(
+                  avatar: const Icon(Icons.visibility_outlined, size: 16),
+                  label: Text(_mod.etiket, style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              PopupMenuButton<String>(
+                tooltip: 'Meal dili',
+                onSelected: (kod) async {
+                  setState(() => _mealKodu = kod);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('kuran_meal_kodu', kod);
+                  await _sayfayiYukle();
+                },
+                itemBuilder: (_) => mealDilleri
+                    .map((d) => PopupMenuItem(value: d.$1, child: Text(d.$2)))
+                    .toList(),
+                child: Chip(
+                  avatar: const Icon(Icons.language, size: 16),
+                  label: Text(
+                    mealDilleri
+                        .firstWhere((e) => e.$1 == _mealKodu,
+                            orElse: () => mealDilleri.first)
+                        .$2,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(
+                  () => _yaziBoyutu = (_yaziBoyutu - 2).clamp(18, 36),
+                ),
+                icon: const Icon(Icons.text_decrease, size: 19),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(
+                  () => _yaziBoyutu = (_yaziBoyutu + 2).clamp(18, 36),
+                ),
+                icon: const Icon(Icons.text_increase, size: 19),
+              ),
+            ],
+          ),
+        ),
+
+        // İçerik
+        Expanded(
+          child: _yukleniyor
+              ? const Center(child: CircularProgressIndicator())
+              : _hata != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_hata!),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _sayfayiYukle,
+                            child: const Text('Tekrar Dene'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _mod == OkumaModu.sadeceArapca
+                      ? KitapMushafSayfasi(
+                          ayetler: _ayetler
+                              .map(
+                                (a) => KitapAyetVerisi(
+                                  sureNo: a.sureNo,
+                                  sureAdi: sureTurkceAdi(a.sureNo),
+                                  ayetNo: a.ayetNo,
+                                  tecvidliArapca: a.tecvidliArapca,
+                                ),
+                              )
+                              .toList(),
+                          ustSolBaslik: '$cuzNo. Cüz',
+                          ustSagBaslik: ilkSureAdi.isNotEmpty
+                              ? '$ilkSureAdi Suresi'
+                              : "Kur'an-ı Kerim",
+                          altSayfaEtiketi: 'Sayfa $_sayfa / 604',
+                          yaziBoyutu: _yaziBoyutu,
+                          tecvidRenkli: _tecvidRenkli,
+                          calanIndex: _calanIndex,
+                          onOncekiSayfa:
+                              _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
+                          onSonrakiSayfa: _sayfa < 604
+                              ? () => _sayfayaGit(_sayfa + 1)
+                              : null,
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                          itemCount: _ayetler.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (context, i) {
+                            final a = _ayetler[i];
+                            final caliyor = _calanIndex == i;
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: caliyor
+                                    ? cs.primaryContainer
+                                    : cs.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(16),
+                                border: caliyor
+                                    ? Border.all(
+                                        color: const Color(0xFFC59B27),
+                                        width: 1.8,
+                                      )
+                                    : null,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        '${sureTurkceAdi(a.sureNo)} • ${a.ayetNo}. Ayet',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: cs.primary,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => paylasimKartiGoster(
+                                          context: context,
+                                          kategori: '${sureTurkceAdi(a.sureNo)} Suresi',
+                                          arapca: TecvidParser.temizle(a.tecvidliArapca),
+                                          metin: a.meal,
+                                          kaynak:
+                                              '${sureTurkceAdi(a.sureNo)}, ${a.ayetNo}',
+                                        ),
+                                        icon: const Icon(Icons.share, size: 18),
+                                      ),
+                                      IconButton.filledTonal(
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () =>
+                                            caliyor ? _durdur() : _indeksiCal(i),
+                                        icon: Icon(
+                                          caliyor ? Icons.stop : Icons.volume_up,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  RichText(
+                                    textDirection: TextDirection.rtl,
+                                    text: TextSpan(
+                                      style: TextStyle(
+                                        fontSize: _yaziBoyutu,
+                                        height: 1.9,
+                                        color: cs.onSurface,
+                                      ),
+                                      children: TecvidParser.parse(
+                                        metin: a.tecvidliArapca,
+                                        tecvidAktif: _tecvidRenkli,
+                                        koyuMod: koyu,
+                                      ),
+                                    ),
+                                  ),
+                                  if ((_mod == OkumaModu.arapcaOkunus ||
+                                          _mod == OkumaModu.hepsi) &&
+                                      a.okunus.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      a.okunus,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontStyle: FontStyle.italic,
+                                            color: cs.primary,
+                                            height: 1.45,
+                                          ),
+                                    ),
+                                  ],
+                                  if (_mod == OkumaModu.arapcaMeal ||
+                                      _mod == OkumaModu.hepsi) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      a.meal,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(height: 1.5),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+        ),
+
+        // Premium Alt Ses Oynatıcı Dock
+        if (!_yukleniyor && _ayetler.isNotEmpty)
+          _SesOynaticiDock(
+            caliyor: _calanIndex != null,
+            baslik: dockBaslik,
+            kariKodu: _kariKodu,
+            hiz: _hiz,
+            tekrar: _tekrar,
+            ilerleme: sesIlerleme,
+            onOnceki: () {
+              final hedef = (_calanIndex ?? 1) - 1;
+              if (hedef >= 0) _indeksiCal(hedef);
+            },
+            onOynatDurdur: () =>
+                _calanIndex != null ? _durdur() : _indeksiCal(0),
+            onSonraki: () {
+              final hedef = (_calanIndex ?? -1) + 1;
+              if (hedef < _ayetler.length) _indeksiCal(hedef);
+            },
+            onHizDegistir: _hizDegistir,
+            onTekrarDegistir: _tekrarDegistir,
+            onKariSec: _kariDegistir,
+          ),
+      ],
+    );
+  }
+}
+
+// ---------------- SURE DETAY EKRANI (TECVİDLİ + 4 MOD + PREMIUM DOCK) ----------------
+
+class SureDetayEkrani extends StatefulWidget {
+  final SureOzet sure;
+  const SureDetayEkrani({super.key, required this.sure});
+
+  @override
+  State<SureDetayEkrani> createState() => _SureDetayEkraniState();
+}
+
+class _SureDetayEkraniState extends State<SureDetayEkrani> {
+  final AudioPlayer _player = AudioPlayer();
+  List<(int, int, String, String, String)> _ayetler = [];
+  bool _yukleniyor = true;
+  String? _hata;
+  double _yaziBoyutu = 24;
+  double _hiz = 1.0;
+  int _tekrar = 1;
+  int _mevcutTekrarSayac = 0;
+  bool _tecvidRenkli = true;
+  OkumaModu _mod = OkumaModu.arapcaMeal;
+  String _mealKodu = 'tr.diyanet';
+  String _kariKodu = 'ar.alafasy';
+  int? _calanIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _baslat();
+    _player.onPlayerComplete.listen((_) {
+      if (!mounted || _calanIndex == null) return;
+      _mevcutTekrarSayac++;
+      if (_mevcutTekrarSayac < _tekrar) {
+        _indeksiCal(_calanIndex!, sayaciSifirla: false);
+        return;
+      }
+      final sonraki = _calanIndex! + 1;
+      if (sonraki < _ayetler.length) {
+        _indeksiCal(sonraki);
+      } else {
+        setState(() => _calanIndex = null);
+      }
+    });
+  }
+
+  Future<void> _baslat() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _mealKodu = prefs.getString('kuran_meal_kodu') ?? 'tr.diyanet';
+      _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
+      _hiz = prefs.getDouble('kuran_ses_hizi') ?? 1.0;
+      _tecvidRenkli = prefs.getBool('kuran_tecvid') ?? true;
+    });
+    await _yukle();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _indeksiCal(int index, {bool sayaciSifirla = true}) async {
+    if (index < 0 || index >= _ayetler.length) return;
+    if (sayaciSifirla) _mevcutTekrarSayac = 0;
+    final globalNo = _ayetler[index].$1;
+    try {
+      setState(() => _calanIndex = index);
+      await _player.play(
+        UrlSource(
+          'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
+        ),
+      );
+      await _player.setPlaybackRate(_hiz);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _calanIndex = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ses oynatılamadı, interneti kontrol edin.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _durdur() async {
+    await _player.stop();
+    if (mounted) setState(() => _calanIndex = null);
+  }
+
+  Future<void> _hizDegistir() async {
+    final idx = oynatmaHizlari.indexOf(_hiz);
+    final yeni = oynatmaHizlari[(idx + 1) % oynatmaHizlari.length];
+    setState(() => _hiz = yeni);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('kuran_ses_hizi', yeni);
+    if (_calanIndex != null) await _player.setPlaybackRate(yeni);
+  }
+
+  void _tekrarDegistir() {
+    final idx = tekrarSecenekleri.indexOf(_tekrar);
+    setState(() => _tekrar = tekrarSecenekleri[(idx + 1) % tekrarSecenekleri.length]);
+  }
+
+  Future<void> _kariDegistir(String kod) async {
+    setState(() => _kariKodu = kod);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kuran_kari_kodu', kod);
+    if (_calanIndex != null) await _indeksiCal(_calanIndex!);
+  }
+
+  Future<void> _yukle() async {
+    setState(() {
+      _yukleniyor = true;
+      _hata = null;
+    });
+    try {
+      final url =
+          'https://api.alquran.cloud/v1/surah/${widget.sure.numara}/editions/quran-tajweed,en.transliteration,$_mealKodu';
+      final res =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final editions = json['data'] as List<dynamic>;
+        final arapca = editions[0]['ayahs'] as List<dynamic>;
+        final okunus = editions[1]['ayahs'] as List<dynamic>;
+        final meal = editions[2]['ayahs'] as List<dynamic>;
+        final liste = <(int, int, String, String, String)>[];
+        for (int i = 0; i < arapca.length; i++) {
+          liste.add((
+            arapca[i]['number'] as int,
+            arapca[i]['numberInSurah'] as int,
+            arapca[i]['text'] as String,
+            okunus[i]['text'] as String,
+            meal[i]['text'] as String,
+          ));
+        }
+        setState(() {
+          _ayetler = liste;
+          _yukleniyor = false;
+        });
+      } else {
+        setState(() {
+          _hata = 'Sure yüklenemedi.';
+          _yukleniyor = false;
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _hata = 'İnternet bağlantınızı kontrol edin.';
+        _yukleniyor = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    final sureAd = sureTurkceAdi(widget.sure.numara, widget.sure.turkceAd);
+    final ilerleme = (_calanIndex != null && _ayetler.isNotEmpty)
+        ? (_calanIndex! + 1) / _ayetler.length
+        : 0.0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${widget.sure.numara}. $sureAd Suresi'),
+        actions: [
+          IconButton(
+            onPressed: () => TecvidParser.renkRehberiGoster(context),
+            icon: const Icon(Icons.palette_outlined),
+            tooltip: 'Tecvid renk rehberi',
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Meal dili seç',
+            icon: const Icon(Icons.language),
+            onSelected: (kod) async {
+              setState(() => _mealKodu = kod);
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('kuran_meal_kodu', kod);
+              await _yukle();
+            },
+            itemBuilder: (_) => mealDilleri
+                .map((d) => PopupMenuItem(value: d.$1, child: Text(d.$2)))
+                .toList(),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Araç çubuğu
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                FilterChip(
+                  avatar: Icon(
+                    Icons.auto_stories_outlined,
+                    size: 16,
+                    color: _mod == OkumaModu.sadeceArapca
+                        ? const Color(0xFFB8891E)
+                        : null,
+                  ),
+                  label: const Text('Kitap Modu'),
+                  selected: _mod == OkumaModu.sadeceArapca,
+                  onSelected: (v) {
+                    setState(() {
+                      _mod = v ? OkumaModu.sadeceArapca : OkumaModu.arapcaMeal;
+                    });
+                  },
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  avatar: Icon(
+                    Icons.palette_outlined,
+                    size: 16,
+                    color: _tecvidRenkli ? const Color(0xFFDC2626) : null,
+                  ),
+                  label: const Text('Tecvid Renkli'),
+                  selected: _tecvidRenkli,
+                  onSelected: (v) async {
+                    setState(() => _tecvidRenkli = v);
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('kuran_tecvid', v);
+                  },
+                ),
+                const SizedBox(width: 8),
+                PopupMenuButton<OkumaModu>(
+                  tooltip: 'Görünüm modu',
+                  onSelected: (m) => setState(() => _mod = m),
+                  itemBuilder: (_) => OkumaModu.values
+                      .map((m) => PopupMenuItem(value: m, child: Text(m.etiket)))
+                      .toList(),
+                  child: Chip(
+                    avatar: const Icon(Icons.visibility_outlined, size: 16),
+                    label: Text(_mod.etiket, style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(
+                    () => _yaziBoyutu = (_yaziBoyutu - 2).clamp(18, 38),
+                  ),
+                  icon: const Icon(Icons.text_decrease),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(
+                    () => _yaziBoyutu = (_yaziBoyutu + 2).clamp(18, 38),
+                  ),
+                  icon: const Icon(Icons.text_increase),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _yukleniyor
+                ? const Center(child: CircularProgressIndicator())
+                : _hata != null
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_hata!),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _yukle,
+                              child: const Text('Tekrar Dene'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : _mod == OkumaModu.sadeceArapca
+                        ? KitapMushafSayfasi(
+                            ayetler: _ayetler
+                                .map(
+                                  (a) => KitapAyetVerisi(
+                                    sureNo: widget.sure.numara,
+                                    sureAdi: sureAd,
+                                    ayetNo: a.$2,
+                                    tecvidliArapca: a.$3,
+                                  ),
+                                )
+                                .toList(),
+                            ustSolBaslik: '${widget.sure.numara}. Sure',
+                            ustSagBaslik: '$sureAd Suresi',
+                            altSayfaEtiketi: '${_ayetler.length} Ayet',
+                            yaziBoyutu: _yaziBoyutu,
+                            tecvidRenkli: _tecvidRenkli,
+                            calanIndex: _calanIndex,
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                            itemCount: _ayetler.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, i) {
+                              final (_, no, ar, ok, tr) = _ayetler[i];
+                              final caliyor = _calanIndex == i;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: caliyor
+                                      ? cs.primaryContainer
+                                      : cs.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: caliyor
+                                      ? Border.all(
+                                          color: const Color(0xFFC59B27),
+                                          width: 1.8,
+                                        )
+                                      : null,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 14,
+                                          backgroundColor: cs.primary,
+                                          child: Text(
+                                            '$no',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: cs.onPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: () => paylasimKartiGoster(
+                                            context: context,
+                                            kategori: '$sureAd Suresi',
+                                            arapca: TecvidParser.temizle(ar),
+                                            metin: tr,
+                                            kaynak: '$sureAd, $no',
+                                          ),
+                                          icon: const Icon(Icons.share, size: 18),
+                                          tooltip: 'Kart olarak paylaş',
+                                        ),
+                                        IconButton.filledTonal(
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: () =>
+                                              caliyor ? _durdur() : _indeksiCal(i),
+                                          icon: Icon(
+                                            caliyor
+                                                ? Icons.stop
+                                                : Icons.volume_up,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    RichText(
+                                      textDirection: TextDirection.rtl,
+                                      text: TextSpan(
+                                        style: TextStyle(
+                                          fontSize: _yaziBoyutu,
+                                          height: 1.9,
+                                          color: cs.onSurface,
+                                        ),
+                                        children: TecvidParser.parse(
+                                          metin: ar,
+                                          tecvidAktif: _tecvidRenkli,
+                                          koyuMod: koyu,
+                                        ),
+                                      ),
+                                    ),
+                                    if ((_mod == OkumaModu.arapcaOkunus ||
+                                            _mod == OkumaModu.hepsi) &&
+                                        ok.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        ok,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              fontStyle: FontStyle.italic,
+                                              color: cs.primary,
+                                              height: 1.45,
+                                            ),
+                                      ),
+                                    ],
+                                    if (_mod == OkumaModu.arapcaMeal ||
+                                        _mod == OkumaModu.hepsi) ...[
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        tr,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(height: 1.5),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+          ),
+          if (!_yukleniyor && _ayetler.isNotEmpty)
+            _SesOynaticiDock(
+              caliyor: _calanIndex != null,
+              baslik: _calanIndex != null
+                  ? '$sureAd • ${_ayetler[_calanIndex!].$2}. Ayet'
+                  : '$sureAd Suresi (${_ayetler.length} Ayet)',
+              kariKodu: _kariKodu,
+              hiz: _hiz,
+              tekrar: _tekrar,
+              ilerleme: ilerleme,
+              onOnceki: () {
+                final hedef = (_calanIndex ?? 1) - 1;
+                if (hedef >= 0) _indeksiCal(hedef);
+              },
+              onOynatDurdur: () =>
+                  _calanIndex != null ? _durdur() : _indeksiCal(0),
+              onSonraki: () {
+                final hedef = (_calanIndex ?? -1) + 1;
+                if (hedef < _ayetler.length) _indeksiCal(hedef);
+              },
+              onHizDegistir: _hizDegistir,
+              onTekrarDegistir: _tekrarDegistir,
+              onKariSec: _kariDegistir,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- CÜZ DETAY EKRANI ----------------
+
+class CuzDetayEkrani extends StatefulWidget {
+  final int cuzNo;
+  const CuzDetayEkrani({super.key, required this.cuzNo});
+
+  @override
+  State<CuzDetayEkrani> createState() => _CuzDetayEkraniState();
+}
+
+class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
+  final AudioPlayer _player = AudioPlayer();
+  List<(int, String, int, String)> _ayetler = [];
+  bool _yukleniyor = true;
+  String? _hata;
+  int? _calanIndex;
+  double _hiz = 1.0;
+  int _tekrar = 1;
+  int _mevcutTekrarSayac = 0;
+  String _kariKodu = 'ar.alafasy';
+
+  @override
+  void initState() {
+    super.initState();
+    _baslat();
+    _player.onPlayerComplete.listen((_) {
+      if (!mounted || _calanIndex == null) return;
+      _mevcutTekrarSayac++;
+      if (_mevcutTekrarSayac < _tekrar) {
+        _indeksiCal(_calanIndex!, sayaciSifirla: false);
+        return;
+      }
+      final sonraki = _calanIndex! + 1;
+      if (sonraki < _ayetler.length) {
+        _indeksiCal(sonraki);
+      } else {
+        setState(() => _calanIndex = null);
+      }
+    });
+  }
+
+  Future<void> _baslat() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _hiz = prefs.getDouble('kuran_ses_hizi') ?? 1.0;
+      _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
+    });
+    await _yukle();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _yukle() async {
+    try {
+      final url =
+          'https://api.alquran.cloud/v1/juz/${widget.cuzNo}/quran-uthmani';
+      final res =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final ayahs = (json['data']['ayahs'] as List<dynamic>);
+        setState(() {
+          _ayetler = ayahs.map((a) {
+            final sNo = a['surah']['number'] as int;
+            return (
+              a['number'] as int,
+              sureTurkceAdi(sNo, a['surah']['englishName'] as String),
+              a['numberInSurah'] as int,
+              a['text'] as String,
+            );
+          }).toList();
+          _yukleniyor = false;
+        });
+      } else {
+        setState(() {
+          _hata = 'Cüz yüklenemedi.';
+          _yukleniyor = false;
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _hata = 'İnternet bağlantınızı kontrol edin.';
+        _yukleniyor = false;
+      });
+    }
+  }
+
+  Future<void> _indeksiCal(int index, {bool sayaciSifirla = true}) async {
+    if (index < 0 || index >= _ayetler.length) return;
+    if (sayaciSifirla) _mevcutTekrarSayac = 0;
+    final globalNo = _ayetler[index].$1;
+    setState(() => _calanIndex = index);
+    await _player.play(
+      UrlSource(
+        'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
+      ),
+    );
+    await _player.setPlaybackRate(_hiz);
+  }
+
+  Future<void> _durdur() async {
+    await _player.stop();
+    if (mounted) setState(() => _calanIndex = null);
+  }
+
+  Future<void> _hizDegistir() async {
+    final idx = oynatmaHizlari.indexOf(_hiz);
+    final yeni = oynatmaHizlari[(idx + 1) % oynatmaHizlari.length];
+    setState(() => _hiz = yeni);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('kuran_ses_hizi', yeni);
+    if (_calanIndex != null) await _player.setPlaybackRate(yeni);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ilerleme = (_calanIndex != null && _ayetler.isNotEmpty)
+        ? (_calanIndex! + 1) / _ayetler.length
+        : 0.0;
+
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.cuzNo}. Cüz (Sesli)')),
+      body: Column(
+        children: [
+          Expanded(
+            child: _yukleniyor
+                ? const Center(child: CircularProgressIndicator())
+                : _hata != null
+                    ? Center(child: Text(_hata!))
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: _ayetler.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) {
+                          final (_, sureAd, no, ar) = _ayetler[i];
+                          final caliyor = _calanIndex == i;
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: caliyor
+                                  ? cs.primaryContainer
+                                  : cs.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(14),
+                              border: caliyor
+                                  ? Border.all(
+                                      color: const Color(0xFFC59B27),
+                                      width: 1.6,
+                                    )
+                                  : null,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      '$sureAd • $no',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: cs.primary,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () =>
+                                          caliyor ? _durdur() : _indeksiCal(i),
+                                      icon: Icon(
+                                        caliyor ? Icons.stop : Icons.volume_up,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  ar,
+                                  textDirection: TextDirection.rtl,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    height: 1.85,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+          ),
+          if (!_yukleniyor && _ayetler.isNotEmpty)
+            _SesOynaticiDock(
+              caliyor: _calanIndex != null,
+              baslik: _calanIndex != null
+                  ? '${_ayetler[_calanIndex!].$2} • ${_ayetler[_calanIndex!].$3}. Ayet'
+                  : '${widget.cuzNo}. Cüz (${_ayetler.length} Ayet)',
+              kariKodu: _kariKodu,
+              hiz: _hiz,
+              tekrar: _tekrar,
+              ilerleme: ilerleme,
+              onOnceki: () {
+                final hedef = (_calanIndex ?? 1) - 1;
+                if (hedef >= 0) _indeksiCal(hedef);
+              },
+              onOynatDurdur: () =>
+                  _calanIndex != null ? _durdur() : _indeksiCal(0),
+              onSonraki: () {
+                final hedef = (_calanIndex ?? -1) + 1;
+                if (hedef < _ayetler.length) _indeksiCal(hedef);
+              },
+              onHizDegistir: _hizDegistir,
+              onTekrarDegistir: () {
+                final idx = tekrarSecenekleri.indexOf(_tekrar);
+                setState(() => _tekrar =
+                    tekrarSecenekleri[(idx + 1) % tekrarSecenekleri.length]);
+              },
+              onKariSec: (kod) async {
+                setState(() => _kariKodu = kod);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('kuran_kari_kodu', kod);
+                if (_calanIndex != null) await _indeksiCal(_calanIndex!);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

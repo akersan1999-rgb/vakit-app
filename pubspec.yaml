@@ -1,8 +1,8 @@
 name: vakit_app
-description: "Huzur Vakti - Reklamsız Namaz Vakitleri, Kur'an, Kaza Takibi ve İbadet Yardımcısı"
+description: "Huzur Vakti - Reklamsız Namaz Vakitleri, Tecvidli Kur'an, Kaza Takibi ve İbadet Yardımcısı"
 publish_to: 'none'
 
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.14.0
