@@ -343,6 +343,17 @@ class IcerikServisi {
     }
   }
 
+  static bool _bozukCeviriMi(String s) {
+    final u = s.toUpperCase();
+    return u.contains('MYMEMORY') ||
+        u.contains('TRANSLATED.NET') ||
+        u.contains('USAGELIMITS') ||
+        u.contains('WARNING:') ||
+        u.contains('AVAILABLE FREE') ||
+        u.contains('HTTP://') ||
+        u.contains('HTTPS://');
+  }
+
   static void _hisnParseEt(String trRaw, String arRaw) {
     try {
       final trList = jsonDecode(trRaw) as List<dynamic>;
