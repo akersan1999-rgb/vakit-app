@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'tecvid_parser.dart';
+import 'tecvid_rehberi_ekrani.dart';
 
 class KitapAyetVerisi {
   final int sureNo;
@@ -27,10 +28,7 @@ String _kitapArapcaRakam(int n) {
   }).join();
 }
 
-/// Ok Takipli Hatim (İz Takipli Mukabele) imleci:
-/// TextPainter.getBoxesForSelection ile okunan kelimenin tam (x, y) piksel
-/// konumunu hesaplar ve şık altın-yakut mukabele okunu satır satır, kelime kelime
-/// yazının tam altından sağdan sola kaydırır.
+/// Oksuz, sıfır titremeli, stilize gölgeli Mushaf metin bileşeni.
 class OkTakipliMetin extends StatelessWidget {
   final TextSpan textSpan;
   final TextAlign textAlign;
@@ -53,172 +51,12 @@ class OkTakipliMetin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!okAktif || aktifUzunluk <= 0) {
-      return RichText(
-        textDirection: TextDirection.rtl,
-        textAlign: textAlign,
-        text: textSpan,
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxW = constraints.maxWidth;
-        final textScaler = MediaQuery.textScalerOf(context);
-        final tp = TextPainter(
-          text: textSpan,
-          textDirection: TextDirection.rtl,
-          textAlign: textAlign,
-          textScaler: textScaler,
-        )..layout(maxWidth: maxW);
-
-        final plain = textSpan.toPlainText();
-        final totalLen = plain.length;
-        Offset? okKonum;
-
-        if (totalLen > 0) {
-          final p = ilerleme.clamp(0.0, 0.999);
-          final ayetBas = aktifBaslangic.clamp(0, totalLen - 1);
-          final ayetSon = (aktifBaslangic + aktifUzunluk).clamp(ayetBas + 1, totalLen);
-          int hedef = (ayetBas + (p * (ayetSon - ayetBas)).floor())
-              .clamp(ayetBas, ayetSon - 1);
-
-          // Boşluğa denk geldiyse en yakın harfe çek
-          while (hedef > ayetBas && plain[hedef] == ' ') {
-            hedef--;
-          }
-          while (hedef < ayetSon - 1 && plain[hedef] == ' ') {
-            hedef++;
-          }
-
-          // Tek harf yerine TAM KELİME sınırlarını bul (harekeler yüzünden 0-genişlik sıçramasını %100 önler)
-          int kelimeBas = hedef;
-          while (kelimeBas > ayetBas && plain[kelimeBas - 1] != ' ') {
-            kelimeBas--;
-          }
-          int kelimeSon = hedef + 1;
-          while (kelimeSon < ayetSon && plain[kelimeSon] != ' ') {
-            kelimeSon++;
-          }
-
-          final boxes = tp.getBoxesForSelection(
-            TextSelection(
-              baseOffset: kelimeBas,
-              extentOffset: kelimeSon,
-            ),
-          );
-          // Genişliği anlamlı (> 2px) ilk kelime kutusunu al
-          final gecerli = boxes.where((b) => (b.right - b.left) > 2.0).toList();
-          if (gecerli.isNotEmpty) {
-            final b = gecerli.first;
-            final kelimeIciOran = kelimeSon > kelimeBas
-                ? ((hedef - kelimeBas) / (kelimeSon - kelimeBas)).clamp(0.0, 1.0)
-                : 0.5;
-            // Arapça sağdan sola (RTL): kelime sağından soluna pürüzsüz kayış
-            final rawX = b.right - (b.right - b.left) * kelimeIciOran;
-            final cx = rawX.clamp(14.0, maxW - 14.0);
-            final cy = (b.bottom + 1.0).clamp(0.0, tp.height + 8.0);
-            okKonum = Offset(cx, cy);
-          }
-        }
-
-        return SizedBox(
-          width: maxW,
-          height: tp.height + 24,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              RichText(
-                textDirection: TextDirection.rtl,
-                textAlign: textAlign,
-                text: textSpan,
-              ),
-              if (okKonum != null)
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 110),
-                  curve: Curves.easeOutCubic,
-                  left: okKonum.dx - 13,
-                  top: okKonum.dy,
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      size: const Size(26, 26),
-                      painter: _MukabeleOkPainter(koyuMod: koyuMod),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+    return RichText(
+      textDirection: TextDirection.rtl,
+      textAlign: textAlign,
+      text: textSpan,
     );
   }
-}
-
-/// 3B gölgeli, altın-yakut şık Mukabele takip oku.
-class _MukabeleOkPainter extends CustomPainter {
-  final bool koyuMod;
-
-  const _MukabeleOkPainter({required this.koyuMod});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Hafif parlayan gölge
-    final shadowPath = Path()
-      ..moveTo(w * 0.50, 2)
-      ..lineTo(w * 0.88, h * 0.86)
-      ..lineTo(w * 0.50, h * 0.66)
-      ..lineTo(w * 0.12, h * 0.86)
-      ..close();
-
-    canvas.drawShadow(
-      shadowPath,
-      koyuMod ? const Color(0xFFFFD54F) : const Color(0xFFAD1457),
-      4.5,
-      true,
-    );
-
-    // Sol kanat (parlak altın / mercan)
-    final solKanat = Path()
-      ..moveTo(w * 0.50, 1)
-      ..lineTo(w * 0.50, h * 0.66)
-      ..lineTo(w * 0.12, h * 0.86)
-      ..close();
-    canvas.drawPath(
-      solKanat,
-      Paint()
-        ..color = koyuMod ? const Color(0xFFFFE57F) : const Color(0xFFD97706)
-        ..style = PaintingStyle.fill,
-    );
-
-    // Sağ kanat (derin yakut / zümrüt kontrast)
-    final sagKanat = Path()
-      ..moveTo(w * 0.50, 1)
-      ..lineTo(w * 0.88, h * 0.86)
-      ..lineTo(w * 0.50, h * 0.66)
-      ..close();
-    canvas.drawPath(
-      sagKanat,
-      Paint()
-        ..color = koyuMod ? const Color(0xFF34D399) : const Color(0xFFAD1457)
-        ..style = PaintingStyle.fill,
-    );
-
-    // İnce altın kenarlık
-    canvas.drawPath(
-      shadowPath,
-      Paint()
-        ..color = koyuMod ? const Color(0xFFFFF59D) : const Color(0xFF7A0D3D)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _MukabeleOkPainter oldDelegate) =>
-      oldDelegate.koyuMod != koyuMod;
 }
 
 /// Gerçek basılı Kur'an-ı Kerim (Mushaf) sayfası görünümü.
@@ -301,6 +139,53 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     _posSub?.cancel();
     _durSub?.cancel();
     super.dispose();
+  }
+
+  void _tecvidBildirimGoster(String ad, String aciklama, Color renk) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        backgroundColor: const Color(0xFF0A2E25),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: renk, width: 1.4),
+        ),
+        content: Row(
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: renk, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ad,
+                    style: const TextStyle(
+                      color: Color(0xFFFFE082),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  Text(
+                    aciklama,
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   double get _canliIlerleme {
@@ -399,14 +284,50 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
                             ),
                           ),
                         ),
-                        Text(
-                          widget.ustSagBaslik,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: altin,
-                            letterSpacing: 0.3,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.ustSagBaslik,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: altin,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const TecvidRehberiEkrani(),
+                                ),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: altin.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: altin.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Vakıf & Tecvid',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: koyu ? const Color(0xFFFFE082) : zumrut,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -607,6 +528,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
           ilerleme: _canliIlerleme,
           koyuMod: koyu,
           tecvidAktif: widget.tecvidRenkli,
+          onTecvidDokun: _tecvidBildirimGoster,
         );
       } else {
         ayetSpanlari = TecvidParser.parse(
@@ -614,6 +536,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
           tecvidAktif: widget.tecvidRenkli,
           koyuMod: koyu,
           aktifVurgu: false,
+          onTecvidDokun: _tecvidBildirimGoster,
         );
       }
 

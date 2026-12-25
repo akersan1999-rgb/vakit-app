@@ -22,6 +22,11 @@ import 'paylasim_karti.dart';
 import 'sehirler.dart';
 import 'takvim_ekrani.dart';
 import 'widget_servisi.dart';
+import 'cami_forum_ekrani.dart';
+import 'otuz_iki_farz_ekrani.dart';
+import 'peygamberler_ekrani.dart';
+import 'saat_modu_ekrani.dart';
+import 'tecvid_rehberi_ekrani.dart';
 import 'zekat_ekrani.dart';
 
 Future<void> main() async {
@@ -953,6 +958,84 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _hizliKart(
+                context: context,
+                ikon: Icons.verified_outlined,
+                baslik: '32 Farz Rehberi',
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const OtuzIkiFarzEkrani(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _hizliKart(
+                context: context,
+                ikon: Icons.auto_stories_outlined,
+                baslik: 'Peygamberler (25)',
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PeygamberlerEkrani(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _hizliKart(
+                context: context,
+                ikon: Icons.pause_circle_outline_rounded,
+                baslik: 'Tecvid & Vakıf',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TecvidRehberiEkrani(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _hizliKart(
+                context: context,
+                ikon: Icons.watch_outlined,
+                baslik: 'Akıllı Saat Modu',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SaatModuEkrani(
+                      lat: _lat,
+                      lng: _lng,
+                      sehirAdi: _konumDurumu,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _hizliKart(
+                context: context,
+                ikon: Icons.forum_outlined,
+                baslik: 'Cami Forumu (Yakında)',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
                   ),
                 ),
               ),

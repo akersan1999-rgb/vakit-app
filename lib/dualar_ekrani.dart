@@ -417,6 +417,67 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam: 'Tövbe ederek, kulluk ederek ve Rabbimize hamd ederek dönüyoruz.',
       kaynak: 'Müslim, Hac 425',
     ),
+    // ÖZEL, HUTBE & HAŞR SURESİ (5)
+    DuaItem(
+      id: 'hasr_son_3',
+      kategori: 'Sabah-Akşam',
+      baslik: 'Haşr Suresi Son 3 Ayeti (Hüvallâhüllezî)',
+      arapca:
+          'هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ ۖ عَالِمُ الْغَيْبِ وَالشَّهَادَةِ ۖ هُوَ الرَّحْمَٰنُ الرَّحِيمُ ۝ هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ ۚ سُبْحَانَ اللَّهِ عَمَّا يُشْرِكُونَ ۝ هُوَ اللَّهُ الْخَالِقُ الْبَارِئُ الْمُصَوِّرُ ۖ لَهُ الْأَسْمَاءُ الْحُسْنَىٰ ۚ يُسَبِّحُ لَهُ مَا فِي السَّمَاوَاتِ وَالْأَرْضِ ۖ وَهُوَ الْعَزِيزُ الْحَكِيمُ',
+      okunus:
+          'Hüvallâhüllezî lâ ilâhe illâ hû, âlimül-ğaybi veş-şehâdeti hüver-rahmânür-rahîm. Hüvallâhüllezî lâ ilâhe illâ hüvel-melikül-kuddûsüs-selâmül-mü'minül-müheyminül-azîzül-cebbârül-mütekebbir. Sübhânallâhi ammâ yüşrikûn. Hüvallâhül-hâlikul-bâriül-musavviru lehül-esmâül-hüsnâ. Yüsebbihu lehû mâ fis-semâvâti vel-ardı ve hüvel-azîzül-hakîm.',
+      anlam:
+          'O, kendisinden başka ilah bulunmayan Allah'tır. Görülmeyeni de görüleni de bilendir. O, Rahmân ve Rahîm'dir. O, Melik, Kuddûs, Selâm, Mü'min, Müheymin, Azîz, Cebbâr ve Mütekebbir'dir. O, yaratan, yoktan var eden, şekil veren Allah'tır. En güzel isimler O'nundur.',
+      kaynak: 'Haşr Suresi, 22-24 (Sabah-Akşam Okunur)',
+    ),
+    DuaItem(
+      id: 'cenaze_duasi',
+      kategori: 'Özel & Hutbe',
+      baslik: 'Cenaze Namazı Duası',
+      arapca:
+          'اللَّهُمَّ اغْفِرْ لِحَيِّنَا وَمَيِّتِنَا وَشَاهِدِنَا وَغَائِبِنَا وَكَبِيرِنَا وَصَغِيرِنَا وَذَكَرِنَا وَأُنْثَانَا اللَّهُمَّ مَنْ أَحْيَيْتَهُ مِنَّا فَأَحْيِهِ عَلَى الْإِسْلَامِ وَمَنْ تَوَفَّيْتَهُ مِنَّا فَتَوَفَّهُ عَلَى الْإِيمَانِ',
+      okunus:
+          'Allâhümmağfir li-hayyinâ ve meyyitinâ ve şâhidinâ ve ğâibinâ ve kebîrinâ ve sağîrinâ ve zekerinâ ve ünsânâ. Allâhümme men ahyeytehû minnâ fe-ahyihî alel-İslâm, ve men teveffeytehû minnâ fe-teveffehû alel-îmân.',
+      anlam:
+          'Allah'ım! Dirimizi, ölümüzü, burada bulunanımızı, bulunmayanımızı, büyüğümüzü, küçüğümüzü, erkeğimizi ve kadınımızı bağışla. Bizden yaşattığını İslam üzere yaşat, vefat ettirdiğini iman üzere vefat ettir. (Cenaze yetişkin ise ayrıca mağfiret ve rahmet duası eklenir.)',
+      kaynak: 'Ebû Dâvûd, Cenâiz 56 • Tirmizî, Cenâiz 38',
+    ),
+    DuaItem(
+      id: 'nikah_duasi',
+      kategori: 'Özel & Hutbe',
+      baslik: 'Nikâh Duası',
+      arapca:
+          'بَارَكَ اللَّهُ لَكُمَا وَبَارَكَ عَلَيْكُمَا وَجَمَعَ بَيْنَكُمَا فِي خَيْرٍ ۝ اللَّهُمَّ أَلِّفْ بَيْنَهُمَا كَمَا أَلَّفْتَ بَيْنَ آدَمَ وَحَوَّاءَ وَاجْعَلْ بَيْنَهُمَا مَوَدَّةً وَرَحْمَةً وَسَكِينَةً',
+      okunus:
+          'Bârekallâhü lekümâ ve bâreke aleykümâ ve cemea beynekümâ fî hayr. Allâhümme ellif beynehümâ kemâ ellefte beyne Âdeme ve Havvâe vec'al beynehümâ meveddeten ve rahmeten ve sekîneten.',
+      anlam:
+          'Allah ikiniz için mübarek kılsın, üzerinize bereket indirsin ve sizi hayır üzere birleştirsin. Allah'ım! Hz. Âdem ile Hz. Havvâ'nın arasını kaynaştırdığın gibi bu çiftin arasına da sevgi, merhamet, huzur ve bereket ihsan eyle.',
+      kaynak: 'Ebû Dâvûd, Nikâh 36 • Rûm, 21',
+    ),
+    DuaItem(
+      id: 'sofra_duasi',
+      kategori: 'Özel & Hutbe',
+      baslik: 'Sofra (Yemek) Duası',
+      arapca:
+          'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مِنَ الْمُسْلِمِينَ ۝ اللَّهُمَّ بَارِكْ لَنَا فِيمَا رَزَقْتَنَا وَقِنَا عَذَابَ النَّارِ',
+      okunus:
+          'Elhamdülillâhillezî et'amenâ ve sekânâ ve cealenâ minel-müslimîn. Allâhümme bârik lenâ fîmâ razaktenâ ve kınâ azâben-nâr. (Elhamdülillah, Elhamdülillah, Elhamdülillâhi Rabbil-âlemîn...)',
+      anlam:
+          'Bizi yediren, içiren ve Müslümanlardan kılan Allah'a hamd olsun. Allah'ım! Bize verdiğin rızkı bereketli kıl, soframızdan helâl nimeti, hanemizden huzuru eksik etme ve bizi ateş azabından koru. Âmin.',
+      kaynak: 'Ebû Dâvûd, Et'ime 52 • Geleneksel Sofra Duası',
+    ),
+    DuaItem(
+      id: 'cuma_hutbesi_duasi',
+      kategori: 'Özel & Hutbe',
+      baslik: 'Cuma Hutbesi Duaları (Hamdele & Nahl 90)',
+      arapca:
+          'إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ وَإِيتَاءِ ذِي الْقُرْبَىٰ وَيَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ وَالْبَغْيِ ۚ يَعِظُكُمْ لَعَلَّكُمْ تَذَكَّرُونَ',
+      okunus:
+          'İnnallâhe ye'muru bil-adli vel-ihsâni ve îtâi zil-kurbâ ve yenhâ anil-fahşâi vel-münkeri vel-bağy, yeızuküm lealleküm tezekkerûn. (İki hutbe arası: Estağfirullâhel-azîm lî ve leküm ve li-sâiril-müslimîn.)',
+      anlam:
+          'Şüphesiz Allah adaleti, iyilik yapmayı, yakınlara yardım etmeyi emreder; hayâsızlığı, fenalığı ve azgınlığı yasaklar. O, düşünüp tutasınız diye size öğüt verir.',
+      kaynak: 'Nahl Suresi, 90 (Cuma Hutbesi Son Ayeti)',
+    ),
   ];
 
   static const _varsayilanZikirler = [
@@ -593,6 +654,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       'Cuma & Kandil',
       'Tövbe & Salavat',
       'Yolculuk',
+      'Özel & Hutbe',
       if (IcerikServisi.hisnDualar.isNotEmpty) "Hisnü'l-Müslim",
     ];
     final mevcutIdler = _dualar.map((e) => e.id).toSet();

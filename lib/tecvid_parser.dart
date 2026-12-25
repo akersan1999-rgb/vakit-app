@@ -1,12 +1,80 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// AlQuran Cloud `quran-tajweed` etiketlerini canlı, yüksek kontrastlı
-/// renkli TextSpan listesine çevirir.
-/// Kelimeler arası taşan `[a:5175[عًا و]` gibi tecvid etiketlerini bölmeden
-/// önce tamamen ayrıştırır; ekranda asla ham köşeli parantez/sayı bırakmaz.
+/// ve dokununca kural açıklaması veren renkli TextSpan listesine çevirir.
+/// - Yazı kalınlığını (fontWeight) asla değiştirmez -> %0 harf titremesi.
+/// - Okunan aktif kelimeye stilize yumuşak zümrüt/altın gölgeli vurgu verir.
+/// - Renkli tecvid harfine dokununca kuralın adı ve açıklaması bildirilir.
 class TecvidParser {
   static final RegExp _tagRegex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]*)\]');
   static final RegExp _artikEtiketRegex = RegExp(r'\[[a-z](?::\d+)?\[|\]');
+
+  static Color renkKoduRengi(String kod, bool koyuMod) => _renkBul(kod, koyuMod);
+
+  static (String ad, String aciklama) kuralBilgisi(String kod) {
+    switch (kod) {
+      case 'h':
+      case 's':
+      case 'l':
+      case 'd':
+      case 'b':
+        return (
+          'Okunmayan / Geçiş Harfi',
+          'Hemze-i Vasl veya geçişte okunmayan sükûnlu harf.',
+        );
+      case 'n':
+        return (
+          'Med-di Tabiî (Doğal Uzatma)',
+          'Harf-i med 1 elif (2 hareke) miktarı uzatılır.',
+        );
+      case 'p':
+        return (
+          'Med-di Muttasıl / Ârız',
+          'Hemze veya durak sebebiyle 4–5 hareke uzatılır.',
+        );
+      case 'o':
+        return (
+          'Med-di Munfasıl',
+          'Ayrı kelimede hemze geldiği için 4 hareke uzatılır.',
+        );
+      case 'm':
+        return (
+          'Med-di Lâzım (6 Hareke)',
+          'Şedde veya sükûn-u lâzım sebebiyle 4 elif (6 hareke) uzatılır.',
+        );
+      case 'q':
+        return (
+          'Kalkale (ق ط ب ج د)',
+          'Harf mahrecinden hafif yankılı ve vurgulu çıkarılır.',
+        );
+      case 'f':
+      case 'c':
+        return (
+          'İhfâ (Gizleme)',
+          'Nûn sesi genizden gizlenerek 1,5 elif tutulur.',
+        );
+      case 'a':
+      case 'w':
+      case 'u':
+        return (
+          'İdgâm (Katma)',
+          'Önceki harf sonraki harfe katılarak (şeddeli gibi) okunur.',
+        );
+      case 'i':
+        return (
+          'İklâb (Çevirme)',
+          'Sâkin Nûn veya tenvin, Bâ (ب) harfinden önce Mîm sesine çevrilir.',
+        );
+      case 'g':
+        return (
+          'Gunne (Geniz Sesi)',
+          'Şeddeli Nûn veya Mîm genizden tınlatılarak 2 hareke tutulur.',
+        );
+      default:
+        return ('Tecvid Kuralı', 'Harfin tecvid kurallarına göre okunuşu.');
+    }
+  }
 
   static Color _renkBul(String kod, bool koyuMod) {
     switch (kod) {
@@ -68,18 +136,18 @@ class TecvidParser {
     return metin;
   }
 
-  /// Ham tecvidli metni güvenli `(temizMetin, renk?)` parçalarına böler.
-  static List<(String, Color?)> _parcala({
+  /// Ham tecvidli metni güvenli `(temizMetin, renk?, kod?)` parçalarına böler.
+  static List<(String, Color?, String?)> _parcala({
     required String metin,
     required bool tecvidAktif,
     required bool koyuMod,
   }) {
     if (!tecvidAktif) {
       final t = temizle(metin);
-      return t.isEmpty ? const [] : [(t, null)];
+      return t.isEmpty ? const [] : [(t, null, null)];
     }
 
-    final parcalar = <(String, Color?)>[];
+    final parcalar = <(String, Color?, String?)>[];
     int sonIndex = 0;
 
     for (final m in _tagRegex.allMatches(metin)) {
@@ -87,12 +155,12 @@ class TecvidParser {
         final ara = metin
             .substring(sonIndex, m.start)
             .replaceAll(_artikEtiketRegex, '');
-        if (ara.isNotEmpty) parcalar.add((ara, null));
+        if (ara.isNotEmpty) parcalar.add((ara, null, null));
       }
       final kod = m.group(1) ?? '';
       final ic = (m.group(2) ?? '').replaceAll(_artikEtiketRegex, '');
       if (ic.isNotEmpty) {
-        parcalar.add((ic, _renkBul(kod, koyuMod)));
+        parcalar.add((ic, _renkBul(kod, koyuMod), kod));
       }
       sonIndex = m.end;
     }
@@ -101,10 +169,20 @@ class TecvidParser {
       final kalan = metin
           .substring(sonIndex)
           .replaceAll(_artikEtiketRegex, '');
-      if (kalan.isNotEmpty) parcalar.add((kalan, null));
+      if (kalan.isNotEmpty) parcalar.add((kalan, null, null));
     }
 
     return parcalar;
+  }
+
+  static TapGestureRecognizer? _dokunmaOlustur(
+    String? kod,
+    Color? renk,
+    void Function(String ad, String aciklama, Color renk)? onTecvidDokun,
+  ) {
+    if (kod == null || renk == null || onTecvidDokun == null) return null;
+    final (ad, aciklama) = kuralBilgisi(kod);
+    return TapGestureRecognizer()..onTap = () => onTecvidDokun(ad, aciklama, renk);
   }
 
   static List<TextSpan> parse({
@@ -112,6 +190,7 @@ class TecvidParser {
     required bool tecvidAktif,
     required bool koyuMod,
     bool aktifVurgu = false,
+    void Function(String ad, String aciklama, Color renk)? onTecvidDokun,
   }) {
     final parcalar = _parcala(
       metin: metin,
@@ -126,6 +205,7 @@ class TecvidParser {
         return TextSpan(
           text: p.$1,
           style: TextStyle(color: p.$2),
+          recognizer: _dokunmaOlustur(p.$3, p.$2, onTecvidDokun),
         );
       }
       return TextSpan(
@@ -135,15 +215,16 @@ class TecvidParser {
     }).toList();
   }
 
-  /// Ok Takipli Hatim kelime sınırına hizalı ilerleme boyaması.
-  /// - Yazı kalınlığını (fontWeight) ASLA değiştirmez -> satır kayması ve harf titremesi %0.
-  /// - Arapça harfleri kelime ortasından bölmez -> harf birleşmeleri (ligatür) bozulmaz.
-  /// - Ham tecvid etiketlerini önceden tamamen temizler -> ekrana asla kod sızmaz.
+  /// Stilize gölgeli kelime vurgusu (oksuz, sıfır titreme).
+  /// - Aktif okunan kelimeye şık yarı saydam zümrüt/altın vurgu gölgesi verir.
+  /// - Okunmuş kelimeleri yumuşak vurgu tonuna geçirir.
+  /// - Renkli tecvid harflerine dokunulduğunda anında kural açıklaması gösterir.
   static List<TextSpan> parseKelimeTakip({
     required String metin,
     required double ilerleme,
     required bool koyuMod,
     bool tecvidAktif = true,
+    void Function(String ad, String aciklama, Color renk)? onTecvidDokun,
   }) {
     final parcalar = _parcala(
       metin: metin,
@@ -156,61 +237,84 @@ class TecvidParser {
     final toplamUzunluk = duzMetin.length;
     if (toplamUzunluk == 0) return const [];
 
-    // İlerlemeyi en yakın kelime sonuna (boşluğa) sabitle -> Arapça harfler ortadan bölünmez
-    int hamEsik =
-        (ilerleme.clamp(0.0, 1.0) * toplamUzunluk).round().clamp(0, toplamUzunluk);
-    int esik = hamEsik;
-    if (esik > 0 && esik < toplamUzunluk) {
-      final sonrakiBosluk = duzMetin.indexOf(' ', esik);
-      esik = sonrakiBosluk == -1 ? toplamUzunluk : sonrakiBosluk;
+    // Aktif kelimenin [kelimeBas, kelimeSon] sınırlarını bul
+    int hedef = (ilerleme.clamp(0.0, 0.999) * toplamUzunluk)
+        .floor()
+        .clamp(0, toplamUzunluk - 1);
+    while (hedef > 0 && duzMetin[hedef] == ' ') {
+      hedef--;
+    }
+    int kelimeBas = hedef;
+    while (kelimeBas > 0 && duzMetin[kelimeBas - 1] != ' ') {
+      kelimeBas--;
+    }
+    int kelimeSon = hedef + 1;
+    while (kelimeSon < toplamUzunluk && duzMetin[kelimeSon] != ' ') {
+      kelimeSon++;
     }
 
     final okunanRenk =
-        koyuMod ? const Color(0xFFFFD54F) : const Color(0xFFAD1457);
+        koyuMod ? const Color(0xFFFFD54F) : const Color(0xFF0B5D4B);
+    final aktifGolge = koyuMod
+        ? const Color(0x42FFD54F)
+        : const Color(0x2A0E7A62);
 
     final spans = <TextSpan>[];
     int imlec = 0;
 
-    for (final (yazi, tecvidRenk) in parcalar) {
+    void ekle(String parca, int pBas, Color? tecvidRenk, String? kod) {
+      if (parca.isEmpty) return;
+      final pSon = pBas + parca.length;
+      final rec = _dokunmaOlustur(kod, tecvidRenk, onTecvidDokun);
+
+      if (pSon <= kelimeBas) {
+        // Okunmuş kelime
+        spans.add(
+          TextSpan(
+            text: parca,
+            style: TextStyle(color: tecvidRenk ?? okunanRenk),
+            recognizer: rec,
+          ),
+        );
+      } else if (pBas >= kelimeSon) {
+        // Henüz okunmamış kelime
+        spans.add(
+          TextSpan(
+            text: parca,
+            style: tecvidRenk != null ? TextStyle(color: tecvidRenk) : null,
+            recognizer: rec,
+          ),
+        );
+      } else {
+        // Aktif kelimenin içinde -> stilize yumuşak gölgeli vurgu
+        spans.add(
+          TextSpan(
+            text: parca,
+            style: TextStyle(
+              color: tecvidRenk ?? okunanRenk,
+              backgroundColor: aktifGolge,
+            ),
+            recognizer: rec,
+          ),
+        );
+      }
+    }
+
+    for (final (yazi, tecvidRenk, kod) in parcalar) {
       final bas = imlec;
       final son = imlec + yazi.length;
       imlec = son;
 
-      if (son <= esik) {
-        spans.add(
-          TextSpan(
-            text: yazi,
-            style: TextStyle(color: tecvidRenk ?? okunanRenk),
-          ),
-        );
-      } else if (bas >= esik) {
-        spans.add(
-          TextSpan(
-            text: yazi,
-            style: tecvidRenk != null ? TextStyle(color: tecvidRenk) : null,
-          ),
-        );
-      } else {
-        // Sınır boşlukta olduğu için güvenle ikiye ayrılır
-        final kes = esik - bas;
-        final sol = yazi.substring(0, kes);
-        final sag = yazi.substring(kes);
-        if (sol.isNotEmpty) {
-          spans.add(
-            TextSpan(
-              text: sol,
-              style: TextStyle(color: tecvidRenk ?? okunanRenk),
-            ),
-          );
-        }
-        if (sag.isNotEmpty) {
-          spans.add(
-            TextSpan(
-              text: sag,
-              style: tecvidRenk != null ? TextStyle(color: tecvidRenk) : null,
-            ),
-          );
-        }
+      // Sadece kelime sınırlarından (boşluklardan) kes -> Arapça harfler asla kopmaz
+      final kesimler = <int>{bas, son};
+      if (kelimeBas > bas && kelimeBas < son) kesimler.add(kelimeBas);
+      if (kelimeSon > bas && kelimeSon < son) kesimler.add(kelimeSon);
+      final sirali = kesimler.toList()..sort();
+
+      for (int k = 0; k < sirali.length - 1; k++) {
+        final a = sirali[k];
+        final b = sirali[k + 1];
+        ekle(yazi.substring(a - bas, b - bas), a, tecvidRenk, kod);
       }
     }
 
@@ -245,6 +349,11 @@ class TecvidParser {
                   .textTheme
                   .titleLarge
                   ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Mushaf\'ta herhangi bir renkli harfe dokunarak da kuralını anında görebilirsiniz.',
+              style: Theme.of(ctx).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             ...kalemler.map(

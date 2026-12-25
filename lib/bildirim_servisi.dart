@@ -11,17 +11,38 @@ class BildirimServisi {
   static bool _baslatildi = false;
 
   static const String _ozelKanalId = 'huzur_vakti_sesli_v2';
+  static const String _neyKanalId = 'huzur_vakti_ney_v2';
+  static const String _sabahKanalId = 'huzur_vakti_sabah_v2';
+  static const String _gongKanalId = 'huzur_vakti_gong_v2';
   static const String _sistemKanalId = 'huzur_vakti_sistem_v2';
   static const String _sabitKanalId = 'huzur_vakti_sabit_v2';
   static const int _sabitBildirimId = 777;
 
-  static AndroidNotificationDetails _kanalDetay(bool ozelSes) {
-    if (ozelSes) {
+  static const List<(String kod, String ad)> sesProfilleri = [
+    ('ezan_bildirim', 'Huzur Ezan Uyarısı (Varsayılan)'),
+    ('ney_huzur', 'Hicaz Ney Huzur Tonu'),
+    ('sabah_uyari', 'Seher / Sabah Sesi'),
+    ('kisa_gong', 'Zarif Kısa Zil'),
+    ('sistem', 'Telefon Varsayılan Sesi'),
+  ];
+
+  static String _seciliSesProfili = 'ezan_bildirim';
+
+  static Future<void> sesProfiliAyarla(String kod) async {
+    _seciliSesProfili = kod;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bildirim_ses_profili', kod);
+    await prefs.setBool('bildirim_ozel_ses', kod != 'sistem');
+  }
+
+  static AndroidNotificationDetails _kanalDetay(bool ozelSes, {String? profil}) {
+    final p = profil ?? (ozelSes ? _seciliSesProfili : 'sistem');
+    if (p == 'sistem' || !ozelSes) {
       return const AndroidNotificationDetails(
-        _ozelKanalId,
-        'Huzur Vakti Sesli Bildirimler',
+        _sistemKanalId,
+        'Namaz Vakti (Sistem Sesi)',
         channelDescription:
-            'Özel huzur sesiyle namaz vakti ve hatırlatma bildirimleri',
+            'Telefon ve Samsung Watch için varsayılan sesli vakit bildirimleri',
         icon: 'ic_stat_huzur',
         color: Color(0xFF0B5D4B),
         importance: Importance.max,
@@ -29,22 +50,28 @@ class BildirimServisi {
         playSound: true,
         enableVibration: true,
         visibility: NotificationVisibility.public,
-        sound: RawResourceAndroidNotificationSound('ezan_bildirim'),
-        audioAttributesUsage: AudioAttributesUsage.notification,
       );
     }
-    return const AndroidNotificationDetails(
-      _sistemKanalId,
-      'Namaz Vakti (Sistem Sesi)',
+    final (kanalId, kanalAd, rawAd) = switch (p) {
+      'ney_huzur' => (_neyKanalId, 'Huzur Vakti (Hicaz Ney)', 'ney_huzur'),
+      'sabah_uyari' => (_sabahKanalId, 'Huzur Vakti (Seher Sesi)', 'sabah_uyari'),
+      'kisa_gong' => (_gongKanalId, 'Huzur Vakti (Zarif Zil)', 'kisa_gong'),
+      _ => (_ozelKanalId, 'Huzur Vakti Sesli Bildirimler', 'ezan_bildirim'),
+    };
+    return AndroidNotificationDetails(
+      kanalId,
+      kanalAd,
       channelDescription:
-          'Telefonun varsayılan bildirim sesiyle vakit bildirimleri',
+          'Telefon ve Samsung Galaxy Watch (Wear OS) için sesli vakit bildirimleri',
       icon: 'ic_stat_huzur',
-      color: Color(0xFF0B5D4B),
+      color: const Color(0xFF0B5D4B),
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
       visibility: NotificationVisibility.public,
+      sound: RawResourceAndroidNotificationSound(rawAd),
+      audioAttributesUsage: AudioAttributesUsage.notification,
     );
   }
 
@@ -97,6 +124,25 @@ class BildirimServisi {
       ),
     );
 
+    final prefs = await SharedPreferences.getInstance();
+    _seciliSesProfili = prefs.getString('bildirim_ses_profili') ?? 'ezan_bildirim';
+    for (final (kId, kAd, rawAd) in const [
+      (_neyKanalId, 'Huzur Vakti (Hicaz Ney)', 'ney_huzur'),
+      (_sabahKanalId, 'Huzur Vakti (Seher Sesi)', 'sabah_uyari'),
+      (_gongKanalId, 'Huzur Vakti (Zarif Zil)', 'kisa_gong'),
+    ]) {
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          kId,
+          kAd,
+          description: 'Namaz vakti ve akıllı saat sesli bildirimi',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+          sound: RawResourceAndroidNotificationSound(rawAd),
+        ),
+      );
+    }
     _baslatildi = true;
   }
 

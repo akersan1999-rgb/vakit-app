@@ -4,15 +4,15 @@ import 'icerik_servisi.dart';
 
 /// Dualar ve Namaz Duaları için %100 gerçek erkek hoca sesli okuma servisi.
 /// Robot/TTS sesi kesinlikle kullanmaz:
-/// 1) Kur'an sure ve ayet dualarında Mishary Alafasy stüdyo tilaveti,
+/// 1) Kur'an sure ve ayet dualarında (Haşr 22-24 dâhil ardışık ayetler) Mishary Alafasy stüdyo tilaveti,
 /// 2) Hisnü'l-Müslim ve eşleşen namaz/günlük dualarda gerçek erkek Şeyh MP3 kaydı çalar.
 class DuaSesServisi {
   static final AudioPlayer _player = AudioPlayer();
   static String? _calanId;
+  static int _oturumNo = 0;
 
   static String? get calanId => _calanId;
 
-  /// Tam sure olarak okunacak dualar (Mishary Alafasy tam sure MP3)
   static int? _kuranSureNoBul(String id, String baslik) {
     final b = baslik.toLowerCase();
     if (b.contains('fâtiha') || b.contains('fatiha')) return 1;
@@ -23,45 +23,50 @@ class DuaSesServisi {
     return null;
   }
 
-  /// Kur'an ayeti olan dualar (Mishary Alafasy global ayet MP3)
-  static int? _kuranAyetNoBul(String id, String baslik) {
+  static List<int> _kuranAyetListesiBul(String id, String baslik) {
     switch (id) {
+      case 'hasr_son_3':
+        return const [5148, 5149, 5150]; // Haşr 22, 23, 24 (Hüvallâhüllezî)
+      case 'cuma_hutbesi_duasi':
+        return const [1991]; // Nahl 90 (İnnallâhe ye'muru bil-adli vel-ihsân)
       case 'ayetel_kursi':
-        return 262; // Bakara 255
+        return const [262]; // Bakara 255
       case 'rabbena':
-        return 208; // Bakara 201
+        return const [208]; // Bakara 201
       case 'rabbenagfirli':
-        return 1791; // İbrahim 41
+        return const [1791]; // İbrahim 41
       case 'sikinti':
-        return 2570; // Enbiyâ 87
+        return const [2570]; // Enbiyâ 87
       case 'insirah_dua':
-        return 2373; // Tâhâ 25
+        return const [2373]; // Tâhâ 25
       case 'ilim':
-        return 2462; // Tâhâ 114
+        return const [2462]; // Tâhâ 114
       case 'hayir_kapisi':
-        return 2109; // İsrâ 80
+        return const [2109]; // İsrâ 80
       case 'anne_baba':
-        return 2053; // İsrâ 24
+        return const [2053]; // İsrâ 24
       case 'aile_huzuru':
-        return 2929; // Furkân 74
+        return const [2929]; // Furkân 74
       case 'hz_adem_tovbe':
-        return 977; // A'râf 23
+        return const [977]; // A'râf 23
       case 'yolculuk':
-        return 4338; // Zuhruf 13
+        return const [4338]; // Zuhruf 13
     }
     final b = baslik.toLowerCase();
-    if (b.contains('âyetel') || b.contains('ayetel')) return 262;
-    if (b.contains('rabbenâ âtinâ') || b.contains('rabbena atina')) return 208;
+    if (b.contains('haşr') || b.contains('hüvallâhüllezî')) {
+      return const [5148, 5149, 5150];
+    }
+    if (b.contains('âyetel') || b.contains('ayetel')) return const [262];
+    if (b.contains('rabbenâ âtinâ') || b.contains('rabbena atina')) return const [208];
     if (b.contains('rabbenâğfirlî') ||
         b.contains('rabbenagfirli') ||
         b.contains('rabbenağfirlî')) {
-      return 1791;
+      return const [1791];
     }
-    if (b.contains('yûnus') || b.contains('yunus')) return 2570;
-    return null;
+    if (b.contains('yûnus') || b.contains('yunus')) return const [2570];
+    return const [];
   }
 
-  /// Bilinen yerleşik dualar için doğrudan Hisnü'l-Müslim gerçek Şeyh MP3 dosyaları
   static String? _bilinenHisnSesUrl(String id) {
     const map = {
       'seyyidul_istigfar': '79.mp3',
@@ -83,7 +88,6 @@ class DuaSesServisi {
         .replaceAll('ة', 'ه');
   }
 
-  /// Yerleşik duanın Arapça metnini Hisnü'l-Müslim gerçek Şeyh MP3 arşiviyle eşleştirir
   static String? _arapcaIleHisnSesiBul(String arapca) {
     if (arapca.trim().isEmpty || IcerikServisi.hisnSesIndeksi.isEmpty) {
       return null;
@@ -99,48 +103,38 @@ class DuaSesServisi {
     return null;
   }
 
-  static List<String> _adaySesUrlleri({
+  static List<String> _siraUrlleri({
     required String id,
     required String baslik,
     required String arapca,
     String sesUrl = '',
   }) {
-    final adaylar = <String>[];
-
     final sureNo = _kuranSureNoBul(id, baslik);
     if (sureNo != null) {
-      adaylar.add(
-        'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$sureNo.mp3',
-      );
+      return ['https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$sureNo.mp3'];
     }
-    final ayetNo = _kuranAyetNoBul(id, baslik);
-    if (ayetNo != null) {
-      adaylar.add(
-        'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$ayetNo.mp3',
-      );
+    final ayetler = _kuranAyetListesiBul(id, baslik);
+    if (ayetler.isNotEmpty) {
+      return ayetler
+          .map((no) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$no.mp3')
+          .toList();
     }
-
     final hisnUrl = sesUrl.isNotEmpty
         ? sesUrl
         : (_bilinenHisnSesUrl(id) ?? _arapcaIleHisnSesiBul(arapca) ?? '');
     if (hisnUrl.isNotEmpty) {
-      adaylar.add(hisnUrl);
-      final dosyaAdi = hisnUrl.split('/').last;
-      if (dosyaAdi.endsWith('.mp3')) {
-        adaylar.add('https://www.hisnmuslim.com/audio/ar/$dosyaAdi');
-      }
+      return [hisnUrl];
     }
-    return adaylar;
+    return const [];
   }
 
-  /// Yalnızca gerçek hoca MP3 kaydı bulunan dualar için true döner (robot ses yok).
   static bool gercekHocaSesiVarMi({
     required String id,
     required String baslik,
     required String arapca,
     String sesUrl = '',
   }) {
-    return _adaySesUrlleri(
+    return _siraUrlleri(
       id: id,
       baslik: baslik,
       arapca: arapca,
@@ -161,32 +155,56 @@ class DuaSesServisi {
     }
     await durdur();
     _calanId = id;
+    final oturum = ++_oturumNo;
 
-    final adaylar = _adaySesUrlleri(
+    final urller = _siraUrlleri(
       id: id,
       baslik: baslik,
       arapca: arapca,
       sesUrl: sesUrl,
     );
+    if (urller.isEmpty) {
+      _calanId = null;
+      return false;
+    }
 
-    for (final url in adaylar) {
+    Future<void> _siraylaCal(int idx) async {
+      if (_oturumNo != oturum || _calanId != id) return;
+      if (idx >= urller.length) {
+        _calanId = null;
+        onBitti?.call();
+        return;
+      }
+      final url = urller[idx];
       try {
         _player.onPlayerComplete.first.then((_) {
-          if (_calanId == id) {
-            _calanId = null;
-            onBitti?.call();
+          if (_oturumNo == oturum && _calanId == id) {
+            _siraylaCal(idx + 1);
           }
         });
         await _player.play(UrlSource(url));
-        return true;
-      } catch (_) {}
+      } catch (_) {
+        // Hisn fallback
+        final dosya = url.split('/').last;
+        if (url.contains('jsdelivr') && dosya.endsWith('.mp3')) {
+          try {
+            await _player.play(UrlSource('https://www.hisnmuslim.com/audio/ar/$dosya'));
+            return;
+          } catch (_) {}
+        }
+        if (_oturumNo == oturum && _calanId == id) {
+          _calanId = null;
+          onBitti?.call();
+        }
+      }
     }
 
-    _calanId = null;
-    return false;
+    _siraylaCal(0);
+    return true;
   }
 
   static Future<void> durdur() async {
+    _oturumNo++;
     _calanId = null;
     try {
       await _player.stop();

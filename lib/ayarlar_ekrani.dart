@@ -28,6 +28,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   bool _bildirimAktif = true;
   int _onceDakika = 10;
   bool _ozelSes = true;
+  String _sesProfili = 'ezan_bildirim';
   bool _sabitBildirim = true;
   String _kariKodu = 'ar.alafasy';
   String _temaOnizleme = 'oto';
@@ -44,6 +45,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
       _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
+      _sesProfili = prefs.getString('bildirim_ses_profili') ?? 'ezan_bildirim';
       _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? true;
       _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
       _temaOnizleme = prefs.getString('ozel_gun_tema_onizleme') ?? 'oto';
@@ -227,19 +229,63 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     setState(() => _bildirimAktif = v);
                   },
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.music_note_outlined),
-                  title: const Text('Özel Huzur Bildirim Sesi'),
+                ListTile(
+                  leading: const Icon(Icons.music_note_outlined),
+                  title: const Text('Bildirim Sesi Seçimi (5 Ton)'),
                   subtitle: Text(
-                    _ozelSes
-                        ? 'Yumuşak özel bildirim tonu aktif'
-                        : 'Telefonun varsayılan bildirim sesi aktif',
+                    BildirimServisi.sesProfilleri
+                        .firstWhere(
+                          (e) => e.$1 == _sesProfili,
+                          orElse: () => BildirimServisi.sesProfilleri.first,
+                        )
+                        .$2,
                   ),
-                  value: _ozelSes,
-                  onChanged: (v) async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('bildirim_ozel_ses', v);
-                    setState(() => _ozelSes = v);
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      showDragHandle: true,
+                      builder: (ctx) => ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.only(bottom: 16),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                            child: Text(
+                              'Vakit Bildirim Sesi',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          ...BildirimServisi.sesProfilleri.map((p) {
+                            final secili = p.$1 == _sesProfili;
+                            return ListTile(
+                              leading: Icon(
+                                secili
+                                    ? Icons.check_circle_rounded
+                                    : Icons.volume_up_outlined,
+                                color: secili
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                              title: Text(p.$2),
+                              onTap: () async {
+                                await BildirimServisi.sesProfiliAyarla(p.$1);
+                                if (mounted) {
+                                  setState(() {
+                                    _sesProfili = p.$1;
+                                    _ozelSes = p.$1 != 'sistem';
+                                  });
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            );
+                          }),
+                        ],
+                      ),
+                    );
                   },
                 ),
                 SwitchListTile(
