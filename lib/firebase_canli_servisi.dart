@@ -10,6 +10,20 @@ import 'package:firebase_core/firebase_core.dart';
 class FirebaseCanliServisi {
   static bool get hazir => Firebase.apps.isNotEmpty;
 
+  /// Kullanıcının gerçek (anonim olmayan) ve e-postası doğrulanmış hesabı var mı?
+  static bool get dogrulanmisKullanici {
+    if (!hazir) return false;
+    final u = FirebaseAuth.instance.currentUser;
+    return u != null && !u.isAnonymous && u.emailVerified;
+  }
+
+  static String? get kullaniciEposta {
+    if (!hazir) return null;
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return null;
+    return u.email;
+  }
+
   static Future<void> baslat() async {
     try {
       if (Firebase.apps.isEmpty) {
@@ -42,6 +56,8 @@ class FirebaseCanliServisi {
     required String aciklama,
     required String surum,
     required List<String> sonLoglar,
+    bool onemli = false,
+    String eposta = '',
   }) async {
     try {
       if (!hazir) await baslat();
@@ -51,6 +67,8 @@ class FirebaseCanliServisi {
         'uid': uid,
         'surum': surum,
         'aciklama': aciklama,
+        'onemli': onemli,
+        'eposta': eposta.trim(),
         'loglar': sonLoglar.take(5).toList(),
         'durum': 'yeni',
         'tarih': FieldValue.serverTimestamp(),
@@ -111,9 +129,13 @@ class FirebaseCanliServisi {
   }
 
   /// Seçili cami odasının canlı mesaj akışını döndürür.
-  static Stream<List<Map<String, dynamic>>> camiMesajlariAkisi(String camiAdi) {
+  static Stream<List<Map<String, dynamic>>> camiMesajlariAkisi(
+    String camiAdi, {
+    String bolum = 'erkek',
+  }) {
     if (!hazir) return const Stream.empty();
-    final camiId = _slug(camiAdi);
+    final temizBolum = bolum == 'hanim' ? 'hanim' : 'erkek';
+    final camiId = '${_slug(camiAdi)}_$temizBolum';
     return FirebaseFirestore.instance
         .collection('camiler')
         .doc(camiId)
@@ -150,18 +172,21 @@ class FirebaseCanliServisi {
     required String yazarAd,
     required String metin,
     String kategori = 'Sohbet',
+    String bolum = 'erkek',
   }) async {
     try {
       if (!hazir) await baslat();
       if (!hazir) return false;
       final uid = FirebaseAuth.instance.currentUser?.uid ?? 'anonim';
-      final camiId = _slug(camiAdi);
+      final temizBolum = bolum == 'hanim' ? 'hanim' : 'erkek';
+      final camiId = '${_slug(camiAdi)}_$temizBolum';
       await FirebaseFirestore.instance
           .collection('camiler')
           .doc(camiId)
           .collection('mesajlar')
           .add({
         'camiAdi': camiAdi,
+        'bolum': temizBolum,
         'yazarUid': uid,
         'yazarAd': yazarAd,
         'metin': metin,

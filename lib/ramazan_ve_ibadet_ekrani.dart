@@ -178,8 +178,17 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
   }
 
   Widget _ramazanSekmesi(GunlukVakitKaydi bugun, DateFormat fmt) {
+    final simdi = DateTime.now();
+    final bugunSade = DateTime(simdi.year, simdi.month, simdi.day);
+    final ramazanBaslangic = DateTime(2027, 2, 8);
+    final ramazanBitis = DateTime(2027, 3, 8);
+    final ramazanIcinde = !bugunSade.isBefore(ramazanBaslangic) &&
+        !bugunSade.isAfter(ramazanBitis);
+    final kalanGun = ramazanBaslangic.difference(bugunSade).inDays;
+
+    final imsakiyeBaslangic = ramazanIcinde ? bugunSade : ramazanBaslangic;
     final imsakiye = List.generate(30, (i) {
-      final tarih = DateTime.now().add(Duration(days: i));
+      final tarih = imsakiyeBaslangic.add(Duration(days: i));
       final v = DiyanetVakitServisi.senkronVakitGetir(
         lat: widget.lat,
         lng: widget.lng,
@@ -191,13 +200,51 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (!ramazanIcinde) ...[
+          HuzurKart(
+            vurgulu: true,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.nights_stay_rounded,
+                  size: 32,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        kalanGun > 0
+                            ? "Ramazan-ı Şerif'e $kalanGun Gün Kaldı"
+                            : 'Ramazan-ı Şerif Hazırlığı',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Bir sonraki Ramazan başlangıcı: 8 Şubat 2027 (1 Ramazan 1448). Aşağıdaki imsakiye 2027 Ramazan tarihlerine göre hazırlanmıştır.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         HuzurKart(
-          vurgulu: true,
+          vurgulu: ramazanIcinde,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${widget.sehirAdi} • Sahur & İftar',
+                ramazanIcinde
+                    ? '${widget.sehirAdi} • Bugünkü Sahur & İftar'
+                    : '${widget.sehirAdi} • Bugünkü İmsak & Akşam Vakitleri',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -209,7 +256,7 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('İmsak (Sahur)'),
+                        Text(ramazanIcinde ? 'İmsak (Sahur)' : 'Bugün İmsak'),
                         Text(
                           fmt.format(bugun.imsak),
                           style: Theme.of(context)
@@ -224,7 +271,7 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Akşam (İftar)'),
+                        Text(ramazanIcinde ? 'Akşam (İftar)' : 'Bugün Akşam'),
                         Text(
                           fmt.format(bugun.aksam),
                           style: Theme.of(context)

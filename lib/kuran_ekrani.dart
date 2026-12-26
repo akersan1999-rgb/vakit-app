@@ -1739,7 +1739,26 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                       ),
                     )
                   : _mod == OkumaModu.sadeceArapca
-                      ? KitapMushafSayfasi(
+                      ? AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 340),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            final angle = (1.0 - animation.value) * 0.42;
+                            return Transform(
+                              alignment: Alignment.centerRight,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0012)
+                                ..rotateY(angle),
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey<int>(_sayfa),
+                            child: KitapMushafSayfasi(
                           ayetler: _ayetler
                               .map(
                                 (a) => KitapAyetVerisi(
@@ -1765,6 +1784,8 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                           onSonrakiSayfa: _sayfa < 604
                               ? () => _sayfayaGit(_sayfa + 1)
                               : null,
+                            ),
+                          ),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),

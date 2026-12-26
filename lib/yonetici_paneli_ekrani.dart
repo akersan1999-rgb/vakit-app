@@ -369,6 +369,8 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     final cozuldu = durum == 'cozuldu';
     final surum = (item['surum'] ?? '-').toString();
     final aciklama = (item['aciklama'] ?? '').toString();
+    final onemli = item['onemli'] == true;
+    final eposta = (item['eposta'] ?? '').toString().trim();
     final tarih = _tarihFormatla(item['istemciTarih'], null);
     final loglar = (item['loglar'] is List)
         ? (item['loglar'] as List).map((e) => e.toString()).toList()
@@ -415,6 +417,27 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                     ),
                   ),
                 ),
+                if (onemli) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'ÖNEMLİ',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.red,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 Text(
                   surum,

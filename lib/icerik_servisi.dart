@@ -95,6 +95,72 @@ class IcerikServisi {
 
   static final List<DiniGunKaydi> varsayilanDiniGunler = [
     DiniGunKaydi(
+      ad: 'Miraç Kandili (2026)',
+      tarih: DateTime(2026, 1, 15),
+      hicri: '26 Recep 1447',
+      aciklama: 'Peygamber Efendimizin (s.a.v.) İsra ve Miraç mucizesi.',
+    ),
+    DiniGunKaydi(
+      ad: 'Berat Kandili (2026)',
+      tarih: DateTime(2026, 2, 2),
+      hicri: '14 Şaban 1447',
+      aciklama: 'Rahmet, mağfiret ve arınma gecesi.',
+    ),
+    DiniGunKaydi(
+      ad: 'Ramazan Başlangıcı (2026)',
+      tarih: DateTime(2026, 2, 19),
+      hicri: '1 Ramazan 1447',
+      aciklama: 'On bir ayın sultanı Ramazan-ı Şerif başlangıcı.',
+    ),
+    DiniGunKaydi(
+      ad: 'Kadir Gecesi (2026)',
+      tarih: DateTime(2026, 3, 16),
+      hicri: '26 Ramazan 1447',
+      aciklama: 'Bin aydan daha hayırlı mübarek gece.',
+    ),
+    DiniGunKaydi(
+      ad: 'Ramazan Bayramı (2026)',
+      tarih: DateTime(2026, 3, 20),
+      hicri: '1 Şevval 1447',
+      aciklama: 'Ramazan Bayramı 1. günü.',
+    ),
+    DiniGunKaydi(
+      ad: 'Kurban Bayramı (2026)',
+      tarih: DateTime(2026, 5, 27),
+      hicri: '10 Zilhicce 1447',
+      aciklama: 'Kurban Bayramı 1. günü.',
+    ),
+    DiniGunKaydi(
+      ad: 'Hicri Yılbaşı (1448)',
+      tarih: DateTime(2026, 6, 16),
+      hicri: '1 Muharrem 1448',
+      aciklama: '1448 Hicri yılının ilk günü.',
+    ),
+    DiniGunKaydi(
+      ad: 'Aşure Günü (2026)',
+      tarih: DateTime(2026, 6, 25),
+      hicri: '10 Muharrem 1448',
+      aciklama: 'Muharrem ayının 10. günü; paylaşma ve bereket günü.',
+    ),
+    DiniGunKaydi(
+      ad: 'Mevlid Kandili (2026)',
+      tarih: DateTime(2026, 8, 24),
+      hicri: '11 Rebiülevvel 1448',
+      aciklama: 'Peygamber Efendimizin (s.a.v.) dünyayı teşrif gecesi.',
+    ),
+    DiniGunKaydi(
+      ad: 'Üç Aylar Başlangıcı (2026)',
+      tarih: DateTime(2026, 12, 10),
+      hicri: '1 Recep 1448',
+      aciklama: 'Recep, Şaban ve Ramazan aylarının başlangıcı.',
+    ),
+    DiniGunKaydi(
+      ad: 'Regaip Kandili (2026)',
+      tarih: DateTime(2026, 12, 10),
+      hicri: '1 Recep 1448',
+      aciklama: 'Üç ayların ilk kandil gecesi.',
+    ),
+    DiniGunKaydi(
       ad: 'Miraç Kandili',
       tarih: DateTime(2027, 1, 4),
       hicri: '26 Receb 1448',

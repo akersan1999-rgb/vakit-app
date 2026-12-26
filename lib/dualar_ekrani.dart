@@ -636,20 +636,19 @@ class _DualarEkraniState extends State<DualarEkrani> {
       _toplam++;
       _basili = true;
     });
-    if (_sesAcik) {
-      try {
-        await _tesbihPlayer.stop();
-        await _tesbihPlayer.play(
-          AssetSource('ses/tesbih_ahsap.wav'),
-          mode: PlayerMode.lowLatency,
-        );
-      } catch (_) {}
+    // Gerçek Android SoundPool ahşap tesbih sesi ve yerel Vibrator titreşimi (sıfır gecikme)
+    if (_sesAcik || _titresimAcik) {
+      WidgetServisi.tesbihGeriBildirim(
+        ses: _sesAcik,
+        titresim: _titresimAcik,
+        guclu: turTamamlandi,
+      );
     }
     if (_titresimAcik) {
       if (turTamamlandi) {
         HapticFeedback.heavyImpact();
       } else {
-        HapticFeedback.lightImpact();
+        HapticFeedback.mediumImpact();
       }
     }
     await _zikirKaydet();

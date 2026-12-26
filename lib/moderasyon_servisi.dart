@@ -132,8 +132,25 @@ class ModerasyonServisi {
     'boktan',
     'zikkim',
     'lanet',
-    'geber',
+        'geber',
     'defol',
+    'teror',
+    'terorist',
+    'pkk',
+    'feto',
+    'uyusturucu',
+    'kumar',
+    'bahis',
+    'silah',
+    'bomba',
+    'siddet',
+    'orgut',
+    'siyaset',
+    'parti',
+    'secim',
+    'propaganda',
+    'malim',
+    'gerizekal',
   };
 
   // Parçalı gizleme (araya nokta/boşluk koyma: "a.m.k", "s i k t i r", "o r o s p u") için kritik kalıplar
@@ -276,6 +293,17 @@ class ModerasyonServisi {
         sebep:
             'Güvenlik gereği sohbet kanallarında harici bağlantı paylaşımı engellenmiştir.',
         kategori: 'link',
+      );
+    }
+
+    // 1b. Telefon numarası / özel iletişim avcılığı engeli
+    final telRegex = RegExp(r'(\+?90|0)?\s*5\d{2}[\s\-\.\)]*\d{3}[\s\-\.]*\d{2}[\s\-\.]*\d{2}');
+    if (hizKontrolu && telRegex.hasMatch(temiz)) {
+      return const ModerasyonSonuc(
+        izinli: false,
+        sebep:
+            'Güvenlik ve mahremiyet gereği forumda telefon numarası paylaşımı yasaktır.',
+        kategori: 'gizlilik',
       );
     }
 

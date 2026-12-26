@@ -88,9 +88,9 @@ class _KazaEkraniState extends State<KazaEkrani> {
     setState(() {
       _borclar[anahtar] = yeni;
       if (fark > 0) {
-        _arsiveEkle('+$fark $ad kaza borcu eklendi');
+        _arsiveEkle('+$fark $ad kaza kazası eklendi');
       } else {
-        _arsiveEkle('$ad borcu düzeltildi ($fark)');
+        _arsiveEkle('$ad kazası düzeltildi ($fark)');
       }
     });
     await _kaydet();
@@ -134,12 +134,12 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('$ad Borcunu Düzenle'),
+        title: Text('$ad Kazasınu Düzenle'),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
-            labelText: 'Yeni kalan borç sayısı',
+            labelText: 'Yeni kalan kaza sayısı',
             border: OutlineInputBorder(),
           ),
         ),
@@ -166,9 +166,9 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Borçları Sıfırla'),
+        title: const Text('Kazaları Sıfırla'),
         content: const Text(
-          'Tüm kaza namazı borçları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtlarınız korunur.)',
+          'Tüm kaza namazı kazaları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtlarınız korunur.)',
         ),
         actions: [
           TextButton(
@@ -182,7 +182,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                   _borclar[anahtar] = 0;
                 }
                 _bugunKilinan = 0;
-                _arsiveEkle('Kaza namazı borçları sıfırlandı');
+                _arsiveEkle('Kaza namazı kazaları sıfırlandı');
               });
               await _kaydet();
               if (ctx.mounted) Navigator.pop(ctx);
@@ -199,12 +199,12 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Toplu Kaza Namazı Borcu'),
+        title: const Text('Toplu Kaza Namazı Kazası'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Kaç günlük borç eklensin? (Örn. 1 yıl = 365)'),
+            const Text('Kaç günlük kaza eklensin? (Örn. 1 yıl = 365)'),
             const SizedBox(height: 12),
             TextField(
               controller: gunController,
@@ -229,7 +229,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                   for (final (anahtar, _) in _vakitler) {
                     _borclar[anahtar] = (_borclar[anahtar] ?? 0) + gun;
                   }
-                  _arsiveEkle('+$gun günlük toplu borç eklendi');
+                  _arsiveEkle('+$gun günlük toplu kaza eklendi');
                 });
                 await _kaydet();
               }
@@ -247,7 +247,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kaza Orucu Borcu Ekle'),
+        title: const Text('Kaza Orucu Kazası Ekle'),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
@@ -267,7 +267,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
               if (gun > 0) {
                 setState(() {
                   _orucBorc += gun;
-                  _arsiveEkle('+$gun gün kaza orucu borcu eklendi');
+                  _arsiveEkle('+$gun gün kaza orucu kazası eklendi');
                 });
                 await _kaydet();
               }
@@ -286,7 +286,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     final tahminiGun = (_toplamKalan / 6).ceil();
     final bitisTarihi = DateTime.now().add(Duration(days: tahminiGun));
     final bitisMetni = tahminiGun == 0
-        ? 'Kaza namazı borcunuz görünmüyor.'
+        ? 'Kaza namazı kazasınız görünmüyor.'
         : 'Günde 1 gün kaza ile tahmini bitiş: ${DateFormat('dd.MM.yyyy').format(bitisTarihi)} ($tahminiGun gün)';
 
     return DefaultTabController(
@@ -299,7 +299,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
             IconButton(
               onPressed: _sifirlaDialog,
               icon: const Icon(Icons.restart_alt),
-              tooltip: 'Borçları sıfırla',
+              tooltip: 'Kazaları sıfırla',
             ),
           ],
           bottom: const TabBar(
@@ -379,7 +379,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                         child: OutlinedButton.icon(
                           onPressed: _topluBorcGirDialog,
                           icon: const Icon(Icons.edit_calendar),
-                          label: const Text('Borç Gir'),
+                          label: const Text('Kaza Gir'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -434,8 +434,8 @@ class _KazaEkraniState extends State<KazaEkrani> {
                                         const SizedBox(height: 2),
                                         Text(
                                           kalan == 0
-                                              ? 'Borç yok'
-                                              : '$kalan vakit borç bekliyor',
+                                              ? 'Kaza yok'
+                                              : '$kalan vakit kaza bekliyor',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall
@@ -490,7 +490,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                                 child: Row(
                                   children: [
                                     Text(
-                                      'Borç Ayarla:',
+                                      'Kaza Ayarla:',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
@@ -506,7 +506,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                                         minimumSize: const Size(38, 38),
                                         padding: EdgeInsets.zero,
                                       ),
-                                      tooltip: 'Borcu 1 azalt (düzeltme)',
+                                      tooltip: 'Kazası 1 azalt (düzeltme)',
                                       onPressed: kalan > 0
                                           ? () => _borcAyarla(anahtar, ad, -1)
                                           : null,
@@ -553,7 +553,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                                         minimumSize: const Size(38, 38),
                                         padding: EdgeInsets.zero,
                                       ),
-                                      tooltip: 'Borcu 1 artır',
+                                      tooltip: 'Kazası 1 artır',
                                       onPressed: () =>
                                           _borcAyarla(anahtar, ad, 1),
                                       icon: const Icon(Icons.add, size: 18),
@@ -606,7 +606,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                         child: OutlinedButton.icon(
                           onPressed: _orucBorcDialog,
                           icon: const Icon(Icons.add),
-                          label: const Text('Borç Ekle'),
+                          label: const Text('Kaza Ekle'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -634,12 +634,12 @@ class _KazaEkraniState extends State<KazaEkrani> {
                     onPressed: () async {
                       setState(() {
                         _orucBorc = 0;
-                        _arsiveEkle('Kaza orucu borcu sıfırlandı');
+                        _arsiveEkle('Kaza orucu kazası sıfırlandı');
                       });
                       await _kaydet();
                     },
                     icon: const Icon(Icons.restart_alt),
-                    label: const Text('Oruç Borcunu Sıfırla'),
+                    label: const Text('Kaza Orucunu Sıfırla'),
                   ),
                 ],
               ),

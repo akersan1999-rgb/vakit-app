@@ -260,7 +260,10 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
     final bugun = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     final gunler = IcerikServisi.diniGunler;
     final yaklasanlar = gunler.where((g) => !g.tarih.isBefore(bugun)).toList();
-    final gecmisler = gunler.where((g) => g.tarih.isBefore(bugun)).toList();
+    final birYilOnce = bugun.subtract(const Duration(days: 365));
+    final gecmisler = gunler
+        .where((g) => g.tarih.isBefore(bugun) && !g.tarih.isBefore(birYilOnce))
+        .toList();
     final sonGecen = gecmisler.isNotEmpty ? gecmisler.last : null;
     final gosterilenGunler = _gunFiltresi == 'yaklasan'
         ? yaklasanlar

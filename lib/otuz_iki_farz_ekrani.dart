@@ -307,13 +307,31 @@ class _OtuzIkiFarzEkraniState extends State<OtuzIkiFarzEkrani> {
                                     .bodyMedium
                                     ?.copyWith(
                                       height: 1.42,
-                                      decoration: ok
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: ok ? cs.onSurfaceVariant : null,
+                                      fontWeight: ok ? FontWeight.w600 : FontWeight.normal,
+                                      color: ok ? const Color(0xFF047857) : null,
                                     ),
                               ),
                             ),
+                            if (ok)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  'Öğrenildi ✓',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF047857),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

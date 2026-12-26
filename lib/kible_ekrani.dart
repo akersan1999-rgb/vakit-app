@@ -432,34 +432,86 @@ class _GelismisPusulaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2 - 10;
+    final r = size.width / 2 - 8;
 
+    // Zemin radial parlaklık (hizalanınca zümrüt ışık halkası)
+    final zeminShader = RadialGradient(
+      colors: hizali
+          ? [
+              const Color(0xFF10B981).withValues(alpha: koyu ? 0.24 : 0.16),
+              const Color(0xFF0B5D4B).withValues(alpha: 0.04),
+            ]
+          : [
+              const Color(0xFFC59B27).withValues(alpha: koyu ? 0.12 : 0.08),
+              Colors.transparent,
+            ],
+    ).createShader(Rect.fromCircle(center: c, radius: r));
+    canvas.drawCircle(c, r, Paint()..shader = zeminShader);
+
+    // Dış altın/zümrüt çerçeve
     final disHalka = Paint()
-      ..color = hizali ? const Color(0xFF0B5D4B) : const Color(0xFFC59B27)
+      ..color = hizali ? const Color(0xFF10B981) : const Color(0xFFC59B27)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = hizali ? 5 : 3;
+      ..strokeWidth = hizali ? 5.5 : 3.5;
     canvas.drawCircle(c, r, disHalka);
 
-    final icHalka = Paint()
-      ..color = (koyu ? Colors.white : const Color(0xFF0B5D4B))
-          .withValues(alpha: 0.16)
+    // İkinci ince süsleme halkası
+    final ortaHalka = Paint()
+      ..color = (hizali ? const Color(0xFF34D399) : const Color(0xFFD4AF37))
+          .withValues(alpha: 0.45)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
-    canvas.drawCircle(c, r - 34, icHalka);
+    canvas.drawCircle(c, r - 6, ortaHalka);
 
+    // İç geometrik yıldız halkası (8 köşeli Osmanlı pusula gülü)
+    final icR = r - 42;
+    canvas.drawCircle(
+      c,
+      icR,
+      Paint()
+        ..color = (koyu ? Colors.white : const Color(0xFF0B5D4B))
+            .withValues(alpha: 0.18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    final yildizPaint = Paint()
+      ..color = (hizali ? const Color(0xFF10B981) : const Color(0xFFC59B27))
+          .withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    for (int k = 0; k < 8; k++) {
+      final a1 = (k * 45) * math.pi / 180;
+      final a2 = ((k + 3) * 45) * math.pi / 180;
+      canvas.drawLine(
+        Offset(c.dx + icR * math.sin(a1), c.dy - icR * math.cos(a1)),
+        Offset(c.dx + icR * math.sin(a2), c.dy - icR * math.cos(a2)),
+        yildizPaint,
+      );
+    }
+
+    // Derece çizgileri (5° / 15° / 30° / 90°)
     for (int d = 0; d < 360; d += 5) {
       final rad = d * math.pi / 180;
       final ana = d % 90 == 0;
       final orta = d % 30 == 0;
-      final len = ana ? 14.0 : (orta ? 10.0 : 5.0);
+      final ceyrek = d % 15 == 0;
+      final len = ana ? 15.0 : (orta ? 11.0 : (ceyrek ? 8.0 : 4.5));
       final p = Paint()
         ..color = ana
-            ? const Color(0xFFC59B27)
-            : (koyu ? Colors.white54 : Colors.black45)
-        ..strokeWidth = ana ? 2.2 : (orta ? 1.5 : 1.0);
+            ? const Color(0xFFD4AF37)
+            : (orta
+                ? (koyu ? Colors.white70 : const Color(0xFF15312A))
+                : (koyu ? Colors.white38 : Colors.black38))
+        ..strokeWidth = ana ? 2.4 : (orta ? 1.6 : 1.0);
       canvas.drawLine(
-        Offset(c.dx + (r - len) * math.sin(rad), c.dy - (r - len) * math.cos(rad)),
-        Offset(c.dx + r * math.sin(rad), c.dy - r * math.cos(rad)),
+        Offset(
+          c.dx + (r - 6 - len) * math.sin(rad),
+          c.dy - (r - 6 - len) * math.cos(rad),
+        ),
+        Offset(
+          c.dx + (r - 6) * math.sin(rad),
+          c.dy - (r - 6) * math.cos(rad),
+        ),
         p,
       );
     }
@@ -477,15 +529,15 @@ class _GelismisPusulaPainter extends CustomPainter {
           text: harf,
           style: TextStyle(
             color: ozelRenk ?? (koyu ? Colors.white : const Color(0xFF15312A)),
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             fontSize: 16,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       final pos = Offset(
-        c.dx + (r - 24) * math.sin(rad) - tp.width / 2,
-        c.dy - (r - 24) * math.cos(rad) - tp.height / 2,
+        c.dx + (r - 28) * math.sin(rad) - tp.width / 2,
+        c.dy - (r - 28) * math.cos(rad) - tp.height / 2,
       );
       tp.paint(canvas, pos);
     }
@@ -506,28 +558,50 @@ class _KibleIbrePainter extends CustomPainter {
 
     // İbre üst oku (Kıble yönü — çift tonlu metalik görünüm)
     final solYari = Path()
-      ..moveTo(c.dx, 44)
-      ..lineTo(c.dx - 11, c.dy)
+      ..moveTo(c.dx, 38)
+      ..lineTo(c.dx - 12, c.dy)
       ..lineTo(c.dx, c.dy)
       ..close();
     final sagYari = Path()
-      ..moveTo(c.dx, 44)
-      ..lineTo(c.dx + 11, c.dy)
+      ..moveTo(c.dx, 38)
+      ..lineTo(c.dx + 12, c.dy)
       ..lineTo(c.dx, c.dy)
       ..close();
 
     canvas.drawPath(
       solYari,
-      Paint()..color = hizali ? const Color(0xFF138A6E) : const Color(0xFFF0C75E),
+      Paint()..color = hizali ? const Color(0xFF10B981) : const Color(0xFFF3CF6B),
     );
     canvas.drawPath(
       sagYari,
-      Paint()..color = hizali ? const Color(0xFF09493B) : const Color(0xFFC59B27),
+      Paint()..color = hizali ? const Color(0xFF065F46) : const Color(0xFFB88917),
+    );
+
+    // Uçta stilize Kâbe-i Muazzama simgesi (altın şeritli siyah küp)
+    final kabeRect = Rect.fromCenter(
+      center: Offset(c.dx, 30),
+      width: 18,
+      height: 18,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(kabeRect, const Radius.circular(3)),
+      Paint()..color = const Color(0xFF111827),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(kabeRect.left + 1.5, kabeRect.top + 4.5, kabeRect.width - 3, 2.5),
+      Paint()..color = const Color(0xFFF3CF6B),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(kabeRect, const Radius.circular(3)),
+      Paint()
+        ..color = hizali ? const Color(0xFF34D399) : const Color(0xFFD4AF37)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
     );
 
     // İbre alt denge kuyruğu
     final altOk = Path()
-      ..moveTo(c.dx, size.height - 46)
+      ..moveTo(c.dx, size.height - 44)
       ..lineTo(c.dx - 7, c.dy)
       ..lineTo(c.dx + 7, c.dy)
       ..close();
@@ -535,6 +609,10 @@ class _KibleIbrePainter extends CustomPainter {
       altOk,
       Paint()..color = Colors.grey.withValues(alpha: 0.38),
     );
+
+    // Merkez altın pim
+    canvas.drawCircle(c, 8, Paint()..color = const Color(0xFFD4AF37));
+    canvas.drawCircle(c, 4, Paint()..color = const Color(0xFF0B5D4B));
   }
 
   @override

@@ -428,6 +428,20 @@ out center 35;
                                 ),
                                 const SizedBox(width: 8),
                                 IconButton.filledTonal(
+                                  tooltip: 'Cami Forumu',
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => CamiForumEkrani(
+                                        sehirAdi: c.ad,
+                                        baslangicCami: c.ad,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.forum_rounded),
+                                ),
+                                const SizedBox(width: 6),
+                                IconButton.filledTonal(
                                   tooltip: 'Yol Tarifi',
                                   onPressed: () => _yolTarifiAc(c.lat, c.lng),
                                   icon: const Icon(Icons.directions),

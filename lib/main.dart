@@ -1060,18 +1060,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _hizliKart(
-                context: context,
-                ikon: Icons.forum_outlined,
-                baslik: 'Cami Forumu',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
