@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'icerik_servisi.dart';
@@ -8,18 +9,45 @@ import 'icerik_servisi.dart';
 /// 2) Hisnü'l-Müslim ve eşleşen namaz/günlük dualarda gerçek erkek Şeyh MP3 kaydı çalar.
 class DuaSesServisi {
   static final AudioPlayer _player = AudioPlayer();
+  static StreamSubscription<void>? _bitisSub;
   static String? _calanId;
   static int _oturumNo = 0;
 
   static String? get calanId => _calanId;
 
   static int? _kuranSureNoBul(String id, String baslik) {
-    final b = baslik.toLowerCase();
-    if (b.contains('fâtiha') || b.contains('fatiha')) return 1;
-    if (b.contains('inşirah') || b.contains('insirah suresi')) return 94;
-    if (b.contains('ihlâs') || b.contains('ihlas')) return 112;
+    final b = baslik
+        .toLowerCase()
+        .replaceAll('â', 'a')
+        .replaceAll('î', 'i')
+        .replaceAll('û', 'u');
+    if (b.contains('fatiha')) return 1;
+    if (b.contains('yasin')) return 36;
+    if (b.contains('fetih')) return 48;
+    if (b.contains('rahman')) return 55;
+    if (b.contains('vakia')) return 56;
+    if (b.contains('mulk') || b.contains('tebareke')) return 67;
+    if (b.contains('duha')) return 93;
+    if (b.contains('insirah')) return 94;
+    if (b.contains('tin suresi')) return 95;
+    if (b.contains('alak suresi')) return 96;
+    if (b.contains('kadir suresi')) return 97;
+    if (b.contains('zilzal')) return 99;
+    if (b.contains('adiyat')) return 100;
+    if (b.contains('karia')) return 101;
+    if (b.contains('tekasur')) return 102;
+    if (b.contains('asr suresi')) return 103;
+    if (b.contains('humeze')) return 104;
+    if (b.contains('fil suresi')) return 105;
+    if (b.contains('kureys')) return 106;
+    if (b.contains('maun')) return 107;
+    if (b.contains('kevser')) return 108;
+    if (b.contains('kafirun')) return 109;
+    if (b.contains('nasr suresi')) return 110;
+    if (b.contains('tebbet') || b.contains('mesed')) return 111;
+    if (b.contains('ihlas')) return 112;
     if (b.contains('felak')) return 113;
-    if (b.contains('nâs suresi') || b.contains('nas suresi')) return 114;
+    if (b.contains('nas suresi')) return 114;
     return null;
   }
 
@@ -27,8 +55,10 @@ class DuaSesServisi {
     switch (id) {
       case 'hasr_son_3':
         return const [5148, 5149, 5150]; // Haşr 22, 23, 24 (Hüvallâhüllezî)
+      case 'amenerrasulu':
+        return const [292, 293]; // Bakara 285-286
       case 'cuma_hutbesi_duasi':
-        return const [1991]; // Nahl 90 (İnnallâhe ye'muru bil-adli vel-ihsân)
+        return const [1991]; // Nahl 90
       case 'ayetel_kursi':
         return const [262]; // Bakara 255
       case 'rabbena':
@@ -51,19 +81,22 @@ class DuaSesServisi {
         return const [977]; // A'râf 23
       case 'yolculuk':
         return const [4338]; // Zuhruf 13
+      case 'tevekkul':
+        return const [1364]; // Tevbe 129
     }
-    final b = baslik.toLowerCase();
-    if (b.contains('haşr') || b.contains('hüvallâhüllezî')) {
+    final b = baslik
+        .toLowerCase()
+        .replaceAll('â', 'a')
+        .replaceAll('î', 'i')
+        .replaceAll('û', 'u');
+    if (b.contains('hasr') || b.contains('huvallahullezi')) {
       return const [5148, 5149, 5150];
     }
-    if (b.contains('âyetel') || b.contains('ayetel')) return const [262];
-    if (b.contains('rabbenâ âtinâ') || b.contains('rabbena atina')) return const [208];
-    if (b.contains('rabbenâğfirlî') ||
-        b.contains('rabbenagfirli') ||
-        b.contains('rabbenağfirlî')) {
-      return const [1791];
-    }
-    if (b.contains('yûnus') || b.contains('yunus')) return const [2570];
+    if (b.contains('amenerrasulu')) return const [292, 293];
+    if (b.contains('ayetel')) return const [262];
+    if (b.contains('rabbena atina')) return const [208];
+    if (b.contains('rabbenagfirli')) return const [1791];
+    if (b.contains('yunus')) return const [2570];
     return const [];
   }
 
@@ -71,6 +104,14 @@ class DuaSesServisi {
     const map = {
       'seyyidul_istigfar': '79.mp3',
       'evden_cikis': '16.mp3',
+      'eve_giris': '17.mp3',
+      'camiye_giris': '20.mp3',
+      'camiden_cikis': '21.mp3',
+      'uyku_duasi': '101.mp3',
+      'uyanma_duasi': '1.mp3',
+      'yemek_duasi': '178.mp3',
+      'tuvalete_giris': '10.mp3',
+      'tuvaletten_cikis': '11.mp3',
     };
     final dosya = map[id];
     if (dosya == null) return null;
@@ -168,50 +209,64 @@ class DuaSesServisi {
       return false;
     }
 
-    Future<void> _siraylaCal(int idx) async {
+    int mevcutIdx = 0;
+
+    Future<void> oynatSuAnki({bool yedekDene = false}) async {
       if (_oturumNo != oturum || _calanId != id) return;
-      if (idx >= urller.length) {
+      if (mevcutIdx >= urller.length) {
         _calanId = null;
+        await _bitisSub?.cancel();
+        _bitisSub = null;
         onBitti?.call();
         return;
       }
-      final url = urller[idx];
-      try {
-        _player.onPlayerComplete.first.then((_) {
-          if (_oturumNo == oturum && _calanId == id) {
-            _siraylaCal(idx + 1);
-          }
-        });
-        await _player.play(UrlSource(url));
-      } catch (_) {
-        // Hisn fallback
+
+      String url = urller[mevcutIdx];
+      if (yedekDene) {
         final dosya = url.split('/').last;
         if (url.contains('jsdelivr') && dosya.endsWith('.mp3')) {
-          try {
-            await _player.play(UrlSource('https://www.hisnmuslim.com/audio/ar/$dosya'));
-            return;
-          } catch (_) {}
+          url = 'https://www.hisnmuslim.com/audio/ar/$dosya';
+        } else if (url.contains('/audio/128/ar.alafasy/')) {
+          url = url.replaceFirst('/128/', '/64/');
         }
-        if (_oturumNo == oturum && _calanId == id) {
-          _calanId = null;
-          onBitti?.call();
+      }
+
+      try {
+        await _player.play(UrlSource(url));
+      } catch (_) {
+        if (!yedekDene) {
+          await oynatSuAnki(yedekDene: true);
+        } else {
+          mevcutIdx++;
+          await oynatSuAnki();
         }
       }
     }
 
-    _siraylaCal(0);
+    await _bitisSub?.cancel();
+    _bitisSub = _player.onPlayerComplete.listen((_) {
+      if (_oturumNo != oturum || _calanId != id) return;
+      mevcutIdx++;
+      oynatSuAnki();
+    });
+
+    await oynatSuAnki();
     return true;
   }
 
   static Future<void> durdur() async {
     _oturumNo++;
     _calanId = null;
+    await _bitisSub?.cancel();
+    _bitisSub = null;
     try {
       await _player.stop();
     } catch (_) {}
   }
 
   static Future<void> dispose() async {
+    await _bitisSub?.cancel();
+    _bitisSub = null;
     await _player.dispose();
   }
 }

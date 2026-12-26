@@ -165,8 +165,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'الْإِنْفَاقُ فِي سَبِيلِ اللَّهِ',
       sahne: _SahneTuru.colHilal,
       metin:
-          'Medine\'de kuraklığın hüküm sürdüğü günlerde içme suyu tek bir kuyudan sağlanıyordu. Hz. Osman (r.a.), halkın susuzluk çektiğini görünce Rûme Kuyusu\'nu kendi malıyla satın alıp tüm Medine halkının ücretsiz kullanımına vakfetti.\n\n'
-          'O günden sonra herkes kuyudan dilediği gibi su içti. Bu vakıf asırlar boyu sadaka-i câriye olarak anıldı.',
+          'Medine\'ye hicretin ilk yıllarında şehirde temiz ve tatlı su bulmak çok zordu. Kuraklığın arttığı yaz günlerinde halk, Rûme adı verilen tek bir kuyunun başında uzun sıralar beklemek zorunda kalıyordu. Kuyunun sahibi suyu yüksek bedelle sattığı için fakir aileler büyük sıkıntı çekiyordu.\n\n'
+          'Halkın bu çilesini gören Hz. Osman (r.a.), hiç tereddüt etmeden harekete geçti. Önce kuyunun yarısını, ardından tamamını kendi malıyla satın aldı ve bütün Medine halkının hiçbir ücret ödemeden faydalanabilmesi için Allah yolunda vakfetti.\n\n'
+          'Artık zengin de fakir de, yolcu da yerleşik de o serin sudan dilediğince içebiliyordu. Hz. Osman\'ın bu cömertliği yüzyıllar boyunca bir sadaka-i câriye olarak anıldı ve iyilik yapanın adının asla unutulmayacağını gösterdi.',
       ders: 'İnsanların ihtiyacını gideren hayır işleri, sahibine ömür boyu bereket kazandırır.',
       kaynak: 'Tirmizî, Menâkıb 18',
     ),
@@ -178,8 +179,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'الْأَمَانَةُ وَالصِّدْقُ',
       sahne: _SahneTuru.yildizliGece,
       metin:
-          'Hicret gecesinde Mekke\'deki müşriklerin bile güvendikleri için Peygamberimize bıraktıkları emanetler vardı. Peygamberimiz Medine\'ye yola çıkarken bu emanetleri sahiplerine tek tek teslim etmesi için Hz. Ali\'yi (r.a.) görevlendirdi.\n\n'
-          'Hz. Ali bütün tehlikelere rağmen emanetleri eksiksiz şekilde sahiplerine ulaştırdı ve ancak bundan sonra hicret etti.',
+          'Mekke\'nin karanlık ve gergin hicret gecesiydi. Peygamber Efendimiz\'e (s.a.v.) karşı düşmanlık besleyen müşrikler bile, dürüstlüğüne duydukları güven sebebiyle kıymetli eşyalarını ve emanetlerini hâlâ onun yanında saklıyordu.\n\n'
+          'Hicret emri geldiğinde Peygamberimiz, o emanetlerin hiçbirine zarar gelmemesi için Hz. Ali\'yi (r.a.) geride bıraktı. Hz. Ali, bütün tehlikeyi göze alarak Peygamberimizin yatağında sabahladı.\n\n'
+          'Ertesi gün büyük bir cesaret ve sorumlulukla emanet sahiplerini tek tek buldu, her birinin hakkını eksiksiz şekilde teslim etti. Ancak bu görevi tamamladıktan sonra Mekke\'den ayrılıp Medine yoluna düştü.',
       ders: 'Zor zamanlarda bile emanete sahip çıkmak, gerçek mümin olmanın nişanesidir.',
       kaynak: 'İbn Hişâm, es-Sîre',
     ),
@@ -191,8 +193,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'طَلَبُ الْحَقِّ',
       sahne: _SahneTuru.colHilal,
       metin:
-          'İsfahan\'dan yola çıkan Selmân-ı Fârisî (r.a.), hakikati bulmak uğruna Şam, Musul ve Ammûriye\'de yıllarca ilim ehlinin yanında hizmet etti. Yolculuğu sırasında nice zorluklar yaşasa da umudunu hiç kaybetmedi.\n\n'
-          'Nihayet Medine\'ye ulaşıp aradığı nuru bulduğunda yıllar süren sabrının karşılığını aldı.',
+          'İsfahan\'ın bereketli topraklarında rahat bir hayat süren genç Selmân\'ın kalbinde tarifsiz bir hakikat arayışı vardı. İçindeki bu sese kulak vererek evini, rahatını ve alışkanlıklarını geride bırakıp bilinmeyen yollara çıktı.\n\n'
+          'Önce Şam\'da, ardından Musul ve Ammûriye\'de ilim ehlinin yanında yıllarca hizmet etti. Yolda türlü haksızlıklara ve esarete uğrasa da gönlündeki arayış ateşi hiç sönmedi.\n\n'
+          'Sonunda hurma ağaçlarıyla çevrili Medine\'ye ulaşıp beklediği peygamberle karşılaştığında yıllardır süren yolculuğunun anlamını buldu. Samimi arayış ve sabır, onu hakikatin en berrak kaynağına ulaştırmıştı.',
       ders: 'Doğruyu ve hayrı samimiyetle arayan kişi, sabrettiğinde mutlaka yolunu bulur.',
       kaynak: 'Müsned, V/441',
     ),
@@ -204,7 +207,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ',
       sahne: _SahneTuru.yildizliGece,
       metin:
-          'Mekke\'nin en varlıklı ailelerinden birinin evladı olan Mus\'ab bin Umeyr (r.a.), iman ettikten sonra bütün dünya süsünü geride bıraktı. Medine\'ye ilk Kur\'an öğretmeni olarak gönderildiğinde yumuşak dili ve güzel ahlakıyla pek çok kalbin İslam\'la tanışmasına vesile oldu.',
+          'Mekke sokaklarında en seçkin kumaşları giyen, güzel kokusuyla tanınan Mus\'ab bin Umeyr (r.a.), genç yaşına rağmen şehrin en itibarlı ailelerinden birinin göz bebeğiydi. Fakat kalbi hakikatle tanıştığı gün, dünyanın bütün parlak süsleri ona birdenbire hafif geldi.\n\n'
+          'İslam\'ı seçtiği için ailesi onu servetinden mahrum bıraktı; o ise şikayet etmek yerine sabır ve vakarla yürüdü. Bir gün Medine\'ye ilk Kur\'an öğretmeni olarak gönderildiğinde yanında ne büyük bir servet ne de gösterişli bir kafile vardı; sadece samimi bir kalp, yumuşak bir dil ve Kur\'an\'ın nuru vardı.\n\n'
+          'Kızgın bakışlarla yanına gelen Medineliler, onun sakin sesini ve Kur\'an ayetlerindeki derinliği dinledikçe yumuşadılar. Güzel ahlakı öyle etkili oldu ki, kısa sürede Medine\'de neredeyse İslam\'ın girmediği ev kalmadı.',
       ders: 'Güzel söz, nezaket ve samimiyet en sert kalpleri bile yumuşatır.',
       kaynak: 'İbn Sa\'d, Tabakât',
     ),
@@ -216,7 +221,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'بِرُّ الْوَالِدَيْنِ',
       sahne: _SahneTuru.colHilal,
       metin:
-          'Yemen\'de yaşayan Üveys el-Karanî, yaşlı ve gözleri görmeyen annesine hizmet ettiği için Medine\'ye gidip Peygamberimizi dünya gözüyle göremedi. Ancak annesine gösterdiği eşsiz hürmet sebebiyle Peygamberimiz onun adını anarak sahabelere "Ondan dua isteyin" buyurdu.',
+          'Yemen\'in sıcak çölleri ardında, mütevazı bir evde yaşayan Üveys el-Karanî\'nin gönlü Peygamber sevgisiyle doluydu. Her sabah güne Medine\'ye doğru bakıp hasretle iç çekerek başlardı. Yola çıkıp o kutlu şehri görmeyi her şeyden çok istiyordu.\n\n'
+          'Ancak evde gözleri görmeyen, yürümekte zorlanan yaşlı bir annesi vardı. Ona hizmet edecek başka kimse yoktu. Üveys, kalbindeki hasreti susturup annesinin rızasını her şeyin önüne koydu; günlerini onun elini tutarak, suyunu getirerek, duasını alarak geçirdi.\n\n'
+          'Yıllar geçti ve Üveys Peygamberimizi dünya gözüyle göremedi. Fakat anne duası öylesine yüce bir kapı açmıştı ki, Peygamber Efendimiz onun adını anarak sahabelerine "Onu bulduğunuzda kendisinden sizin için dua isteyin" buyurdu. Hakiki büyüklük, uzaklara gitmekte değil, yanı başındaki emanete gönülden sahip çıkmaktaydı.',
       ders: 'Anneye ve babaya yapılan samimi hizmet, Allah katında en yüce ibadetlerdendir.',
       kaynak: 'Müslim, Fezâilü\'s-Sahâbe 225',
     ),
@@ -228,8 +235,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'فَاسْتَقِمْ كَمَا أُمِرْتَ',
       sahne: _SahneTuru.zeytinBahcesi,
       metin:
-          'Yunus Emre, hocası Taptuk Emre\'nin dergâhına kırk yıl boyunca dağdan odun taşıdı. Bir gün arkadaşları dikkat etti: Yunus\'un getirdiği tek bir odun bile eğri değildi.\n\n'
-          'Nedenini sorduklarında Yunus tebessüm ederek şöyle dedi: "Bu kapıya eğri olan hiçbir şey yakışmaz."',
+          'Anadolu\'nun serin ormanlarında her sabah aynı izleri takip eden bir derviş vardı: Yunus Emre. Hocası Taptuk Emre\'nin dergâhına kırk yıl boyunca sırtında odun taşıdı; ne bir gün yoruldum dedi ne de işini aceleye getirdi.\n\n'
+          'Yıllar içinde dergâhtakiler şaşırtıcı bir ayrıntı fark ettiler. Kışın fırtınasında da yazın sıcağında da Yunus\'un getirdiği odunların hepsi dümdüzdü; aralarında tek bir eğri dal bile yoktu. Bir gün merak edip sordular: "Yunus, ormanda onca eğri ağaç varken sen hep doğrularını nasıl buluyorsun?"\n\n'
+          'Yunus yüzünde dingin bir tebessümle toprağa bakıp cevap verdi: "Doğrudur kardeşlerim... Dağda eğri odun çoktur. Lâkin ben bildim ki bu kapıya, bu gönül ocağına eğri olan hiçbir şey yakışmaz."',
       ders: 'İşini dürüstçe ve özenle yapmak, insanın gönlünü de doğrultur.',
       kaynak: 'Anadolu İrfan Geleneği',
     ),
@@ -241,8 +249,10 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'وَيُؤْثِرُونَ عَلَىٰ أَنفُسِهِمْ',
       sahne: _SahneTuru.zeytinBahcesi,
       metin:
-          'Küçük Yusuf okul çantasında annesinin koyduğu sıcak poğaçayı taşırken bahçede beslenmesini unutmuş arkadaşını gördü. Hiç düşünmeden poğaçasını ikiye bölüp yarısını arkadaşına uzattı.\n\n'
-          'Akşam annesine bunu anlattığında annesi sarılıp şöyle dedi: "Paylaşılan lokma eksilmez yavrum, bereketlenir."',
+          'Serin bir sonbahar sabahıydı. Küçük Yusuf, okul çantasına annesinin yeni pişirdiği sıcacık poğaçayı özenle koyup evden çıktı. Teneffüs zili çaldığında bahçedeki çınar ağacının altına oturdu ve beslenme çantasını açtı.\n\n'
+          'Tam bir ısırık alacakken birkaç adım ötede sessizce oturan arkadaşı Kerem\'i fark etti. Kerem elini çantasına atıp mahcupça geri çekmişti; belli ki o sabah beslenmesini evde unutmuştu. Yusuf\'un içi burkuldu.\n\n'
+          'Hiç düşünmeden poğaçasını ortadan ikiye böldü, sıcak ve büyük olan yarısını gülümseyerek arkadaşına uzattı: "Gel beraber yiyelim Kerem, ikimize de yeter." İki arkadaş çınar ağacının altında sohbet ederek kahvaltılarını paylaştılar.\n\n'
+          'Akşam evde annesi Yusuf\'a sarılıp saçlarını okşadı: "Aferin benim güzel evladım. Paylaşılan lokma eksilmez, tam tersine sevgiyle ve bereketle çoğalır."',
       ders: 'Paylaşmak hem arkadaşlığı güçlendirir hem de kalbe huzur verir.',
       kaynak: 'Çocuklar için uyarlanmış ahlak hikayesi',
     ),
@@ -254,8 +264,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'الرَّاحِمُونَ يَرْحَمُهُمُ الرَّحْمَٰنُ',
       sahne: _SahneTuru.zeytinBahcesi,
       metin:
-          'Yazın en sıcak gününde Zeynep pencere kenarında susamış bir serçe gördü. Hemen temiz bir kaba serin su doldurup balkonun gölge köşesine koydu.\n\n'
-          'Ertesi sabah kuşların cıvıltısıyla uyandığında babası gülümsedi: "Her canlıya merhamet etmek sadakadır kızım."',
+          'Temmuz ayının en sıcak öğle vaktiydi. Sokaklar sessizleşmiş, güneş balkonun mermerlerini ısıtmıştı. Zeynep pencereden dışarı bakarken korkulukların üzerinde kanatlarını hafifçe açmış, susuzluktan bitkin düşmüş küçük bir serçe gördü.\n\n'
+          'Hemen mutfağa koştu, temiz bir seramik kaba serin su doldurdu ve kuşun kolayca bulabileceği gölge bir köşeye sessizce bıraktı. Perdenin arkasından heyecanla beklemeye başladı. Kısa süre sonra serçe suya yaklaştı, başını daldırıp doya doya içti, ardından neşeyle kanat çırpıp uzaklaştı.\n\n'
+          'Ertesi sabah Zeynep pencere kenarında birkaç kuşun cıvıltısıyla uyandı. Babası balkonun gölgesindeki su kabına bakıp tebessüm etti: "Sen dün küçücük bir canlıya merhamet ettin kızım. Unutma, her canlıya yapılan iyilik Allah katında güzel bir sadakadır."',
       ders: 'Hayvanlara ve doğaya şefkat göstermek en güzel sadakalardandır.',
       kaynak: 'Buhârî, Müsâkât 9 (Uyarlama)',
     ),
@@ -267,8 +278,9 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'اغْرِسْهَا',
       sahne: _SahneTuru.zeytinBahcesi,
       metin:
-          'Yaşlı bir bahçıvan elinde küçük bir zeytin fidanı dikerken yoldan geçen biri sordu: "Amca, bu fidanın meyvesini görmeye ömrün yetmez, neden uğraşıyorsun?"\n\n'
-          'Yaşlı adam huzurla cevap verdi: "Bizden öncekiler dikti biz yedik; biz de dikelim ki bizden sonrakiler yesin."',
+          'Sabahın erken saatlerinde, zeytinliklerin arasında toprak hâlâ çiğden nemliydi. Saçları bembeyaz olmuş yaşlı bir bahçıvan, dizlerinin üzerine çökmüş, elindeki minicik zeytin fidanını özenle toprağa yerleştiriyordu.\n\n'
+          'Yoldan geçen genç bir yolcu durup yaşlı adamın emeğini uzun süre izledi. Sonunda dayanamayıp sordu: "Amca, bu fidan büyüyüp de meyve verene kadar yıllar geçecek. Belki onun gölgesinde oturmaya bile ömrün yetmez. Bu zahmete neden giriyorsun?"\n\n'
+          'Yaşlı bahçıvan fidanın dibindeki toprağı avuçlarıyla hafifçe sıkıştırdı, sonra gökyüzüne bakıp huzurla gülümsedi: "Evladım, bizden öncekiler dikti, biz gölgesinde dinlendik ve meyvesinden yedik. Şimdi sıra bizde. Biz de dikelim ki bizden sonrakiler de bu güzellikten nasibini alsın."',
       ders: 'İyilik sadece bugün için değil, yarının nesilleri için de yapılır.',
       kaynak: 'Müsned, III/184 (Uyarlama)',
     ),
@@ -280,8 +292,10 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       arapcaHat: 'إِنَّ اللَّهَ كَانَ عَلَيْكُمْ رَقِيبًا',
       sahne: _SahneTuru.colHilal,
       metin:
-          'Abdullah bin Ömer (r.a.) bir yolculukta sürü güden bir çobana rastladı ve onu denemek için "Bana şu koyunlardan birini sat, sahibine kurt kaptı dersin" dedi.\n\n'
-          'Çoban gökyüzüne bakıp şöyle cevap verdi: "Peki o zaman Allah nerede?" Bu söz Abdullah bin Ömer\'i çok duygulandırdı ve çobanın dürüstlüğünü övdü.',
+          'Kızgın çöl güneşinin altında, Abdullah bin Ömer (r.a.) ve yol arkadaşları Medine dışındaki vadide dinlenirken tepelerin yamacında koyun sürüsünü güden genç bir çobanla karşılaştılar. Çoban dürüst ve sakin hâliyle dikkatlerini çekti.\n\n'
+          'Abdullah bin Ömer onu denemek istedi: "Ey çoban, şu koyunlardan birini bize sat; parasını sana verelim. Efendin sorduğunda ise onu kurt kaptı dersin, zaten burada kimse görmedi."\n\n'
+          'Genç çoban bir an durakladı, elindeki asasına dayandı ve berrak gökyüzüne doğru bakıp tek bir cümle söyledi: "Peki o zaman Allah nerede?"\n\n'
+          'Bu sade ama derin cevap Abdullah bin Ömer\'in gözlerini doldurdu. Çobanın emanet bilincine ve Allah korkusuna hayran kaldı; çünkü gerçek dürüstlük insanların yanında değil, kimsenin görmediği yerde belli olurdu.',
       ders: 'Kimsenin görmediği yerde bile dürüst kalmak gerçek takvadır.',
       kaynak: 'Beyhakî, Şuabü\'l-İmân',
     ),

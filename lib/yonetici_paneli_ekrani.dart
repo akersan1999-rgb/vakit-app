@@ -1,0 +1,759 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_canli_servisi.dart';
+
+/// Geliştirici (Aspar) için uygulama içi canlı Yönetici Paneli.
+/// Firebase Firestore üzerinden geri bildirimleri, tüm cami forum mesajlarını
+/// ve şikayet kayıtlarını gerçek zamanlı olarak görüntüler ve yönetir.
+class YoneticiPaneliEkrani extends StatefulWidget {
+  const YoneticiPaneliEkrani({super.key});
+
+  @override
+  State<YoneticiPaneliEkrani> createState() => _YoneticiPaneliEkraniState();
+}
+
+class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
+  String _bildirimFiltre = 'Tümü';
+  bool _baglaniyor = true;
+  bool _yetkili = false;
+  bool _girisYapiliyor = false;
+  String? _girisHatasi;
+  final TextEditingController _epostaCtrl = TextEditingController();
+  final TextEditingController _sifreCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 3, vsync: this);
+    _hazirla();
+  }
+
+  Future<void> _hazirla() async {
+    await FirebaseCanliServisi.baslat();
+    final user = FirebaseAuth.instance.currentUser;
+    if (mounted) {
+      setState(() {
+        _yetkili = user != null && !user.isAnonymous && (user.email?.isNotEmpty ?? false);
+        _baglaniyor = false;
+      });
+    }
+  }
+
+  Future<void> _yoneticiGirisYap() async {
+    final eposta = _epostaCtrl.text.trim();
+    final sifre = _sifreCtrl.text.trim();
+    if (eposta.isEmpty || sifre.isEmpty) {
+      setState(() => _girisHatasi = 'E-posta ve şifrenizi girin.');
+      return;
+    }
+    setState(() {
+      _girisYapiliyor = true;
+      _girisHatasi = null;
+    });
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: eposta,
+        password: sifre,
+      );
+      if (mounted) {
+        setState(() {
+          _yetkili = true;
+          _girisYapiliyor = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _girisHatasi = 'Giriş başarısız. Firebase Console Authentication bölümündeki yönetici bilgilerini kontrol edin.';
+          _girisYapiliyor = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _epostaCtrl.dispose();
+    _sifreCtrl.dispose();
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  String _tarihFormatla(dynamic hamTarih, dynamic istemciMs) {
+    try {
+      if (hamTarih is String && hamTarih.isNotEmpty) {
+        final dt = DateTime.tryParse(hamTarih);
+        if (dt != null) {
+          return DateFormat('dd.MM.yyyy HH:mm').format(dt.toLocal());
+        }
+      }
+      if (istemciMs is int) {
+        final dt = DateTime.fromMillisecondsSinceEpoch(istemciMs);
+        return DateFormat('dd.MM.yyyy HH:mm').format(dt);
+      }
+    } catch (_) {}
+    return 'Az önce';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Column(
+          children: [
+            Text(
+              'Yönetici Paneli',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+            ),
+            Text(
+              'Canlı Firebase • Geri Bildirim & Forum',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+            ),
+          ],
+        ),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Yeniden Bağlan',
+            onPressed: () {
+              setState(() => _baglaniyor = true);
+              _hazirla();
+            },
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+        bottom: !_yetkili ? null : TabBar(
+          controller: _tabCtrl,
+          tabs: const [
+            Tab(icon: Icon(Icons.bug_report_rounded, size: 19), text: 'Bildirimler'),
+            Tab(icon: Icon(Icons.forum_rounded, size: 19), text: 'Cami Forumu'),
+            Tab(icon: Icon(Icons.flag_rounded, size: 19), text: 'Şikayetler'),
+          ],
+        ),
+      ),
+      body: _baglaniyor
+          ? const Center(child: CircularProgressIndicator())
+          : !FirebaseCanliServisi.hazir
+              ? _baglantiYokKarti(cs)
+              : !_yetkili
+                  ? _yoneticiGirisEkrani(cs, isDark)
+                  : TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _geriBildirimlerSekmesi(cs, isDark),
+                    _forumMesajlariSekmesi(cs, isDark),
+                    _sikayetlerSekmesi(cs, isDark),
+                  ],
+                ),
+    );
+  }
+
+
+  Widget _yoneticiGirisEkrani(ColorScheme cs, bool isDark) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF152420) : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(
+                Icons.admin_panel_settings_rounded,
+                size: 48,
+                color: Color(0xFFF0C75E),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Sadece Yönetici Girişi',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Bu panel yalnızca Firebase Console üzerinde tanımladığınız yönetici hesabıyla açılır.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _epostaCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Yönetici E-posta',
+                  prefixIcon: Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _sifreCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Şifre',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_girisHatasi != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _girisHatasi!,
+                  style: TextStyle(color: cs.error, fontSize: 12.5),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _girisYapiliyor ? null : _yoneticiGirisYap,
+                icon: _girisYapiliyor
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.login_rounded),
+                label: const Text('Panele Gir'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _baglantiYokKarti(ColorScheme cs) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 48, color: cs.error),
+              const SizedBox(height: 12),
+              const Text(
+                'Firebase bağlantısı kurulamadı',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'İnternet bağlantınızı kontrol edip tekrar deneyin.',
+                style: TextStyle(color: cs.onSurfaceVariant),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  setState(() => _baglaniyor = true);
+                  _hazirla();
+                },
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Tekrar Dene'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _geriBildirimlerSekmesi(ColorScheme cs, bool isDark) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: FirebaseCanliServisi.tumGeriBildirimlerAkisi(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Bildirimler okunurken hata oluştu:\n${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        final tumListe = snapshot.data ?? [];
+        final yeniSayisi =
+            tumListe.where((e) => (e['durum'] ?? 'yeni') == 'yeni').length;
+        final cozulduSayisi =
+            tumListe.where((e) => e['durum'] == 'cozuldu').length;
+
+        final filtreli = tumListe.where((e) {
+          final durum = (e['durum'] ?? 'yeni').toString();
+          if (_bildirimFiltre == 'Yeni') return durum == 'yeni';
+          if (_bildirimFiltre == 'Çözüldü') return durum == 'cozuldu';
+          return true;
+        }).toList();
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          children: [
+            Row(
+              children: [
+                _ozetKutucuk(
+                  'Toplam',
+                  tumListe.length.toString(),
+                  const Color(0xFF0D5C4A),
+                ),
+                const SizedBox(width: 8),
+                _ozetKutucuk(
+                  'Yeni',
+                  yeniSayisi.toString(),
+                  const Color(0xFFD97706),
+                ),
+                const SizedBox(width: 8),
+                _ozetKutucuk(
+                  'Çözüldü',
+                  cozulduSayisi.toString(),
+                  const Color(0xFF15803D),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: ['Tümü', 'Yeni', 'Çözüldü'].map((f) {
+                return ChoiceChip(
+                  label: Text(f),
+                  selected: _bildirimFiltre == f,
+                  onSelected: (_) => setState(() => _bildirimFiltre = f),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            if (filtreli.isEmpty)
+              _bosDurum(
+                Icons.inbox_rounded,
+                'Henüz geri bildirim yok',
+                'Kullanıcılar Ayarlar > Hata Bildir bölümünden yazdıkça anında burada görünür.',
+              )
+            else
+              ...filtreli.map((item) => _bildirimKarti(item, cs, isDark)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _bildirimKarti(
+    Map<String, dynamic> item,
+    ColorScheme cs,
+    bool isDark,
+  ) {
+    final id = (item['id'] ?? '').toString();
+    final durum = (item['durum'] ?? 'yeni').toString();
+    final cozuldu = durum == 'cozuldu';
+    final surum = (item['surum'] ?? '-').toString();
+    final aciklama = (item['aciklama'] ?? '').toString();
+    final tarih = _tarihFormatla(item['istemciTarih'], null);
+    final loglar = (item['loglar'] is List)
+        ? (item['loglar'] as List).map((e) => e.toString()).toList()
+        : <String>[];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF152420) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: cozuldu
+              ? const Color(0xFF15803D).withValues(alpha: 0.35)
+              : const Color(0xFFD97706).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (cozuldu
+                            ? const Color(0xFF15803D)
+                            : const Color(0xFFD97706))
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    cozuldu ? 'ÇÖZÜLDÜ' : 'YENİ',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: cozuldu
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFD97706),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  surum,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  tarih,
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              aciklama.isEmpty ? '(Açıklama yok)' : aciklama,
+              style: const TextStyle(fontSize: 14.5, height: 1.4),
+            ),
+            if (loglar.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  'Teknik Kayıtlar (${loglar.length})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.primary,
+                  ),
+                ),
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: SelectableText(
+                      loglar.join('\n---\n'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () async {
+                    await FirebaseCanliServisi.geriBildirimDurumGuncelle(
+                      id,
+                      cozuldu ? 'yeni' : 'cozuldu',
+                    );
+                  },
+                  icon: Icon(
+                    cozuldu ? Icons.undo_rounded : Icons.check_circle_rounded,
+                    size: 18,
+                  ),
+                  label: Text(cozuldu ? 'Yeniden Aç' : 'Çözüldü'),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Sil',
+                  onPressed: () => FirebaseCanliServisi.geriBildirimSil(id),
+                  icon: Icon(Icons.delete_outline_rounded, color: cs.error),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _forumMesajlariSekmesi(ColorScheme cs, bool isDark) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: FirebaseCanliServisi.tumForumMesajlariAkisi(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Forum mesajları okunurken hata oluştu.\nİlk kullanımda Firestore Console dizin (index) bağlantısını onaylamak gerekebilir:\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+          );
+        }
+        final liste = snapshot.data ?? [];
+        if (liste.isEmpty) {
+          return _bosDurum(
+            Icons.forum_outlined,
+            'Henüz canlı forum mesajı yok',
+            'Kullanıcılar Cami Forumu\'na yazdığında tüm odalardan anlık burada listelenir.',
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          itemCount: liste.length,
+          itemBuilder: (context, i) {
+            final m = liste[i];
+            final yol = (m['yol'] ?? '').toString();
+            final durum = (m['durum'] ?? 'yayinda').toString();
+            final engelli = durum == 'engellendi';
+            final camiAdi = (m['camiAdi'] ?? 'Cami').toString();
+            final kategori = (m['kategori'] ?? 'Sohbet').toString();
+            final yazar = (m['yazarAd'] ?? 'Cemaat Üyesi').toString();
+            final metin = (m['metin'] ?? '').toString();
+            final tarih = _tarihFormatla(null, m['istemciMs']);
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF152420) : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: engelli
+                      ? cs.error.withValues(alpha: 0.45)
+                      : cs.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.mosque_rounded, size: 15),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '$camiAdi • $kategori',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        tarih,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    yazar,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    metin,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.38,
+                      decoration: engelli ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (yol.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () =>
+                              FirebaseCanliServisi.mesajDurumGuncelle(
+                            yol,
+                            engelli ? 'yayinda' : 'engellendi',
+                          ),
+                          icon: Icon(
+                            engelli
+                                ? Icons.visibility_rounded
+                                : Icons.visibility_off_rounded,
+                            size: 17,
+                          ),
+                          label: Text(engelli ? 'Yayına Al' : 'Gizle'),
+                        ),
+                      const Spacer(),
+                      if (yol.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Kalıcı Sil',
+                          onPressed: () => FirebaseCanliServisi.mesajSil(yol),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: cs.error,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _sikayetlerSekmesi(ColorScheme cs, bool isDark) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: FirebaseCanliServisi.tumSikayetlerAkisi(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final liste = snapshot.data ?? [];
+        if (liste.isEmpty) {
+          return _bosDurum(
+            Icons.verified_user_rounded,
+            'Açık şikayet yok',
+            'Kullanıcılardan bildirilen bir forum şikayeti bulunduğunda burada görünür.',
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+          itemCount: liste.length,
+          itemBuilder: (context, i) {
+            final s = liste[i];
+            final id = (s['id'] ?? '').toString();
+            final camiAdi = (s['camiAdi'] ?? '-').toString();
+            final sebep = (s['sebep'] ?? '-').toString();
+            final mesajMetni = (s['mesajMetni'] ?? '').toString();
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF152420) : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cs.error.withValues(alpha: 0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$camiAdi • Sebep: $sebep',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: cs.error,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(mesajMetni, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => FirebaseCanliServisi.sikayetSil(id),
+                      icon: const Icon(Icons.done_all_rounded, size: 18),
+                      label: const Text('İncelendi / Kapat'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _ozetKutucuk(String baslik, String deger, Color renk) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [renk, renk.withValues(alpha: 0.82)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Text(
+              deger,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              baslik,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bosDurum(IconData ikon, String baslik, String alt) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+      child: Column(
+        children: [
+          Icon(ikon, size: 52, color: Colors.grey.withValues(alpha: 0.6)),
+          const SizedBox(height: 12),
+          Text(
+            baslik,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            alt,
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}

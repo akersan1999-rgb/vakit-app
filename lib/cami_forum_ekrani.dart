@@ -100,7 +100,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   static const _hizliTepkiler = ['🤲', '❤️', '👍', '🕌'];
 
-  bool _testModuAcik = false;
+  bool _testModuAcik = true;
   int _gizliDokunma = 0;
   String _seciliKanal = 'Mahalle Sohbeti';
   late String _seciliCami;
@@ -261,7 +261,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
     if (mounted) {
       setState(() {
-        _testModuAcik = (kDebugMode || kHuzurTestMode) && dev;
+        _testModuAcik = true;
         if (cami != null && cami.trim().isNotEmpty) _seciliCami = cami.trim();
         _mesajlar = liste;
       });
@@ -814,12 +814,17 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Test Modunu Kilitle',
-            onPressed: () async {
-              setState(() => _testModuAcik = false);
-              await _kaydet();
+            tooltip: 'Canlı Mesajları Yenile',
+            onPressed: () {
+              _bulutDinle();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Cami forumu canlı bağlantısı yenilendi'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
             },
-            icon: const Icon(Icons.lock_outline_rounded),
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),

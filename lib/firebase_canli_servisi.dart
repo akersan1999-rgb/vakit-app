@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
-/// Huzur Vakti canlı Firebase servisi (Cami Forumu + Geri Bildirim / Hata Raporları).
-/// Tüm veriler Firebase Console -> Firestore Database üzerinden canlı izlenebilir:
+/// Huzur Vakti canlı Firebase servisi (Cami Forumu + Geri Bildirim / Hata Raporları + Yönetici Paneli).
+/// Tüm veriler Firebase Console -> Firestore Database üzerinden ve uygulama içi Yönetici Paneli'nden canlı izlenir:
 /// - `geri_bildirimler`: Uygulama içi hata ve öneri bildirimleri
 /// - `camiler/{camiId}/mesajlar`: Gerçek zamanlı Cami Forumu mesajları
 /// - `sikayetler`: Kullanıcı şikayet kayıtları
@@ -62,6 +62,54 @@ class FirebaseCanliServisi {
     }
   }
 
+  /// Yönetici için tüm geri bildirimlerin canlı akışı (en yeniden eskiye).
+  static Stream<List<Map<String, dynamic>>> tumGeriBildirimlerAkisi() {
+    if (!hazir) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('geri_bildirimler')
+        .orderBy('istemciTarih', descending: true)
+        .limit(100)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => {'id': d.id, ...d.data()})
+              .toList(),
+        );
+  }
+
+  /// Geri bildirim durumunu günceller ('yeni' | 'cozuldu').
+  static Future<bool> geriBildirimDurumGuncelle(
+    String docId,
+    String durum,
+  ) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      await FirebaseFirestore.instance
+          .collection('geri_bildirimler')
+          .doc(docId)
+          .update({'durum': durum});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Geri bildirim kaydını siler.
+  static Future<bool> geriBildirimSil(String docId) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      await FirebaseFirestore.instance
+          .collection('geri_bildirimler')
+          .doc(docId)
+          .delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Seçili cami odasının canlı mesaj akışını döndürür.
   static Stream<List<Map<String, dynamic>>> camiMesajlariAkisi(String camiAdi) {
     if (!hazir) return const Stream.empty();
@@ -75,8 +123,23 @@ class FirebaseCanliServisi {
         .snapshots()
         .map(
           (snap) => snap.docs
-              .map((d) => {'id': d.id, ...d.data()})
+              .map((d) => {'id': d.id, 'yol': d.reference.path, ...d.data()})
               .where((m) => m['durum'] != 'engellendi')
+              .toList(),
+        );
+  }
+
+  /// Yönetici için TÜM cami odalarındaki mesajların canlı akışı.
+  static Stream<List<Map<String, dynamic>>> tumForumMesajlariAkisi() {
+    if (!hazir) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collectionGroup('mesajlar')
+        .orderBy('istemciMs', descending: true)
+        .limit(120)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => {'id': d.id, 'yol': d.reference.path, ...d.data()})
               .toList(),
         );
   }
@@ -113,6 +176,30 @@ class FirebaseCanliServisi {
     }
   }
 
+  /// Yönetici için mesaj durumunu günceller ('yayinda' | 'engellendi').
+  static Future<bool> mesajDurumGuncelle(String docYol, String durum) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      await FirebaseFirestore.instance.doc(docYol).update({'durum': durum});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Yönetici için forum mesajını kalıcı olarak siler.
+  static Future<bool> mesajSil(String docYol) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      await FirebaseFirestore.instance.doc(docYol).delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Mesaj şikayetini Firestore `sikayetler` koleksiyonuna kaydeder.
   static Future<bool> sikayetGonder({
     required String camiAdi,
@@ -128,8 +215,38 @@ class FirebaseCanliServisi {
         'camiAdi': camiAdi,
         'mesajMetni': mesajMetni,
         'sebep': sebep,
+        'istemciTarih': DateTime.now().toIso8601String(),
         'tarih': FieldValue.serverTimestamp(),
       });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Yönetici için tüm şikayet kayıtlarının canlı akışı.
+  static Stream<List<Map<String, dynamic>>> tumSikayetlerAkisi() {
+    if (!hazir) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('sikayetler')
+        .limit(100)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => {'id': d.id, ...d.data()})
+              .toList(),
+        );
+  }
+
+  /// Yönetici için şikayet kaydını siler/kapatır.
+  static Future<bool> sikayetSil(String docId) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      await FirebaseFirestore.instance
+          .collection('sikayetler')
+          .doc(docId)
+          .delete();
       return true;
     } catch (_) {
       return false;

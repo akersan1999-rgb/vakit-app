@@ -184,7 +184,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                     : "Kur'an-ı Kerim";
                 final cuz = ayetler.isNotEmpty ? ayetler.first.cuzNo : 1;
 
-                return SafeArea(
+                Widget sayfaIcerik = SafeArea(
                   child: AnimatedPadding(
                     duration: const Duration(milliseconds: 200),
                     padding: EdgeInsets.only(top: _kontrollerGorunur ? 54 : 0),
@@ -209,7 +209,55 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                     onAyetDokun: _indeksiCal,
                   ),
                 ),
-                  );
+                );
+                return AnimatedBuilder(
+                  animation: _pageCtrl,
+                  child: sayfaIcerik,
+                  builder: (context, child) {
+                    double delta = 0;
+                    if (_pageCtrl.hasClients && _pageCtrl.position.haveDimensions) {
+                      delta = (_pageCtrl.page ?? (_mevcutSayfa - 1).toDouble()) - idx;
+                    }
+                    final clamped = delta.clamp(-1.0, 1.0);
+                    final aci = clamped * 0.42;
+                    final olcek = 1.0 - (clamped.abs() * 0.05);
+                    final golgeOpak = (clamped.abs() * 0.28).clamp(0.0, 0.28);
+                    return Transform(
+                      alignment: clamped >= 0
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0014)
+                        ..rotateY(aci)
+                        ..scale(olcek),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          child!,
+                          if (golgeOpak > 0.01)
+                            IgnorePointer(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: clamped >= 0
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    end: clamped >= 0
+                                        ? Alignment.centerLeft
+                                        : Alignment.centerRight,
+                                    colors: [
+                                      Colors.black.withValues(alpha: golgeOpak),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                );
               },
             ),
           ),

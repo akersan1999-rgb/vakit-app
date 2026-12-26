@@ -187,10 +187,62 @@ class MainActivity : FlutterActivity() {
                         val rate = (call.argument<Double>("rate") ?: 1.0).toFloat().coerceIn(0.6f, 1.6f)
                         if (text.isNotBlank()) {
                             val konus = {
+                                tts?.stop()
                                 tts?.setLanguage(Locale("tr", "TR"))
-                                tts?.setPitch(0.94f)
-                                tts?.setSpeechRate(rate)
-                                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_hikaye")
+                                try {
+                                    val trVoices = tts?.voices
+                                        ?.filter { v ->
+                                            v.locale?.language?.lowercase() == "tr"
+                                        }
+                                        ?.sortedWith(
+                                            compareByDescending<android.speech.tts.Voice> {
+                                                !it.isNetworkConnectionRequired
+                                            }.thenByDescending { it.quality }
+                                        )
+                                    val secilenSes = trVoices?.firstOrNull()
+                                    if (secilenSes != null) {
+                                        tts?.voice = secilenSes
+                                    }
+                                } catch (_: Exception) {}
+                                // Daha yumuşak ve doğal hikaye anlatım temposu
+                                tts?.setPitch(0.96f)
+                                tts?.setSpeechRate((rate * 0.90f).coerceIn(0.55f, 1.45f))
+
+                                val paragraflar = text
+                                    .split(Regex("\\n+"))
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+
+                                var ilk = true
+                                paragraflar.forEachIndexed { pIdx, paragraf ->
+                                    val cumleler = paragraf
+                                        .split(Regex("(?<=[.!?…])\\s+"))
+                                        .map { it.trim() }
+                                        .filter { it.isNotEmpty() }
+                                    cumleler.forEachIndexed { cIdx, cumle ->
+                                        val mod = if (ilk) {
+                                            ilk = false
+                                            TextToSpeech.QUEUE_FLUSH
+                                        } else {
+                                            TextToSpeech.QUEUE_ADD
+                                        }
+                                        tts?.speak(cumle, mod, null, "huzur_hikaye_${pIdx}_$cIdx")
+                                        if (cIdx < cumleler.lastIndex) {
+                                            tts?.playSilentUtterance(
+                                                360L,
+                                                TextToSpeech.QUEUE_ADD,
+                                                "pause_c_${pIdx}_$cIdx"
+                                            )
+                                        }
+                                    }
+                                    if (pIdx < paragraflar.lastIndex) {
+                                        tts?.playSilentUtterance(
+                                            750L,
+                                            TextToSpeech.QUEUE_ADD,
+                                            "pause_p_$pIdx"
+                                        )
+                                    }
+                                }
                             }
                             if (ttsReady) {
                                 konus()
