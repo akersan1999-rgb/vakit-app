@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -154,6 +155,135 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Doğruluk ve emanete sahip çıkmak, insanı hem huzurlu hem güvenilir kılar.',
       kaynak: 'Buhârî, Edeb 69 ilhamıyla çocuk ahlak hikayesi',
       sahne: _SahneTuru.yildizliGece,
+    ),
+
+    _HikayeKaydi(
+      id: 'hz_osman_comertlik',
+      baslik: 'Hz. Osman (r.a.) ve Rûme Kuyusu',
+      altBaslik: 'Sahabe Kıssaları • İnfak ve Cömertlik',
+      kategori: 'Sahabe Hayatları',
+      arapcaHat: 'الْإِنْفَاقُ فِي سَبِيلِ اللَّهِ',
+      sahne: _SahneTuru.colHilal,
+      metin:
+          'Medine\'de kuraklığın hüküm sürdüğü günlerde içme suyu tek bir kuyudan sağlanıyordu. Hz. Osman (r.a.), halkın susuzluk çektiğini görünce Rûme Kuyusu\'nu kendi malıyla satın alıp tüm Medine halkının ücretsiz kullanımına vakfetti.\n\n'
+          'O günden sonra herkes kuyudan dilediği gibi su içti. Bu vakıf asırlar boyu sadaka-i câriye olarak anıldı.',
+      ders: 'İnsanların ihtiyacını gideren hayır işleri, sahibine ömür boyu bereket kazandırır.',
+      kaynak: 'Tirmizî, Menâkıb 18',
+    ),
+    _HikayeKaydi(
+      id: 'hz_ali_emanet',
+      baslik: 'Hz. Ali (r.a.) ve Emanete Sadakat',
+      altBaslik: 'Sahabe Kıssaları • Güvenilirlik',
+      kategori: 'Sahabe Hayatları',
+      arapcaHat: 'الْأَمَانَةُ وَالصِّدْقُ',
+      sahne: _SahneTuru.yildizliGece,
+      metin:
+          'Hicret gecesinde Mekke\'deki müşriklerin bile güvendikleri için Peygamberimize bıraktıkları emanetler vardı. Peygamberimiz Medine\'ye yola çıkarken bu emanetleri sahiplerine tek tek teslim etmesi için Hz. Ali\'yi (r.a.) görevlendirdi.\n\n'
+          'Hz. Ali bütün tehlikelere rağmen emanetleri eksiksiz şekilde sahiplerine ulaştırdı ve ancak bundan sonra hicret etti.',
+      ders: 'Zor zamanlarda bile emanete sahip çıkmak, gerçek mümin olmanın nişanesidir.',
+      kaynak: 'İbn Hişâm, es-Sîre',
+    ),
+    _HikayeKaydi(
+      id: 'hz_salman_hakikat',
+      baslik: 'Selmân-ı Fârisî (r.a.) ve Hakikati Arayış',
+      altBaslik: 'Sahabe Kıssaları • Sabır ve Arayış',
+      kategori: 'Sahabe Hayatları',
+      arapcaHat: 'طَلَبُ الْحَقِّ',
+      sahne: _SahneTuru.colHilal,
+      metin:
+          'İsfahan\'dan yola çıkan Selmân-ı Fârisî (r.a.), hakikati bulmak uğruna Şam, Musul ve Ammûriye\'de yıllarca ilim ehlinin yanında hizmet etti. Yolculuğu sırasında nice zorluklar yaşasa da umudunu hiç kaybetmedi.\n\n'
+          'Nihayet Medine\'ye ulaşıp aradığı nuru bulduğunda yıllar süren sabrının karşılığını aldı.',
+      ders: 'Doğruyu ve hayrı samimiyetle arayan kişi, sabrettiğinde mutlaka yolunu bulur.',
+      kaynak: 'Müsned, V/441',
+    ),
+    _HikayeKaydi(
+      id: 'hz_musab_fedakarlik',
+      baslik: 'Mus\'ab bin Umeyr (r.a.) ve İlk Öğretmen',
+      altBaslik: 'Sahabe Kıssaları • İlim ve Tebliğ',
+      kategori: 'Sahabe Hayatları',
+      arapcaHat: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ',
+      sahne: _SahneTuru.yildizliGece,
+      metin:
+          'Mekke\'nin en varlıklı ailelerinden birinin evladı olan Mus\'ab bin Umeyr (r.a.), iman ettikten sonra bütün dünya süsünü geride bıraktı. Medine\'ye ilk Kur\'an öğretmeni olarak gönderildiğinde yumuşak dili ve güzel ahlakıyla pek çok kalbin İslam\'la tanışmasına vesile oldu.',
+      ders: 'Güzel söz, nezaket ve samimiyet en sert kalpleri bile yumuşatır.',
+      kaynak: 'İbn Sa\'d, Tabakât',
+    ),
+    _HikayeKaydi(
+      id: 'veysel_karani_anne',
+      baslik: 'Veysel Karânî ve Anne Duası',
+      altBaslik: 'İbretlik Kıssalar • Anne Baba Hakkı',
+      kategori: 'İbretlik',
+      arapcaHat: 'بِرُّ الْوَالِدَيْنِ',
+      sahne: _SahneTuru.colHilal,
+      metin:
+          'Yemen\'de yaşayan Üveys el-Karanî, yaşlı ve gözleri görmeyen annesine hizmet ettiği için Medine\'ye gidip Peygamberimizi dünya gözüyle göremedi. Ancak annesine gösterdiği eşsiz hürmet sebebiyle Peygamberimiz onun adını anarak sahabelere "Ondan dua isteyin" buyurdu.',
+      ders: 'Anneye ve babaya yapılan samimi hizmet, Allah katında en yüce ibadetlerdendir.',
+      kaynak: 'Müslim, Fezâilü\'s-Sahâbe 225',
+    ),
+    _HikayeKaydi(
+      id: 'yunus_emre_dogru_odun',
+      baslik: 'Yunus Emre ve Eğri Odun',
+      altBaslik: 'Anadolu İrfanı • Doğruluk',
+      kategori: 'İbretlik',
+      arapcaHat: 'فَاسْتَقِمْ كَمَا أُمِرْتَ',
+      sahne: _SahneTuru.zeytinBahcesi,
+      metin:
+          'Yunus Emre, hocası Taptuk Emre\'nin dergâhına kırk yıl boyunca dağdan odun taşıdı. Bir gün arkadaşları dikkat etti: Yunus\'un getirdiği tek bir odun bile eğri değildi.\n\n'
+          'Nedenini sorduklarında Yunus tebessüm ederek şöyle dedi: "Bu kapıya eğri olan hiçbir şey yakışmaz."',
+      ders: 'İşini dürüstçe ve özenle yapmak, insanın gönlünü de doğrultur.',
+      kaynak: 'Anadolu İrfan Geleneği',
+    ),
+    _HikayeKaydi(
+      id: 'paylasilan_ekmek',
+      baslik: 'Küçük Yusuf\'un Paylaştığı Ekmek',
+      altBaslik: 'Çocuklar İçin Güzel Ahlak',
+      kategori: 'Çocuk Hikayeleri',
+      arapcaHat: 'وَيُؤْثِرُونَ عَلَىٰ أَنفُسِهِمْ',
+      sahne: _SahneTuru.zeytinBahcesi,
+      metin:
+          'Küçük Yusuf okul çantasında annesinin koyduğu sıcak poğaçayı taşırken bahçede beslenmesini unutmuş arkadaşını gördü. Hiç düşünmeden poğaçasını ikiye bölüp yarısını arkadaşına uzattı.\n\n'
+          'Akşam annesine bunu anlattığında annesi sarılıp şöyle dedi: "Paylaşılan lokma eksilmez yavrum, bereketlenir."',
+      ders: 'Paylaşmak hem arkadaşlığı güçlendirir hem de kalbe huzur verir.',
+      kaynak: 'Çocuklar için uyarlanmış ahlak hikayesi',
+    ),
+    _HikayeKaydi(
+      id: 'kuslara_su_veren_cocuk',
+      baslik: 'Sıcak Günde Kuşlara Su',
+      altBaslik: 'Çocuklar İçin Merhamet',
+      kategori: 'Çocuk Hikayeleri',
+      arapcaHat: 'الرَّاحِمُونَ يَرْحَمُهُمُ الرَّحْمَٰنُ',
+      sahne: _SahneTuru.zeytinBahcesi,
+      metin:
+          'Yazın en sıcak gününde Zeynep pencere kenarında susamış bir serçe gördü. Hemen temiz bir kaba serin su doldurup balkonun gölge köşesine koydu.\n\n'
+          'Ertesi sabah kuşların cıvıltısıyla uyandığında babası gülümsedi: "Her canlıya merhamet etmek sadakadır kızım."',
+      ders: 'Hayvanlara ve doğaya şefkat göstermek en güzel sadakalardandır.',
+      kaynak: 'Buhârî, Müsâkât 9 (Uyarlama)',
+    ),
+    _HikayeKaydi(
+      id: 'emanet_fidan',
+      baslik: 'Yarın Kıyamet Kopsa Bile',
+      altBaslik: 'İbretlik Kıssalar • Umut ve Emek',
+      kategori: 'İbretlik',
+      arapcaHat: 'اغْرِسْهَا',
+      sahne: _SahneTuru.zeytinBahcesi,
+      metin:
+          'Yaşlı bir bahçıvan elinde küçük bir zeytin fidanı dikerken yoldan geçen biri sordu: "Amca, bu fidanın meyvesini görmeye ömrün yetmez, neden uğraşıyorsun?"\n\n'
+          'Yaşlı adam huzurla cevap verdi: "Bizden öncekiler dikti biz yedik; biz de dikelim ki bizden sonrakiler yesin."',
+      ders: 'İyilik sadece bugün için değil, yarının nesilleri için de yapılır.',
+      kaynak: 'Müsned, III/184 (Uyarlama)',
+    ),
+    _HikayeKaydi(
+      id: 'dogru_sozlu_coban',
+      baslik: 'Doğru Sözlü Çoban',
+      altBaslik: 'İbretlik Kıssalar • Allah Korkusu',
+      kategori: 'İbretlik',
+      arapcaHat: 'إِنَّ اللَّهَ كَانَ عَلَيْكُمْ رَقِيبًا',
+      sahne: _SahneTuru.colHilal,
+      metin:
+          'Abdullah bin Ömer (r.a.) bir yolculukta sürü güden bir çobana rastladı ve onu denemek için "Bana şu koyunlardan birini sat, sahibine kurt kaptı dersin" dedi.\n\n'
+          'Çoban gökyüzüne bakıp şöyle cevap verdi: "Peki o zaman Allah nerede?" Bu söz Abdullah bin Ömer\'i çok duygulandırdı ve çobanın dürüstlüğünü övdü.',
+      ders: 'Kimsenin görmediği yerde bile dürüst kalmak gerçek takvadır.',
+      kaynak: 'Beyhakî, Şuabü\'l-İmân',
     ),
   ];
 
@@ -395,6 +525,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   void dispose() {
     _uykuTimer?.cancel();
     _bitisSub?.cancel();
+    _ttsKanal.invokeMethod('stopSpeak').catchError((_) {});
     _player.dispose();
     super.dispose();
   }
@@ -428,18 +559,37 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
     }
   }
 
+  static const _ttsKanal = MethodChannel('com.ersanak.huzurvakti/widget');
+
   Future<void> _oynatDuraklat() async {
-    if (widget.hikaye.sesUrl.isEmpty && !_indirildi) return;
+    final mp3Var = widget.hikaye.sesUrl.isNotEmpty || _indirildi;
     if (_caliyor) {
-      await _player.pause();
+      if (mp3Var) {
+        await _player.pause();
+      } else {
+        try {
+          await _ttsKanal.invokeMethod('stopSpeak');
+        } catch (_) {}
+      }
       if (mounted) setState(() => _caliyor = false);
     } else {
-      await _player.setPlaybackRate(_hiz);
-      if (_indirildi) {
-        final f = await _yerelSesDosyasi();
-        await _player.play(DeviceFileSource(f.path));
+      if (mp3Var) {
+        await _player.setPlaybackRate(_hiz);
+        if (_indirildi) {
+          final f = await _yerelSesDosyasi();
+          await _player.play(DeviceFileSource(f.path));
+        } else {
+          await _player.play(UrlSource(widget.hikaye.sesUrl));
+        }
       } else {
-        await _player.play(UrlSource(widget.hikaye.sesUrl));
+        final okunacak =
+            '${widget.hikaye.baslik}. ${widget.hikaye.metin} Kıssadan hisse: ${widget.hikaye.ders}';
+        try {
+          await _ttsKanal.invokeMethod('speakTurkish', {
+            'text': okunacak,
+            'rate': _hiz,
+          });
+        } catch (_) {}
       }
       if (mounted) setState(() => _caliyor = true);
     }
@@ -460,6 +610,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
         if (_kalanUykuSaniye <= 1) {
           t.cancel();
           await _player.pause();
+          await _ttsKanal.invokeMethod('stopSpeak').catchError((_) {});
           if (mounted) {
             setState(() {
               _caliyor = false;
@@ -478,7 +629,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final h = widget.hikaye;
-    final sesHazir = h.sesUrl.isNotEmpty || _indirildi;
+    const sesHazir = true;
 
     return Scaffold(
       appBar: AppBar(title: Text(h.kategori), centerTitle: true),
@@ -555,7 +706,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'İnsan sesi yakında',
+                          'Türkçe Sesli Anlatıcı',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,

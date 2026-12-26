@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'kitap_mushaf_widget.dart';
+import 'kuran_gelismis_servisi.dart';
 import 'sure_isimleri.dart';
 import 'tecvid_parser.dart';
 
@@ -132,9 +133,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
     if (liste == null || idx < 0 || idx >= liste.length) return;
     if (mounted) setState(() => _calanIndex = idx);
     try {
-      final url =
-          'https://cdn.islamic.network/quran/audio/128/${widget.kariKodu}/${liste[idx].globalNo}.mp3';
-      await _player.play(UrlSource(url));
+      await kariSesOynat(_player, widget.kariKodu, liste[idx].globalNo);
     } catch (_) {
       if (mounted) setState(() => _calanIndex = null);
     }
@@ -186,7 +185,10 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                 final cuz = ayetler.isNotEmpty ? ayetler.first.cuzNo : 1;
 
                 return SafeArea(
-                  child: KitapMushafSayfasi(
+                  child: AnimatedPadding(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.only(top: _kontrollerGorunur ? 54 : 0),
+                    child: KitapMushafSayfasi(
                     ayetler: ayetler
                         .map(
                           (a) => KitapAyetVerisi(
@@ -206,7 +208,8 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                     player: _player,
                     onAyetDokun: _indeksiCal,
                   ),
-                );
+                ),
+                  );
               },
             ),
           ),

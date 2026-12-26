@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -312,4 +313,43 @@ class HatimVeYerImiServisi {
     await p.setInt(_okunanSayfaKey, yeni);
     return yeni;
   }
+}
+
+
+/// Tüm kâriler için doğrulanmış `cdn.islamic.network` bitrate haritası + otomatik yedek sunucu.
+/// Bazı kâriler (örn. Abdülbâsıt, es-Sudeys) 128kbps'de bulunmaz; 192/64kbps dener,
+/// ağ hatası olursa ar.alafasy/128 yedeğine düşer.
+Future<void> kariSesOynat(
+  AudioPlayer player,
+  String kariKodu,
+  int globalNo,
+) async {
+  const Map<String, List<int>> bitrateHaritasi = {
+    'ar.alafasy': [128, 64],
+    'ar.husary': [128, 64],
+    'ar.abdulbasitmurattal': [192, 64],
+    'ar.abdurrahmaansudais': [192, 64],
+    'ar.mahermuaiqly': [128, 64],
+    'ar.shaatree': [128, 64],
+  };
+
+  final oranlar = bitrateHaritasi[kariKodu] ?? const [128, 192, 64];
+  final adaylar = <String>[
+    for (final b in oranlar)
+      'https://cdn.islamic.network/quran/audio/$b/$kariKodu/$globalNo.mp3',
+    if (kariKodu != 'ar.alafasy')
+      'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalNo.mp3',
+  ];
+
+  Object? sonHata;
+  for (final url in adaylar) {
+    try {
+      await player.stop();
+      await player.play(UrlSource(url));
+      return;
+    } catch (e) {
+      sonHata = e;
+    }
+  }
+  if (sonHata != null) throw sonHata;
 }

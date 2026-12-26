@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
 
 const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: false);
@@ -103,6 +105,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   String _seciliKanal = 'Mahalle Sohbeti';
   late String _seciliCami;
   List<_CamiMesaj> _mesajlar = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _bulutSub;
   _CamiMesaj? _yanitlanan;
   bool _sabitDuyuruAcik = true;
   bool _kvkkOnayli = false;
@@ -120,6 +123,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   @override
   void dispose() {
+    _bulutSub?.cancel();
     _mesajCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -207,6 +211,35 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         ),
       ];
 
+
+  void _bulutDinle() {
+    _bulutSub?.cancel();
+    _bulutSub = FirebaseCanliServisi.camiMesajlariAkisi(_seciliCami).listen(
+      (bulutListesi) {
+        if (!mounted || bulutListesi.isEmpty) return;
+        final yeniMesajlar = bulutListesi.map((m) {
+          final ms = (m['istemciMs'] as num?)?.toInt();
+          final dt = ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : DateTime.now();
+          final saat = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+          return _CamiMesaj(
+            id: (m['id'] ?? '').toString(),
+            kanal: (m['kategori'] ?? 'Mahalle Sohbeti').toString(),
+            gonderen: (m['yazarAd'] ?? 'Cemaat Üyesi').toString(),
+            rol: 'Cemaat',
+            metin: (m['metin'] ?? '').toString(),
+            saat: saat,
+            benden: false,
+            tepkiler: const {},
+          );
+        }).toList();
+        setState(() {
+          _mesajlar = yeniMesajlar;
+        });
+      },
+      onError: (_) {},
+    );
+  }
+
   Future<void> _yukle() async {
     final prefs = await SharedPreferences.getInstance();
     final dev = prefs.getBool(_devKey) ?? false;
@@ -228,10 +261,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
     if (mounted) {
       setState(() {
-        _testModuAcik = kDebugMode && dev;
+        _testModuAcik = (kDebugMode || kHuzurTestMode) && dev;
         if (cami != null && cami.trim().isNotEmpty) _seciliCami = cami.trim();
         _mesajlar = liste;
       });
+      _bulutDinle();
     }
   }
 
@@ -351,6 +385,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (secilen != null && secilen.isNotEmpty && mounted) {
       setState(() => _seciliCami = secilen);
       await _kaydet();
+      _bulutDinle();
     }
   }
 
@@ -404,6 +439,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       _yanitlanan = null;
     });
     await _kaydet();
+    await FirebaseCanliServisi.camiMesajiGonder(
+      camiAdi: _seciliCami,
+      yazarAd: 'Cemaat Üyesi',
+      metin: txt,
+      kategori: _seciliKanal,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(

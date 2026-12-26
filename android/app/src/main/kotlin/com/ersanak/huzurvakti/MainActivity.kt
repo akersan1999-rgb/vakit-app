@@ -182,6 +182,25 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "speakTurkish" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val rate = (call.argument<Double>("rate") ?: 1.0).toFloat().coerceIn(0.6f, 1.6f)
+                        if (text.isNotBlank()) {
+                            val konus = {
+                                tts?.setLanguage(Locale("tr", "TR"))
+                                tts?.setPitch(0.94f)
+                                tts?.setSpeechRate(rate)
+                                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_hikaye")
+                            }
+                            if (ttsReady) {
+                                konus()
+                            } else {
+                                initTts { konus() }
+                            }
+                        }
+                        result.success(true)
+                    }
+
                     "stopSpeak" -> {
                         tts?.stop()
                         result.success(true)

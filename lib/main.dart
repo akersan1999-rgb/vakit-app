@@ -12,6 +12,7 @@ import 'camiler_ekrani.dart';
 import 'dualar_ekrani.dart';
 import 'esma_ve_gunler.dart';
 import 'guncelleme_servisi.dart';
+import 'firebase_canli_servisi.dart';
 import 'hata_rapor_servisi.dart';
 import 'hikayeler_ekrani.dart';
 import 'gunun_sozleri.dart';
@@ -23,6 +24,7 @@ import 'namaz_rehberi_ekrani.dart';
 import 'ozel_gun_tema.dart';
 import 'paylasim_karti.dart';
 import 'sehirler.dart';
+import 'ramazan_ve_ibadet_ekrani.dart';
 import 'tema.dart';
 import 'takvim_ekrani.dart';
 import 'widget_servisi.dart';
@@ -36,6 +38,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HataRaporServisi.baslat();
   await DiyanetVakitServisi.onbellekYukle();
+  await FirebaseCanliServisi.baslat();
   runApp(const VakitApp());
 }
 
@@ -743,9 +746,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                                 Text(
                                   _sureFormatla(_kalanSure),
                                   style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFF3CF6B),
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.0,
                                   ),
                                 ),
                                 const Text(
@@ -886,7 +890,41 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
           ],
           const SizedBox(height: 12),
-          // Hızlı Erişim Kartları (3 satır x 2)
+          // Hızlı Erişim Kartları — Öne Çıkan Ramazan & İbadet Takibi
+          Row(
+            children: [
+              _hizliKart(
+                context: context,
+                ikon: Icons.nights_stay_rounded,
+                baslik: 'Ramazan & İbadet',
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => RamazanVeIbadetEkrani(
+                      lat: _lat,
+                      lng: _lng,
+                      sehirAdi: _konumDurumu,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _hizliKart(
+                context: context,
+                ikon: Icons.forum_outlined,
+                baslik: 'Canlı Cami Forumu',
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               _hizliKart(

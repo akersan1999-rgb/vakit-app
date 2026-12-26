@@ -1,3 +1,4 @@
+import 'firebase_canli_servisi.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -156,13 +157,28 @@ class HataRaporServisi {
                         'Açıklama: $aciklama\n\n'
                         'Son Teknik Kayıtlar:\n'
                         '${sonLoglar.isEmpty ? "Kayıtlı çökme yok." : sonLoglar}';
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        text: rapor,
-                        subject: 'Huzur Vakti v${GuncellemeServisi.mevcutSurum} Hata Raporu',
-                      ),
+                    final bulutaGitti = await FirebaseCanliServisi.geriBildirimGonder(
+                      aciklama: aciklama,
+                      surum: 'v${GuncellemeServisi.mevcutSurum}+${GuncellemeServisi.mevcutBuild}',
+                      sonLoglar: loglar,
                     );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (bulutaGitti) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Geri bildiriminiz geliştiriciye doğrudan iletildi. Teşekkürler!'),
+                          ),
+                        );
+                      }
+                    } else {
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          text: rapor,
+                          subject: 'Huzur Vakti v${GuncellemeServisi.mevcutSurum} Hata Raporu',
+                        ),
+                      );
+                    }
                   },
                   icon: const Icon(Icons.send_rounded, size: 18),
                   label: const Text('Raporu Gönder'),

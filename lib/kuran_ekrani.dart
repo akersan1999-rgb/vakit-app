@@ -10,6 +10,7 @@ import 'sure_isimleri.dart';
 import 'kitap_mushaf_widget.dart';
 import 'tam_ekran_mushaf_ekrani.dart';
 import 'tecvid_parser.dart';
+import 'kuran_gelismis_servisi.dart';
 
 const List<(String, String)> mealDilleri = [
   ('tr.diyanet', 'Türkçe (Diyanet)'),
@@ -90,15 +91,44 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
   Duration _poz = Duration.zero;
   Duration _sur = Duration.zero;
 
+  Future<void> _sureVePozisyonCek() async {
+    try {
+      final d = await widget.player.getDuration();
+      final p = await widget.player.getCurrentPosition();
+      if (!mounted) return;
+      if ((d != null && d.inMilliseconds > 0) || (p != null && p.inMilliseconds > 0)) {
+        setState(() {
+          if (d != null && d.inMilliseconds > 0) _sur = d;
+          if (p != null) _poz = p;
+        });
+      }
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    _sureVePozisyonCek();
     _posSub = widget.player.onPositionChanged.listen((d) {
-      if (mounted) setState(() => _poz = d);
+      if (!mounted) return;
+      if (_sur.inMilliseconds <= 0) {
+        _sureVePozisyonCek();
+      }
+      setState(() => _poz = d);
     });
     _durSub = widget.player.onDurationChanged.listen((d) {
-      if (mounted) setState(() => _sur = d);
+      if (mounted && d.inMilliseconds > 0) setState(() => _sur = d);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant _CanliAyetOkumaWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.metin != widget.metin) {
+      _poz = Duration.zero;
+      _sur = Duration.zero;
+      _sureVePozisyonCek();
+    }
   }
 
   @override
@@ -110,8 +140,11 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final ilerleme = _sur.inMilliseconds > 0
-        ? (_poz.inMilliseconds / _sur.inMilliseconds).clamp(0.0, 1.0)
+    final kelimeSayisi = widget.metin.trim().split(RegExp(r'\s+')).length;
+    final tahminiMs = (kelimeSayisi * 750).clamp(2500, 45000);
+    final etkiliSureMs = _sur.inMilliseconds > 0 ? _sur.inMilliseconds : tahminiMs;
+    final ilerleme = _poz.inMilliseconds > 0
+        ? (_poz.inMilliseconds / etkiliSureMs).clamp(0.0, 1.0)
         : 0.0;
     final spanlar = TecvidParser.parseKelimeTakip(
       metin: widget.metin,
@@ -1423,11 +1456,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
     final globalNo = _ayetler[index].globalNo;
     try {
       setState(() => _calanIndex = index);
-      await _player.play(
-        UrlSource(
-          'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
-        ),
-      );
+      await kariSesOynat(_player, _kariKodu, globalNo);
       await _player.setPlaybackRate(_hiz);
     } catch (_) {
       if (mounted) {
@@ -1956,11 +1985,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
     final globalNo = _ayetler[index].$1;
     try {
       setState(() => _calanIndex = index);
-      await _player.play(
-        UrlSource(
-          'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
-        ),
-      );
+      await kariSesOynat(_player, _kariKodu, globalNo);
       await _player.setPlaybackRate(_hiz);
     } catch (_) {
       if (mounted) {
@@ -2438,11 +2463,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
     if (sayaciSifirla) _mevcutTekrarSayac = 0;
     final globalNo = _ayetler[index].$1;
     setState(() => _calanIndex = index);
-    await _player.play(
-      UrlSource(
-        'https://cdn.islamic.network/quran/audio/128/$_kariKodu/$globalNo.mp3',
-      ),
-    );
+    await kariSesOynat(_player, _kariKodu, globalNo);
     await _player.setPlaybackRate(_hiz);
   }
 

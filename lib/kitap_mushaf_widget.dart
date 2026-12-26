@@ -197,18 +197,28 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     _durSub?.cancel();
     final p = widget.player;
     if (p == null) return;
+    p.getDuration().then((d) {
+      if (mounted && d != null && d.inMilliseconds > 0) _sure = d;
+    }).catchError((_) {});
     _posSub = p.onPositionChanged.listen((d) {
       if (!mounted || widget.calanIndex == null) return;
       _pozisyon = d;
+      if (_sure.inMilliseconds <= 0) {
+        p.getDuration().then((dur) {
+          if (mounted && dur != null && dur.inMilliseconds > 0) {
+            _sure = dur;
+          }
+        }).catchError((_) {});
+      }
       // Yalnızca aktif kelime adımı değiştiğinde yenile — gereksiz rebuild ve titreme sıfır!
-      final adim = (_canliIlerleme * 24).floor();
+      final adim = (_canliIlerleme * 48).floor();
       if (adim != _sonKelimeAdimi) {
         _sonKelimeAdimi = adim;
         setState(() {});
       }
     });
     _durSub = p.onDurationChanged.listen((d) {
-      if (mounted) _sure = d;
+      if (mounted && d.inMilliseconds > 0) _sure = d;
     });
   }
 
@@ -220,7 +230,11 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     }
     if (oldWidget.calanIndex != widget.calanIndex) {
       _pozisyon = Duration.zero;
+      _sure = Duration.zero;
       _sonKelimeAdimi = -1;
+      widget.player?.getDuration().then((d) {
+        if (mounted && d != null && d.inMilliseconds > 0) _sure = d;
+      }).catchError((_) {});
     }
   }
 
@@ -251,8 +265,14 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   }
 
   double get _canliIlerleme {
-    if (_sure.inMilliseconds <= 0) return 0.0;
-    return (_pozisyon.inMilliseconds / _sure.inMilliseconds).clamp(0.0, 1.0);
+    if (_pozisyon.inMilliseconds <= 0) return 0.0;
+    int etkiliMs = _sure.inMilliseconds;
+    if (etkiliMs <= 0 && widget.calanIndex != null && widget.calanIndex! < widget.ayetler.length) {
+      final kelimeler = widget.ayetler[widget.calanIndex!].tecvidliArapca.trim().split(RegExp(r'\s+')).length;
+      etkiliMs = (kelimeler * 750).clamp(2500, 45000);
+    }
+    if (etkiliMs <= 0) return 0.0;
+    return (_pozisyon.inMilliseconds / etkiliMs).clamp(0.0, 1.0);
   }
 
   @override

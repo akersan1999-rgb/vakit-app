@@ -14,6 +14,7 @@ class EsmaVeGunlerEkrani extends StatefulWidget {
 
 class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
   String _arama = '';
+  String _gunFiltresi = 'tumu'; // 'tumu', 'yaklasan', 'gecmis'
 
   static const _esmalar = [
     (1, 'الله', 'Allah', 'Eşi ve benzeri olmayan, bütün kemal sıfatları kendinde toplayan tek ilah.'),
@@ -259,6 +260,11 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
     final bugun = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     final gunler = IcerikServisi.diniGunler;
     final yaklasanlar = gunler.where((g) => !g.tarih.isBefore(bugun)).toList();
+    final gecmisler = gunler.where((g) => g.tarih.isBefore(bugun)).toList();
+    final sonGecen = gecmisler.isNotEmpty ? gecmisler.last : null;
+    final gosterilenGunler = _gunFiltresi == 'yaklasan'
+        ? yaklasanlar
+        : (_gunFiltresi == 'gecmis' ? gecmisler.reversed.toList() : gunler);
     final siradaki = yaklasanlar.isNotEmpty ? yaklasanlar.first : gunler.last;
     final kalanGun = siradaki.tarih.difference(bugun).inDays;
 
@@ -508,6 +514,48 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                     },
                   ),
                 ),
+                if (sonGecen != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.history_rounded, color: cs.primary, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Son Geçen Dini Gün',
+                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: cs.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              Text(
+                                '${sonGecen.ad} • ${DateFormat('dd.MM.yyyy').format(sonGecen.tarih)}',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${bugun.difference(sonGecen.tarih).inDays} gün önce',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'Dini Günler Takvimi',
@@ -517,7 +565,28 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                ...gunler.map((g) {
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text('Tümü (${gunler.length})'),
+                      selected: _gunFiltresi == 'tumu',
+                      onSelected: (_) => setState(() => _gunFiltresi = 'tumu'),
+                    ),
+                    ChoiceChip(
+                      label: Text('Yaklaşan (${yaklasanlar.length})'),
+                      selected: _gunFiltresi == 'yaklasan',
+                      onSelected: (_) => setState(() => _gunFiltresi = 'yaklasan'),
+                    ),
+                    ChoiceChip(
+                      label: Text('Geçmiş (${gecmisler.length})'),
+                      selected: _gunFiltresi == 'gecmis',
+                      onSelected: (_) => setState(() => _gunFiltresi = 'gecmis'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ...gosterilenGunler.map((g) {
                   final fark = g.tarih.difference(bugun).inDays;
                   final gecti = fark < 0;
                   final kart = IcerikServisi.anahtarlaBul(g.paylasimAnahtar);
