@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true
@@ -43,9 +46,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: HuzurVakti-APK
-          path: build/app/outputs/apk/release/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: HuzurVakti-PlayStore-AAB
           path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: GitHub Releases (2 GB limitli otomatik indirme linki)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Huzur Vakti Son Surum
+          make_latest: true
+          files: build/app/outputs/flutter-apk/app-release.apk
