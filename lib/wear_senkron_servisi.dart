@@ -31,7 +31,7 @@ class WearSenkronServisi {
       final fmt = DateFormat('HH:mm');
       final payload = jsonEncode({
         'sehir': sehirAdi,
-        'tarih': kayit.tarihAnahtari,
+        'tarih': kayit.tarih,
         'kaynak': kayit.kaynak,
         'imsak': fmt.format(kayit.imsak),
         'gunes': fmt.format(kayit.gunes),

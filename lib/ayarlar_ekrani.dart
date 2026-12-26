@@ -858,7 +858,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: () {
-                  Share.share(yedekJson, subject: 'Huzur Vakti Yedek');
+                  SharePlus.instance.share(ShareParams(text: yedekJson, subject: 'Huzur Vakti Yedek'));
                 },
                 icon: const Icon(Icons.backup),
                 label: const Text('Yedeği Paylaş / Kaydet'),
@@ -897,6 +897,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
         ],
       ),
     );
+    geriCtrl.dispose();
   }
 
   Future<void> _saattePlayStoreAc() async {
