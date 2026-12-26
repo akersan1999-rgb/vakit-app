@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
-const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: false);
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'moderasyon_servisi.dart';
+
+const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: false);
 
 class _CamiMesaj {
   final String id;

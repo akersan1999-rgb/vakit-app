@@ -323,13 +323,13 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                             Expanded(
                               child: DropdownButton<String>(
                                 isExpanded: true,
-                                value: BildirimServisi.sesProfilleri.any((e) => e.\$1 == ses)
+                                value: BildirimServisi.sesProfilleri.any((e) => e.$1 == ses)
                                     ? ses
                                     : 'ezan_bildirim',
                                 items: BildirimServisi.sesProfilleri
                                     .map((p) => DropdownMenuItem(
-                                          value: p.\$1,
-                                          child: Text(p.\$2, overflow: TextOverflow.ellipsis),
+                                          value: p.$1,
+                                          child: Text(p.$2, overflow: TextOverflow.ellipsis),
                                         ))
                                     .toList(),
                                 onChanged: (val) async {
