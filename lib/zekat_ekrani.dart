@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ZekatEkrani extends StatefulWidget {
   const ZekatEkrani({super.key});
@@ -17,7 +18,10 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
   final _borcCtrl = TextEditingController();
 
   bool _fiyatYukleniyor = false;
-  String _fiyatNotu = 'Güncel 24 ayar gram altın fiyatı çekiliyor...';
+  String _fiyatNotu = 'Güncel piyasa verileri çekiliyor...';
+  double? _gumusFiyat;
+  double? _usdFiyat;
+  double? _eurFiyat;
 
   @override
   void initState() {
@@ -25,45 +29,97 @@ class _ZekatEkraniState extends State<ZekatEkrani> {
     _canliAltinFiyatiCek();
   }
 
-  Future<void> _canliAltinFiyatiCek() async {
-    setState(() => _fiyatYukleniyor = true);
-    try {
-      final resp = await http
-          .get(
-            Uri.parse('https://finans.truncgil.com/today.json'),
-            headers: {'User-Agent': 'HuzurVaktiApp/1.4 (Aspar)'},
-          )
-          .timeout(const Duration(seconds: 6));
-
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final gram = (data['gram-altin'] ?? data['Gram Altın'])
-            as Map<String, dynamic>?;
-        final ham = (gram?['Satış'] ?? gram?['Alış'] ?? '').toString().trim();
-        // Türk formatı "6.114,51" veya "$..." temizliği
+  double? _satisOku(Map<String, dynamic> data, List<String> anahtarlar) {
+    for (final k in anahtarlar) {
+      final item = data[k];
+      if (item is Map<String, dynamic>) {
+        final ham = (item['Satış'] ?? item['Alış'] ?? '').toString().trim();
         final temiz = ham
             .replaceAll(RegExp(r'[^0-9,\.]'), '')
             .replaceAll('.', '')
             .replaceAll(',', '.');
-        final deger = double.tryParse(temiz);
-        if (deger != null && deger > 500 && mounted) {
+        final d = double.tryParse(temiz);
+        if (d != null && d > 0) return d;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _canliAltinFiyatiCek() async {
+    setState(() => _fiyatYukleniyor = true);
+    final prefs = await SharedPreferences.getInstance();
+    final cachedGram = prefs.getDouble('zekat_gram_altin_v1');
+    final cachedGumus = prefs.getDouble('zekat_gumus_v1');
+    final cachedUsd = prefs.getDouble('zekat_usd_v1');
+    final cachedEur = prefs.getDouble('zekat_eur_v1');
+    if (cachedGram != null && cachedGram > 500 && mounted) {
+      _gramFiyatCtrl.text = cachedGram.round().toString();
+      _gumusFiyat = cachedGumus;
+      _usdFiyat = cachedUsd;
+      _eurFiyat = cachedEur;
+    }
+
+    try {
+      final resp = await http
+          .get(
+            Uri.parse('https://finans.truncgil.com/today.json'),
+            headers: {'User-Agent': 'HuzurVaktiApp/4.3 (Aspar)'},
+          )
+          .timeout(const Duration(seconds: 7));
+
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final gram = _satisOku(data, ['gram-altin', 'Gram Altın']);
+        final gumus = _satisOku(data, ['gumus', 'Gümüş']);
+        final usd = _satisOku(data, ['USD', 'usd']);
+        final eur = _satisOku(data, ['EUR', 'eur']);
+
+        if (gram != null && gram > 500 && mounted) {
+          await prefs.setDouble('zekat_gram_altin_v1', gram);
+          if (gumus != null) await prefs.setDouble('zekat_gumus_v1', gumus);
+          if (usd != null) await prefs.setDouble('zekat_usd_v1', usd);
+          if (eur != null) await prefs.setDouble('zekat_eur_v1', eur);
           setState(() {
-            _gramFiyatCtrl.text = deger.round().toString();
-            _fiyatNotu =
-                'Canlı piyasa fiyatı güncellendi (${_tlFormat(deger)} / gr)';
+            _gramFiyatCtrl.text = gram.round().toString();
+            _gumusFiyat = gumus;
+            _usdFiyat = usd;
+            _eurFiyat = eur;
+            _fiyatNotu = 'Canlı piyasa güncellendi (${_tlFormat(gram)} / gr)';
           });
           return;
         }
       }
     } catch (_) {
-      // Çevrimdışıysa varsayılan değerle devam et
+      // Yedek döviz/piyasa servisi
+      try {
+        final fx = await http
+            .get(Uri.parse('https://open.er-api.com/v6/latest/USD'))
+            .timeout(const Duration(seconds: 6));
+        if (fx.statusCode == 200) {
+          final body = jsonDecode(fx.body) as Map<String, dynamic>;
+          final rates = body['rates'] as Map<String, dynamic>?;
+          final tryRate = (rates?['TRY'] as num?)?.toDouble();
+          final eurRate = (rates?['EUR'] as num?)?.toDouble();
+          if (tryRate != null && mounted) {
+            await prefs.setDouble('zekat_usd_v1', tryRate);
+            final eurTry = (eurRate != null && eurRate > 0) ? tryRate / eurRate : null;
+            if (eurTry != null) await prefs.setDouble('zekat_eur_v1', eurTry);
+            setState(() {
+              _usdFiyat = tryRate;
+              _eurFiyat = eurTry;
+              _fiyatNotu = 'Döviz kurları güncel; altın fiyatı önbellekten/elle.';
+            });
+          }
+        }
+      } catch (_) {}
     } finally {
       if (mounted) {
         setState(() {
           _fiyatYukleniyor = false;
           if (_fiyatNotu.contains('çekiliyor')) {
-            _fiyatNotu =
-                'Çevrimdışı tahmini fiyat kullanılıyor; isterseniz elle değiştirebilirsiniz.';
+            _fiyatNotu = cachedGram != null
+                ? 'Son kayıtlı piyasa fiyatı gösteriliyor; elle değiştirebilirsiniz.'
+                : 'Çevrimdışı tahmini fiyat kullanılıyor; elle değiştirebilirsiniz.';
           }
         });
       }
