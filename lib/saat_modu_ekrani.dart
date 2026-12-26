@@ -4,9 +4,10 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-/// Samsung Galaxy Watch (Wear OS) tarzı yuvarlak AMOLED Saat Modu &
-/// Akıllı Saat Eşleştirme Ekranı.
+/// Samsung Galaxy Watch (Wear OS) uyumlu AMOLED Saat Modu &
+/// Akıllı Saat Kurulum / Senkronizasyon Ekranı (Ayarlar içinden erişilir).
 class SaatModuEkrani extends StatefulWidget {
   final double lat;
   final double lng;
@@ -28,6 +29,13 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
   DateTime _simdi = DateTime.now();
   int _hizliZikir = 0;
 
+  static const _saatPlayMarketUri =
+      'market://details?id=com.ersanak.huzurvakti.wear';
+  static const _saatPlayWebUrl =
+      'https://play.google.com/store/apps/details?id=com.ersanak.huzurvakti.wear';
+  static const _saatApkUrl =
+      'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/huzur-vakti-saat.apk';
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +48,11 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _saatApkIndir() async {
+    final uri = Uri.parse(_saatApkUrl);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -68,24 +81,25 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
     final dk = (kalan.inMinutes % 60).clamp(0, 59).toString().padLeft(2, '0');
     final sn = (kalan.inSeconds % 60).clamp(0, 59).toString().padLeft(2, '0');
     final oran = (1.0 - (kalan.inSeconds / (6 * 3600)).clamp(0.0, 1.0));
+    final ekranW = MediaQuery.of(context).size.width;
+    final kadranBoyut = (ekranW * 0.72).clamp(230.0, 300.0);
 
     return Scaffold(
       backgroundColor: const Color(0xFF040A08),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: const Text('Akıllı Saat & Watch Modu'),
+        title: const Text('Akıllı Saat (Wear OS)'),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-            // Samsung Galaxy Watch Yuvarlak AMOLED Kadran
             Center(
               child: Container(
-                width: 300,
-                height: 300,
+                width: kadranBoyut,
+                height: kadranBoyut,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: const RadialGradient(
@@ -105,97 +119,133 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
                 ),
                 child: CustomPaint(
                   painter: _SaatHalkaPainter(oran: oran),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        widget.sehirAdi.toUpperCase(),
-                        style: const TextStyle(
-                          color: Color(0xFF7CE8C4),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        DateFormat('HH:mm').format(_simdi),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 48,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0C75E).withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          '$hedefAd • $saat:$dk:$sn',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          widget.sehirAdi.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFFFFE082),
-                            fontSize: 14,
+                            color: Color(0xFF7CE8C4),
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.explore_outlined,
-                            color: Color(0xFF7CE8C4),
-                            size: 15,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Kıble ${kible.round()}°',
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            DateFormat('HH:mm').format(_simdi),
                             style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
+                              color: Colors.white,
+                              fontSize: 46,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.4,
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          GestureDetector(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              setState(() => _hizliZikir++);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0E7A62),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                'Zikir: $_hizliZikir',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFFF0C75E).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            '$hedefAd • $saat:$dk:$sn',
+                            style: const TextStyle(
+                              color: Color(0xFFFFE082),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.explore_outlined,
+                                  color: Color(0xFF7CE8C4),
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Kıble ${kible.round()}°',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                setState(() => _hizliZikir++);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0E7A62),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'Zikir: $_hizliZikir',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF0C75E),
+                  foregroundColor: const Color(0xFF05261F),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _saatApkIndir,
+                icon: const Icon(Icons.download_rounded),
+                label: const Text(
+                  'Samsung Galaxy Watch (Wear OS) APK İndir',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: const Color(0xFF0E1F1A),
@@ -215,21 +265,23 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
                         size: 22,
                       ),
                       SizedBox(width: 8),
-                      Text(
-                        'Samsung Galaxy Watch & Wear OS Bağlantısı',
-                        style: TextStyle(
-                          color: Color(0xFFF6D97A),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14.5,
+                      Expanded(
+                        child: Text(
+                          'Samsung Galaxy Watch & Wear OS Bağlantısı',
+                          style: TextStyle(
+                            color: Color(0xFFF6D97A),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: 8),
+                  SizedBox(height: 10),
                   Text(
-                    '1. Telefonunuzdaki Galaxy Wearable uygulamasından Bildirimler > Uygulama Bildirimleri bölümüne girip "Huzur Vakti"ni açın.\n'
-                    '2. Her ezan vaktinde ve vakit öncesi hatırlatmalarda saatinize otomatik zengin vakit kartı ve titreşim gelir.\n'
-                    '3. Bu ekranı gece başucu veya AMOLED saat modu olarak da kullanabilirsiniz.',
+                    '1. Bildirim Eşleme: Galaxy Wearable uygulamasından Bildirimler > Uygulama Bildirimleri bölümüne girip "Huzur Vakti"ni açın.\n'
+                    '2. Bağımsız Saat Uygulaması: Yukarıdan Wear OS APK dosyasını telefonunuza indirip Wear Installer 2 ile Wi-Fi üzerinden saatinize kurabilirsiniz.\n'
+                    '3. Bu ekranı ayrıca telefonunuzda gece başucu AMOLED saat modu olarak da kullanabilirsiniz.',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
@@ -259,7 +311,7 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
         return 'Akşam';
       case Prayer.isha:
         return 'Yatsı';
-      case Prayer.none:
+      default:
         return 'İmsak';
     }
   }
@@ -267,35 +319,33 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
 
 class _SaatHalkaPainter extends CustomPainter {
   final double oran;
-  _SaatHalkaPainter({required this.oran});
+  const _SaatHalkaPainter({required this.oran});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2 - 12;
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 12;
+    final arka = Paint()
+      ..color = Colors.white12
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6;
+    final on = Paint()
+      ..color = const Color(0xFFF0C75E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
 
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..color = Colors.white12
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6,
-    );
-
+    canvas.drawCircle(center, radius, arka);
     canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r),
+      Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
-      2 * math.pi * oran.clamp(0.02, 1.0),
+      2 * math.pi * oran,
       false,
-      Paint()
-        ..color = const Color(0xFFF0C75E)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeCap = StrokeCap.round,
+      on,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _SaatHalkaPainter old) => old.oran != oran;
+  bool shouldRepaint(covariant _SaatHalkaPainter oldDelegate) =>
+      oldDelegate.oran != oran;
 }

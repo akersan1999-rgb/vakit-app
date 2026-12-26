@@ -50,6 +50,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     final kayitliTarih = prefs.getString('kaza_son_tarih') ?? '';
     final bugun = _bugunAnahtari;
 
+    if (!mounted) return;
     setState(() {
       for (final (anahtar, _) in _vakitler) {
         _borclar[anahtar] = prefs.getInt('kaza_$anahtar') ?? 0;
@@ -99,6 +100,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     final mevcut = _borclar[anahtar] ?? 0;
     if (mevcut <= 0) return;
     HapticFeedback.lightImpact();
+    if (!mounted) return;
     setState(() {
       _borclar[anahtar] = mevcut - 1;
       _bugunKilinan += 1;
@@ -109,6 +111,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
 
   Future<void> _birGunlukKazaKil() async {
     int dusulen = 0;
+    if (!mounted) return;
     setState(() {
       for (final (anahtar, _) in _vakitler) {
         final mevcut = _borclar[anahtar] ?? 0;

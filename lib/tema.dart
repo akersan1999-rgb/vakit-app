@@ -1,0 +1,274 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+/// Huzur Vakti tek merkezli tasarım ve tema sistemi.
+/// Renk paleti: Derin Zümrüt (#0B3D2E), Sıcak Altın (#C59B27), Ferah Krem (#FAF6EE).
+class HuzurTema {
+  HuzurTema._();
+
+  static const Color zumrutKoyu = Color(0xFF0B3D2E);
+  static const Color zumrutOrta = Color(0xFF0E5A45);
+  static const Color zumrutAcik = Color(0xFF5EEAD4);
+  static const Color altin = Color(0xFFC59B27);
+  static const Color altinParlak = Color(0xFFE5C158);
+  static const Color kremZemin = Color(0xFFFAF6EE);
+  static const Color kremKart = Color(0xFFFFFFFF);
+  static const Color geceZemin = Color(0xFF081411);
+  static const Color geceKart = Color(0xFF11221D);
+  static const Color geceKenar = Color(0xFF284239);
+
+  static ThemeData get acikTema {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: zumrutKoyu,
+      primary: zumrutKoyu,
+      secondary: altin,
+      surface: kremZemin,
+      brightness: Brightness.light,
+    ).copyWith(
+      surfaceContainerLowest: kremKart,
+      surfaceContainerLow: const Color(0xFFF5EFE3),
+      surfaceContainer: const Color(0xFFEFE7D6),
+      surfaceContainerHighest: const Color(0xFFE6DCC8),
+      outlineVariant: const Color(0xFFD6C8AA),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: kremZemin,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: zumrutKoyu,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: kremKart,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: altin.withValues(alpha: 0.22)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: kremKart,
+        indicatorColor: zumrutKoyu.withValues(alpha: 0.12),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? zumrutKoyu : const Color(0xFF4F635C),
+          );
+        }),
+      ),
+    );
+  }
+
+  static ThemeData get koyuTema {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: zumrutKoyu,
+      secondary: altinParlak,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: zumrutAcik,
+      secondary: altinParlak,
+      surface: geceZemin,
+      onSurface: const Color(0xFFF5F8F6),
+      onSurfaceVariant: const Color(0xFFCADBD4),
+      surfaceContainerLowest: const Color(0xFF060F0D),
+      surfaceContainerLow: const Color(0xFF0D1B17),
+      surfaceContainer: geceKart,
+      surfaceContainerHighest: const Color(0xFF193029),
+      outlineVariant: geceKenar,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: geceZemin,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Color(0xFFF5F8F6),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: geceKart,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: altinParlak.withValues(alpha: 0.22)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF0B1915),
+        indicatorColor: altinParlak.withValues(alpha: 0.18),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? altinParlak : const Color(0xFF9EB5AD),
+          );
+        }),
+      ),
+    );
+  }
+
+  /// Vakte göre değişen canlı gökyüzü geçişi (İmsak, Güneş, Öğle, İkindi, Akşam, Yatsı).
+  static LinearGradient vakteGoreGokyuzu(String vakitAdi, {required bool koyu}) {
+    final v = vakitAdi.toLowerCase();
+    if (v.contains('imsak') || v.contains('sabah')) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: koyu
+            ? const [Color(0xFF0A1628), Color(0xFF12323D), Color(0xFF2B3E38)]
+            : const [Color(0xFF14284B), Color(0xFF1D4E56), Color(0xFF8C6D3F)],
+      );
+    }
+    if (v.contains('güneş') || v.contains('gunes')) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: koyu
+            ? const [Color(0xFF1A2924), Color(0xFF2E4738), Color(0xFF5A4924)]
+            : const [Color(0xFF0E4D3A), Color(0xFF28735B), Color(0xFFC59B27)],
+      );
+    }
+    if (v.contains('öğle') || v.contains('ogle')) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: koyu
+            ? const [Color(0xFF0B2B22), Color(0xFF124638), Color(0xFF1A5A48)]
+            : const [Color(0xFF0B4635), Color(0xFF136850), Color(0xFF2E8B6E)],
+      );
+    }
+    if (v.contains('ikindi')) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: koyu
+            ? const [Color(0xFF162C24), Color(0xFF2F4A38), Color(0xFF6B5323)]
+            : const [Color(0xFF0E4836), Color(0xFF3E6B48), Color(0xFFB8892B)],
+      );
+    }
+    if (v.contains('akşam') || v.contains('aksam')) {
+      return LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: koyu
+            ? const [Color(0xFF0C1D24), Color(0xFF17362E), Color(0xFF4A3520)]
+            : const [Color(0xFF13293D), Color(0xFF1B4332), Color(0xFF9E5A2B)],
+      );
+    }
+    // Yatsı / Gece
+    return const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF06110E), Color(0xFF0B2620), Color(0xFF12362C)],
+    );
+  }
+}
+
+/// Selçuklu sekiz köşeli yıldız geometrik arka plan deseni (insan/figür tasviri içermez).
+class GeometrikDesenPainter extends CustomPainter {
+  final Color renk;
+  final double boyut;
+
+  const GeometrikDesenPainter({
+    this.renk = const Color(0x18E5C158),
+    this.boyut = 56,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = renk
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+
+    final adim = boyut;
+    for (double y = 0; y < size.height + adim; y += adim) {
+      for (double x = 0; x < size.width + adim; x += adim) {
+        _yildizCiz(canvas, Offset(x, y), adim * 0.34, paint);
+      }
+    }
+  }
+
+  void _yildizCiz(Canvas canvas, Offset merkez, double r, Paint paint) {
+    final path = Path();
+    const kose = 8;
+    for (int i = 0; i < kose * 2; i++) {
+      final aci = (i * math.pi) / kose;
+      final yaricap = i.isEven ? r : r * 0.45;
+      final px = merkez.dx + yaricap * math.cos(aci);
+      final py = merkez.dy + yaricap * math.sin(aci);
+      if (i == 0) {
+        path.moveTo(px, py);
+      } else {
+        path.lineTo(px, py);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant GeometrikDesenPainter oldDelegate) =>
+      oldDelegate.renk != renk || oldDelegate.boyut != boyut;
+}
+
+/// Yumuşak animasyonlu, ferah, altın ince çerçeveli standart Huzur Vakti kartı.
+class HuzurKart extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool vurgulu;
+  final VoidCallback? onTap;
+
+  const HuzurKart({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.vurgulu = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    final zemin = vurgulu
+        ? (koyu ? const Color(0xFF16352B) : const Color(0xFFFDF8EA))
+        : (koyu ? HuzurTema.geceKart : HuzurTema.kremKart);
+    final kenar = vurgulu
+        ? (koyu ? HuzurTema.altinParlak : HuzurTema.altin)
+        : (koyu
+            ? HuzurTema.altinParlak.withValues(alpha: 0.20)
+            : HuzurTema.altin.withValues(alpha: 0.22));
+
+    final icerik = AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: zemin,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kenar, width: vurgulu ? 1.4 : 1.0),
+      ),
+      child: child,
+    );
+
+    if (onTap == null) return icerik;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: icerik,
+    );
+  }
+}

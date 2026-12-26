@@ -31,29 +31,72 @@ class CamilerEkrani extends StatefulWidget {
 class _CamilerEkraniState extends State<CamilerEkrani> {
   List<CamiBilgisi> _camiler = [];
   bool _yukleniyor = true;
+  bool _canliGpsKullanildi = false;
   String? _hata;
+  late double _aktifLat;
+  late double _aktifLng;
 
   @override
   void initState() {
     super.initState();
+    _aktifLat = widget.lat;
+    _aktifLng = widget.lng;
     _camileriGetir();
+  }
+
+  Future<void> _canliKonumuAl() async {
+    try {
+      final servisAcik = await Geolocator.isLocationServiceEnabled();
+      if (!servisAcik) {
+        _canliGpsKullanildi = false;
+        return;
+      }
+      var izin = await Geolocator.checkPermission();
+      if (izin == LocationPermission.denied) {
+        izin = await Geolocator.requestPermission();
+      }
+      if (izin == LocationPermission.whileInUse ||
+          izin == LocationPermission.always) {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+        _aktifLat = pos.latitude;
+        _aktifLng = pos.longitude;
+        _canliGpsKullanildi = true;
+        return;
+      }
+    } catch (_) {
+      try {
+        final son = await Geolocator.getLastKnownPosition();
+        if (son != null) {
+          _aktifLat = son.latitude;
+          _aktifLng = son.longitude;
+          _canliGpsKullanildi = true;
+          return;
+        }
+      } catch (_) {}
+    }
+    _canliGpsKullanildi = false;
   }
 
   Future<List<CamiBilgisi>> _overpassDene(String endpoint) async {
     final sorgu = '''
 [out:json][timeout:10];
 (
-  node["amenity"="place_of_worship"](around:5000,${widget.lat},${widget.lng});
-  way["amenity"="place_of_worship"](around:5000,${widget.lat},${widget.lng});
-  node["building"="mosque"](around:5000,${widget.lat},${widget.lng});
-  way["building"="mosque"](around:5000,${widget.lat},${widget.lng});
+  node["amenity"="place_of_worship"](around:5000,$_aktifLat,$_aktifLng);
+  way["amenity"="place_of_worship"](around:5000,$_aktifLat,$_aktifLng);
+  node["building"="mosque"](around:5000,$_aktifLat,$_aktifLng);
+  way["building"="mosque"](around:5000,$_aktifLat,$_aktifLng);
 );
 out center 35;
 ''';
     final res = await http
         .post(
           Uri.parse(endpoint),
-          headers: {'User-Agent': 'HuzurVaktiApp/1.0 (Android)'},
+          headers: {'User-Agent': 'HuzurVaktiApp/3.0 (Android)'},
           body: {'data': sorgu},
         )
         .timeout(const Duration(seconds: 12));
@@ -62,6 +105,7 @@ out center 35;
     final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final elements = (json['elements'] as List<dynamic>?) ?? [];
     final liste = <CamiBilgisi>[];
+    final gorulen = <String>{};
 
     for (final item in elements) {
       final map = item as Map<String, dynamic>;
@@ -79,15 +123,19 @@ out center 35;
       }
       if (cLat == null || cLng == null) continue;
 
+      final camiAdi = (ad != null && ad.isNotEmpty) ? ad : 'Cami / Mescit';
+      final anahtar = '${camiAdi.toLowerCase()}_${cLat.toStringAsFixed(4)}';
+      if (!gorulen.add(anahtar)) continue;
+
       final mesafe = Geolocator.distanceBetween(
-        widget.lat,
-        widget.lng,
+        _aktifLat,
+        _aktifLng,
         cLat,
         cLng,
       );
       liste.add(
         CamiBilgisi(
-          ad: (ad != null && ad.isNotEmpty) ? ad : 'Cami / Mescit',
+          ad: camiAdi,
           lat: cLat,
           lng: cLng,
           mesafeMetre: mesafe,
@@ -101,10 +149,10 @@ out center 35;
     const d = 0.06;
     final url =
         'https://nominatim.openstreetmap.org/search?format=json&q=cami&bounded=1&limit=25'
-        '&viewbox=${widget.lng - d},${widget.lat + d},${widget.lng + d},${widget.lat - d}';
+        '&viewbox=${_aktifLng - d},${_aktifLat + d},${_aktifLng + d},${_aktifLat - d}';
     final res = await http.get(
       Uri.parse(url),
-      headers: {'User-Agent': 'HuzurVaktiApp/1.0 (Android)'},
+      headers: {'User-Agent': 'HuzurVaktiApp/3.0 (Android)'},
     ).timeout(const Duration(seconds: 12));
 
     if (res.statusCode != 200) return [];
@@ -117,8 +165,8 @@ out center 35;
       if (cLat == null || cLng == null) continue;
       final tamAd = (map['display_name'] as String? ?? 'Cami').split(',').first;
       final mesafe = Geolocator.distanceBetween(
-        widget.lat,
-        widget.lng,
+        _aktifLat,
+        _aktifLng,
         cLat,
         cLng,
       );
@@ -134,6 +182,8 @@ out center 35;
       _yukleniyor = true;
       _hata = null;
     });
+
+    await _canliKonumuAl();
 
     List<CamiBilgisi> sonuc = [];
     for (final url in [
@@ -169,8 +219,14 @@ out center 35;
   }
 
   String _mesafeYaz(double metre) {
-    if (metre < 1000) return '${metre.round()} m';
+    if (metre < 1000) return '${metre.round()} m (kuş uçuşu)';
     return '${(metre / 1000).toStringAsFixed(1)} km';
+  }
+
+  String _yurumeSuresi(double metre) {
+    // Gerçek yol kıvrımı için ~1.25 çarpanı ve 75 m/dk yürüyüş hızı
+    final dk = ((metre * 1.25) / 75).ceil().clamp(1, 999);
+    return '~$dk dk yürüyüş';
   }
 
   Future<void> _yolTarifiAc(double lat, double lng) async {
@@ -182,7 +238,7 @@ out center 35;
 
   Future<void> _haritadaTumunuAc() async {
     final uri = Uri.parse(
-      'https://www.google.com/maps/search/cami/@${widget.lat},${widget.lng},15z',
+      'https://www.google.com/maps/search/cami/@$_aktifLat,$_aktifLng,15z',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -197,22 +253,63 @@ out center 35;
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Canlı GPS ile Yenile',
             onPressed: _camileriGetir,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Yenile',
+            icon: const Icon(Icons.my_location_rounded),
           ),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: _canliGpsKullanildi
+                    ? const Color(0xFF0B5D4B).withValues(alpha: 0.16)
+                    : Colors.amber.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _canliGpsKullanildi
+                      ? const Color(0xFF34D399).withValues(alpha: 0.5)
+                      : Colors.amber.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _canliGpsKullanildi
+                        ? Icons.gps_fixed_rounded
+                        : Icons.location_city_rounded,
+                    size: 18,
+                    color: _canliGpsKullanildi
+                        ? const Color(0xFF34D399)
+                        : Colors.amber,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _canliGpsKullanildi
+                          ? 'Canlı GPS konumunuz kullanılıyor'
+                          : 'Seçili şehir merkezi kullanılıyor (kesin mesafe için GPS açın)',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
                 onPressed: _haritadaTumunuAc,
                 icon: const Icon(Icons.map_outlined),
-                label: const Text("Google Haritalar'da Tüm Camileri Gör"),
+                label: const Text('Google Haritalar\'da Tüm Camileri Gör'),
               ),
             ),
           ),
@@ -224,7 +321,7 @@ out center 35;
                       children: [
                         CircularProgressIndicator(),
                         SizedBox(height: 12),
-                        Text('5 km çevredeki camiler taranıyor...'),
+                        Text('Canlı GPS ile yakındaki camiler aranıyor...'),
                       ],
                     ),
                   )
@@ -235,123 +332,107 @@ out center 35;
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.mosque_outlined, size: 56),
+                              Icon(Icons.mosque, size: 52, color: cs.primary),
                               const SizedBox(height: 12),
                               Text(_hata!, textAlign: TextAlign.center),
-                              const SizedBox(height: 12),
-                              FilledButton(
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
                                 onPressed: _camileriGetir,
-                                child: const Text('Tekrar Dene'),
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Tekrar Dene'),
                               ),
                             ],
                           ),
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                         itemCount: _camiler.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) {
                           final c = _camiler[i];
-                          final yuruyusDk =
-                              (c.mesafeMetre / 80).ceil().clamp(1, 999);
-                          return TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: Duration(
-                              milliseconds: 220 + (i * 35).clamp(0, 350),
+                          final enYakin = i == 0;
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: enYakin
+                                  ? cs.primaryContainer.withValues(alpha: 0.45)
+                                  : cs.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(16),
+                              border: enYakin
+                                  ? Border.all(color: cs.primary, width: 1.4)
+                                  : null,
                             ),
-                            builder: (context, val, child) => Opacity(
-                              opacity: val,
-                              child: Transform.translate(
-                                offset: Offset(0, 14 * (1 - val)),
-                                child: child,
-                              ),
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: i == 0
-                                    ? cs.primaryContainer
-                                    : cs.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(16),
-                                border: i == 0
-                                    ? Border.all(color: cs.primary, width: 1.5)
-                                    : null,
-                              ),
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: i == 0
-                                        ? cs.primary
-                                        : cs.secondaryContainer,
-                                    child: Icon(
-                                      Icons.mosque,
-                                      color: i == 0
-                                          ? cs.onPrimary
-                                          : cs.onSecondaryContainer,
-                                    ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: enYakin
+                                      ? cs.primary
+                                      : cs.primary.withValues(alpha: 0.16),
+                                  child: Icon(
+                                    Icons.mosque,
+                                    color: enYakin ? cs.onPrimary : cs.primary,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                c.ad,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                              ),
-                                            ),
-                                            if (i == 0)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: cs.primary,
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                ),
-                                                child: Text(
-                                                  'En Yakın',
-                                                  style: TextStyle(
-                                                    color: cs.onPrimary,
-                                                    fontSize: 11,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              c.ad,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium
+                                                  ?.copyWith(
                                                     fontWeight: FontWeight.bold,
                                                   ),
+                                            ),
+                                          ),
+                                          if (enYakin)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: cs.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                'En Yakın',
+                                                style: TextStyle(
+                                                  color: cs.onPrimary,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${_mesafeYaz(c.mesafeMetre)}  •  ~$yuruyusDk dk yürüyüş',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ],
-                                    ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${_mesafeYaz(c.mesafeMetre)} • ${_yurumeSuresi(c.mesafeMetre)}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  IconButton.filledTonal(
-                                    onPressed: () => _yolTarifiAc(c.lat, c.lng),
-                                    icon: const Icon(Icons.directions),
-                                    tooltip: 'Yol tarifi',
-                                  ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton.filledTonal(
+                                  tooltip: 'Yol Tarifi',
+                                  onPressed: () => _yolTarifiAc(c.lat, c.lng),
+                                  icon: const Icon(Icons.directions),
+                                ),
+                              ],
                             ),
                           );
                         },

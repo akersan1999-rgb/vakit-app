@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'tecvid_parser.dart';
 import 'tecvid_rehberi_ekrani.dart';
 
@@ -28,8 +28,8 @@ String _kitapArapcaRakam(int n) {
   }).join();
 }
 
-/// Oksuz, sıfır titremeli, stilize gölgeli Mushaf metin bileşeni.
-class OkTakipliMetin extends StatelessWidget {
+/// Mushaf metni; çalan yeri ekranda tutar (otomatik takip).
+class OkTakipliMetin extends StatefulWidget {
   final TextSpan textSpan;
   final TextAlign textAlign;
   final bool okAktif;
@@ -50,18 +50,97 @@ class OkTakipliMetin extends StatelessWidget {
   });
 
   @override
+  State<OkTakipliMetin> createState() => _OkTakipliMetinState();
+}
+
+class _OkTakipliMetinState extends State<OkTakipliMetin> {
+  final GlobalKey _metinKey = GlobalKey();
+  ScrollPosition? _konum;
+  DateTime? _sonElleKaydirma;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final yeni = Scrollable.maybeOf(context)?.position;
+    if (yeni != _konum) {
+      _konum?.removeListener(_kaydirmaIzle);
+      _konum = yeni;
+      _konum?.addListener(_kaydirmaIzle);
+    }
+  }
+
+  @override
+  void dispose() {
+    _konum?.removeListener(_kaydirmaIzle);
+    super.dispose();
+  }
+
+  // Kullanıcı elle kaydırınca takip birkaç saniye bekler.
+  void _kaydirmaIzle() {
+    if (_konum!.userScrollDirection != ScrollDirection.idle) {
+      _sonElleKaydirma = DateTime.now();
+    }
+  }
+
+  void _takipEt() {
+    if (!mounted || !widget.okAktif || widget.aktifUzunluk <= 0) return;
+    final elle = _sonElleKaydirma;
+    if (elle != null && DateTime.now().difference(elle).inSeconds < 4) return;
+
+    final kaydirilan = Scrollable.maybeOf(context);
+    final konum = _konum;
+    if (kaydirilan == null || konum == null || konum.axis != Axis.vertical) {
+      return;
+    }
+    final metin = _metinKey.currentContext?.findRenderObject();
+    final gorunum = kaydirilan.context.findRenderObject();
+    if (metin is! RenderParagraph || gorunum is! RenderBox) return;
+
+    final uzunluk = widget.textSpan.toPlainText().length;
+    if (uzunluk == 0) return;
+    final yer = (widget.aktifBaslangic +
+            (widget.ilerleme.clamp(0.0, 0.999) * widget.aktifUzunluk).floor())
+        .clamp(0, uzunluk - 1)
+        .toInt();
+    final kutular = metin.getBoxesForSelection(
+      TextSelection(baseOffset: yer, extentOffset: yer + 1),
+    );
+    if (kutular.isEmpty) return;
+
+    final ust = metin
+        .localToGlobal(Offset(0, kutular.first.top), ancestor: gorunum)
+        .dy;
+    final alt = ust + (kutular.first.bottom - kutular.first.top);
+    final yukseklik = gorunum.size.height;
+    // Satır rahat görünür bölgedeyse hiç kaydırma.
+    if (ust >= yukseklik * 0.06 && alt <= yukseklik * 0.80) return;
+
+    final hedef = (konum.pixels + ust - yukseklik * 0.25)
+        .clamp(konum.minScrollExtent, konum.maxScrollExtent)
+        .toDouble();
+    if ((hedef - konum.pixels).abs() < 4) return;
+    konum.animateTo(
+      hedef,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (widget.okAktif) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _takipEt());
+    }
     return RichText(
+      key: _metinKey,
       textDirection: TextDirection.rtl,
-      textAlign: textAlign,
-      text: textSpan,
+      textAlign: widget.textAlign,
+      text: widget.textSpan,
     );
   }
 }
 
-/// Gerçek basılı Kur'an-ı Kerim (Mushaf) sayfası görünümü.
-/// MushafNaskh hattı, çift altın tezhip çerçevesi, Ok Takipli Hatim imleci
-/// ve canlı ekolayzırlı okuma çubuğu sunar.
+/// Zarif, sıfır titremeli, üstte kaba kutular olmadan saf Medine Mushafı görünümü.
 class KitapMushafSayfasi extends StatefulWidget {
   final List<KitapAyetVerisi> ayetler;
   final String ustSolBaslik;
@@ -99,6 +178,13 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   StreamSubscription<Duration>? _durSub;
   Duration _pozisyon = Duration.zero;
   Duration _sure = Duration.zero;
+  int _sonKelimeAdimi = -1;
+
+  // Üstte şık, çakışmayan yüzen Tecvid bilgi kartı
+  String? _tecvidAd;
+  String? _tecvidAciklama;
+  Color _tecvidRenk = const Color(0xFFF0C75E);
+  Timer? _tecvidTimer;
 
   @override
   void initState() {
@@ -112,14 +198,17 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     final p = widget.player;
     if (p == null) return;
     _posSub = p.onPositionChanged.listen((d) {
-      if (mounted && widget.calanIndex != null) {
-        setState(() => _pozisyon = d);
+      if (!mounted || widget.calanIndex == null) return;
+      _pozisyon = d;
+      // Yalnızca aktif kelime adımı değiştiğinde yenile — gereksiz rebuild ve titreme sıfır!
+      final adim = (_canliIlerleme * 24).floor();
+      if (adim != _sonKelimeAdimi) {
+        _sonKelimeAdimi = adim;
+        setState(() {});
       }
     });
     _durSub = p.onDurationChanged.listen((d) {
-      if (mounted) {
-        setState(() => _sure = d);
-      }
+      if (mounted) _sure = d;
     });
   }
 
@@ -131,6 +220,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     }
     if (oldWidget.calanIndex != widget.calanIndex) {
       _pozisyon = Duration.zero;
+      _sonKelimeAdimi = -1;
     }
   }
 
@@ -138,54 +228,26 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   void dispose() {
     _posSub?.cancel();
     _durSub?.cancel();
+    _tecvidTimer?.cancel();
     super.dispose();
   }
 
   void _tecvidBildirimGoster(String ad, String aciklama, Color renk) {
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-        backgroundColor: const Color(0xFF0A2E25),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: renk, width: 1.4),
-        ),
-        content: Row(
-          children: [
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: renk, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ad,
-                    style: const TextStyle(
-                      color: Color(0xFFFFE082),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                  Text(
-                    aciklama,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    _tecvidTimer?.cancel();
+    setState(() {
+      _tecvidAd = ad;
+      _tecvidAciklama = aciklama;
+      _tecvidRenk = renk;
+    });
+    _tecvidTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) {
+        setState(() {
+          _tecvidAd = null;
+          _tecvidAciklama = null;
+        });
+      }
+    });
   }
 
   double get _canliIlerleme {
@@ -196,225 +258,248 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   @override
   Widget build(BuildContext context) {
     final koyu = Theme.of(context).brightness == Brightness.dark;
-    final kagitAcik = koyu ? const Color(0xFF171D19) : const Color(0xFFFDF6E3);
-    final kagitKenar = koyu ? const Color(0xFF0E1310) : const Color(0xFFEDE0BC);
-    final altin = koyu ? const Color(0xFFFFD54F) : const Color(0xFFB8891E);
+    final kagitAcik = koyu ? const Color(0xFF151C18) : const Color(0xFFFDF8EB);
+    final kagitKenar = koyu ? const Color(0xFF0E1411) : const Color(0xFFF3E9CE);
+    final altin = koyu ? const Color(0xFFE5C158) : const Color(0xFFB58922);
     final zumrut = koyu ? const Color(0xFF5EEAD4) : const Color(0xFF0B5D4B);
-    final metinRengi = koyu ? const Color(0xFFF8F4EA) : const Color(0xFF141917);
+    final metinRengi = koyu ? const Color(0xFFF6F2E8) : const Color(0xFF171D1A);
 
-    return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        final v = details.primaryVelocity ?? 0;
-        if (v.abs() < 240) return;
-        if (v < 0 && widget.onSonrakiSayfa != null) {
-          widget.onSonrakiSayfa!();
-        } else if (v > 0 && widget.onOncekiSayfa != null) {
-          widget.onOncekiSayfa!();
-        }
-      },
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 280),
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.03, 0),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-            child: child,
-          ),
-        ),
-        child: SingleChildScrollView(
-          key: ValueKey(widget.altSayfaEtiketi),
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 14),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: koyu ? 0.55 : 0.22),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  kagitKenar,
-                  kagitAcik,
-                  kagitAcik,
-                  kagitKenar,
+    return Stack(
+      children: [
+        GestureDetector(
+          onHorizontalDragEnd: (details) {
+            final v = details.primaryVelocity ?? 0;
+            if (v.abs() < 260) return;
+            if (v < 0 && widget.onSonrakiSayfa != null) {
+              widget.onSonrakiSayfa!();
+            } else if (v > 0 && widget.onOncekiSayfa != null) {
+              widget.onOncekiSayfa!();
+            }
+          },
+          child: SingleChildScrollView(
+            key: ValueKey(widget.altSayfaEtiketi),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 14),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: koyu ? 0.45 : 0.14),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
                 ],
-                stops: const [0.0, 0.07, 0.93, 1.0],
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [kagitKenar, kagitAcik, kagitAcik, kagitKenar],
+                  stops: const [0.0, 0.05, 0.95, 1.0],
+                ),
+                border: Border.all(
+                  color: altin.withValues(alpha: 0.65),
+                  width: 1.5,
+                ),
               ),
-              border: Border.all(
-                color: altin.withValues(alpha: 0.9),
-                width: 2.2,
-              ),
-            ),
-            child: CustomPaint(
-              painter: _TezhipCercevePainter(
-                altin: altin,
-                zumrut: zumrut,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: zumrut.withValues(alpha: koyu ? 0.18 : 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            widget.ustSolBaslik,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: zumrut,
-                            ),
-                          ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.ustSagBaslik,
+              child: CustomPaint(
+                painter: _TezhipCercevePainter(altin: altin),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Zarif, kutusuz Medine Mushafı üst bilgi satırı
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.ustSolBaslik,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: zumrut,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              '❖',
+                              style: TextStyle(color: altin, fontSize: 11),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              widget.ustSagBaslik,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
                                 color: altin,
-                                letterSpacing: 0.3,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const TecvidRehberiEkrani(),
-                                ),
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: altin.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: altin.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Vakıf & Tecvid',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: koyu ? const Color(0xFFFFE082) : zumrut,
-                                  ),
-                                ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            tooltip: 'Tecvid & Vakıf Rehberi',
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const TecvidRehberiEkrani(),
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 1.5,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            altin.withValues(alpha: 0.08),
-                            altin.withValues(alpha: 0.85),
-                            altin.withValues(alpha: 0.08),
-                          ],
-                        ),
+                            icon: Icon(
+                              Icons.menu_book_outlined,
+                              size: 18,
+                              color: altin,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    if (widget.calanIndex != null) ...[
-                      const SizedBox(height: 10),
-                      CanliOkumaCubugu(
-                        ilerleme: _canliIlerleme,
-                        koyuMod: koyu,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    ..._bolumleriOlustur(
-                      koyu: koyu,
-                      altin: altin,
-                      zumrut: zumrut,
-                      metinRengi: metinRengi,
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      height: 1.5,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            altin.withValues(alpha: 0.08),
-                            altin.withValues(alpha: 0.85),
-                            altin.withValues(alpha: 0.08),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 5,
-                        ),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: 1,
                         decoration: BoxDecoration(
-                          color: zumrut.withValues(alpha: koyu ? 0.25 : 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: altin.withValues(alpha: 0.8),
-                            width: 1.2,
+                          gradient: LinearGradient(
+                            colors: [
+                              altin.withValues(alpha: 0.05),
+                              altin.withValues(alpha: 0.7),
+                              altin.withValues(alpha: 0.05),
+                            ],
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      ..._bolumleriOlustur(
+                        koyu: koyu,
+                        altin: altin,
+                        zumrut: zumrut,
+                        metinRengi: metinRengi,
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        height: 1,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              altin.withValues(alpha: 0.05),
+                              altin.withValues(alpha: 0.7),
+                              altin.withValues(alpha: 0.05),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Center(
                         child: Text(
-                          widget.altSayfaEtiketi,
+                          '— ${widget.altSayfaEtiketi} —',
                           style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             color: koyu ? const Color(0xFFFFD54F) : zumrut,
                           ),
                         ),
                       ),
-                    ),
-                    if (widget.onOncekiSayfa != null ||
-                        widget.onSonrakiSayfa != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '‹ Sayfa çevirmek için sola/sağa kaydırın • Dinlemek için ayet numarasına dokunun ›',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: metinRengi.withValues(alpha: 0.62),
+                      if (widget.onOncekiSayfa != null ||
+                          widget.onSonrakiSayfa != null) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          'Sayfa çevirmek için kaydırın • Dinlemek için ayet numarasına dokunun',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: metinRengi.withValues(alpha: 0.55),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Yüzen şık Tecvid Kuralı Kartı (alt oynatıcıyla çakışmaz)
+        if (_tecvidAd != null)
+          Positioned(
+            top: 12,
+            left: 16,
+            right: 16,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF07251E).withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _tecvidRenk, width: 1.3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        color: _tecvidRenk,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _tecvidAd!,
+                            style: const TextStyle(
+                              color: Color(0xFFFFE082),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _tecvidAciklama ?? '',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                      onPressed: () => setState(() {
+                        _tecvidAd = null;
+                        _tecvidAciklama = null;
+                      }),
+                      icon: const Icon(Icons.close, color: Colors.white70, size: 17),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -436,7 +521,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
         style: TextStyle(
           fontFamily: 'MushafNaskh',
           fontSize: widget.yaziBoyutu,
-          height: 2.35,
+          height: 2.3,
           color: metinRengi,
         ),
         children: List<InlineSpan>.of(mevcutParagraf),
@@ -465,22 +550,15 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
         widgetlar.add(
           Container(
             margin: const EdgeInsets.symmetric(vertical: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: koyu
                     ? [const Color(0xFF0E4D3E), const Color(0xFF062920)]
                     : [const Color(0xFF0B5D4B), const Color(0xFF073A2F)],
               ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: altin, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0B5D4B).withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: altin.withValues(alpha: 0.8), width: 1.2),
             ),
             child: Column(
               children: [
@@ -489,13 +567,13 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFFFFE082),
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.4,
                   ),
                 ),
                 if (a.sureNo != 1 && a.sureNo != 9) ...[
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   const Text(
                     'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                     textDirection: TextDirection.rtl,
@@ -503,8 +581,8 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
                     style: TextStyle(
                       fontFamily: 'MushafNaskh',
                       color: Colors.white,
-                      fontSize: 20,
-                      height: 1.6,
+                      fontSize: 19,
+                      height: 1.5,
                     ),
                   ),
                 ],
@@ -561,8 +639,9 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
               : null,
           style: TextStyle(
             fontFamily: 'MushafNaskh',
-            fontSize: widget.yaziBoyutu * (aktif ? 0.88 : 0.78),
-            color: aktif ? const Color(0xFFAD1457) : altin,
+            // SABİT fontSize — aktif ayet değişirken satır kayması ve titreme ASLA olmaz!
+            fontSize: widget.yaziBoyutu * 0.80,
+            color: aktif ? const Color(0xFFE53935) : altin,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -575,9 +654,32 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   }
 }
 
-/// Okuma sırasında sağdan sola (Arapça yönünde) parlayan ışıklı imleçli ve
-/// canlı ritmik ekolayzırlı okuma takip çubuğu.
-class CanliOkumaCubugu extends StatefulWidget {
+class _TezhipCercevePainter extends CustomPainter {
+  final Color altin;
+
+  const _TezhipCercevePainter({required this.altin});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final icCerceve = Paint()
+      ..color = altin.withValues(alpha: 0.32)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(6, 6, size.width - 12, size.height - 12),
+      const Radius.circular(13),
+    );
+    canvas.drawRRect(rect, icCerceve);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TezhipCercevePainter oldDelegate) =>
+      oldDelegate.altin != altin;
+}
+
+/// Sade, yer kaplamayan ince okuma ilerleme çubuğu.
+class CanliOkumaCubugu extends StatelessWidget {
   final double ilerleme;
   final bool koyuMod;
 
@@ -588,194 +690,15 @@ class CanliOkumaCubugu extends StatefulWidget {
   });
 
   @override
-  State<CanliOkumaCubugu> createState() => _CanliOkumaCubuguState();
-}
-
-class _CanliOkumaCubuguState extends State<CanliOkumaCubugu>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final p = widget.ilerleme.clamp(0.02, 1.0);
-    final yuzde = (widget.ilerleme * 100).round().clamp(0, 100);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: widget.koyuMod
-              ? [const Color(0xFF0E3D31), const Color(0xFF08251D)]
-              : [const Color(0xFF0B5D4B), const Color(0xFF084235)],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFFFD54F).withValues(alpha: 0.75),
-          width: 1.1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              AnimatedBuilder(
-                animation: _ctrl,
-                builder: (_, _) {
-                  final t = _ctrl.value * math.pi * 2;
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(4, (i) {
-                      final h = 5.0 + 9.0 * (0.5 + 0.5 * math.sin(t + i * 1.1));
-                      return Container(
-                        width: 3,
-                        height: h,
-                        margin: const EdgeInsets.only(right: 2.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFD54F),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      );
-                    }),
-                  );
-                },
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Ok Takipli Hatim',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFFE57F),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '%$yuzde',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF6EE7B7),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final barW = (w * p).clamp(16.0, w);
-              return SizedBox(
-                height: 14,
-                child: Stack(
-                  alignment: Alignment.centerRight,
-                  children: [
-                    Container(
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 110),
-                      width: barW,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFFFFF176),
-                            Color(0xFFFFB300),
-                            Color(0xFF34D399),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 110),
-                      right: (barW - 7).clamp(0.0, w - 14),
-                      child: Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFFFF59D),
-                          border: Border.all(
-                            color: const Color(0xFFFFB300),
-                            width: 2.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: LinearProgressIndicator(
+        value: ilerleme.clamp(0.0, 1.0),
+        minHeight: 4,
+        backgroundColor: koyuMod ? Colors.white12 : Colors.black12,
+        valueColor: const AlwaysStoppedAnimation(Color(0xFFE0AE38)),
       ),
     );
   }
-}
-
-class _TezhipCercevePainter extends CustomPainter {
-  final Color altin;
-  final Color zumrut;
-
-  const _TezhipCercevePainter({required this.altin, required this.zumrut});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final icCerceve = Paint()
-      ..color = altin.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(6, 6, size.width - 12, size.height - 12),
-      const Radius.circular(13),
-    );
-    canvas.drawRRect(rect, icCerceve);
-
-    final koseBoya = Paint()
-      ..color = zumrut.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
-
-    final noktalar = [
-      const Offset(13, 13),
-      Offset(size.width - 13, 13),
-      Offset(13, size.height - 13),
-      Offset(size.width - 13, size.height - 13),
-    ];
-
-    for (final p in noktalar) {
-      canvas.drawCircle(p, 5.5, koseBoya);
-      canvas.drawCircle(
-        p,
-        2.5,
-        Paint()..color = altin.withValues(alpha: 0.85),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TezhipCercevePainter oldDelegate) =>
-      oldDelegate.altin != altin || oldDelegate.zumrut != zumrut;
 }

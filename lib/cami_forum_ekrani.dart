@@ -1,49 +1,77 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+
+const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: false);
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'moderasyon_servisi.dart';
 
-class _ForumGonderi {
+class _CamiMesaj {
   final String id;
-  final String cami;
-  final String yazar;
-  final String kategori;
-  final String baslik;
-  final String icerik;
-  final String zaman;
-  final List<String> yorumlar;
+  final String kanal;
+  final String gonderen;
+  final String rol;
+  final String metin;
+  final String saat;
+  final bool benden;
+  final String? yanitYazar;
+  final String? yanitOzet;
+  final Map<String, int> tepkiler;
+  final List<String> benimTepkiler;
 
-  _ForumGonderi({
+  _CamiMesaj({
     required this.id,
-    required this.cami,
-    required this.yazar,
-    required this.kategori,
-    required this.baslik,
-    required this.icerik,
-    required this.zaman,
-    required this.yorumlar,
-  });
+    required this.kanal,
+    required this.gonderen,
+    required this.rol,
+    required this.metin,
+    required this.saat,
+    required this.benden,
+    this.yanitYazar,
+    this.yanitOzet,
+    Map<String, int>? tepkiler,
+    List<String>? benimTepkiler,
+  })  : tepkiler = tepkiler ?? {},
+        benimTepkiler = benimTepkiler ?? [];
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'cami': cami,
-        'yazar': yazar,
-        'kategori': kategori,
-        'baslik': baslik,
-        'icerik': icerik,
-        'zaman': zaman,
-        'yorumlar': yorumlar,
+        'kanal': kanal,
+        'gonderen': gonderen,
+        'rol': rol,
+        'metin': metin,
+        'saat': saat,
+        'benden': benden,
+        'yanitYazar': yanitYazar,
+        'yanitOzet': yanitOzet,
+        'tepkiler': tepkiler,
+        'benimTepkiler': benimTepkiler,
       };
 
-  factory _ForumGonderi.fromJson(Map<String, dynamic> m) => _ForumGonderi(
-        id: (m['id'] ?? '').toString(),
-        cami: (m['cami'] ?? '').toString(),
-        yazar: (m['yazar'] ?? '').toString(),
-        kategori: (m['kategori'] ?? 'Genel').toString(),
-        baslik: (m['baslik'] ?? '').toString(),
-        icerik: (m['icerik'] ?? '').toString(),
-        zaman: (m['zaman'] ?? '').toString(),
-        yorumlar: (m['yorumlar'] as List? ?? []).map((e) => e.toString()).toList(),
-      );
+  factory _CamiMesaj.fromJson(Map<String, dynamic> m) {
+    final rawTepki = (m['tepkiler'] as Map?) ?? {};
+    final tepkiMap = <String, int>{};
+    for (final e in rawTepki.entries) {
+      final v = int.tryParse(e.value.toString()) ?? 0;
+      if (v > 0) tepkiMap[e.key.toString()] = v;
+    }
+    return _CamiMesaj(
+      id: (m['id'] ?? '').toString(),
+      kanal: (m['kanal'] ?? 'Mahalle Sohbeti').toString(),
+      gonderen: (m['gonderen'] ?? 'Cemaat Üyesi').toString(),
+      rol: (m['rol'] ?? 'Cemaat').toString(),
+      metin: (m['metin'] ?? '').toString(),
+      saat: (m['saat'] ?? '').toString(),
+      benden: m['benden'] == true,
+      yanitYazar: m['yanitYazar']?.toString(),
+      yanitOzet: m['yanitOzet']?.toString(),
+      tepkiler: tepkiMap,
+      benimTepkiler: (m['benimTepkiler'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+    );
+  }
 }
 
 class CamiForumEkrani extends StatefulWidget {
@@ -56,62 +84,152 @@ class CamiForumEkrani extends StatefulWidget {
 
 class _CamiForumEkraniState extends State<CamiForumEkrani> {
   static const _devKey = 'cami_forum_dev_mode_v1';
-  static const _postsKey = 'cami_forum_test_posts_v1';
+  static const _chatKey = 'cami_forum_chat_v3';
+  static const _camiKey = 'cami_forum_secili_cami_v3';
+
+  static const _kanallar = [
+    ('Duyurular', Icons.campaign_rounded),
+    ('Mahalle Sohbeti', Icons.chat_bubble_rounded),
+    ('Mukabele', Icons.menu_book_rounded),
+    ('Yardımlaşma & İkram', Icons.volunteer_activism_rounded),
+    ('Soru & Cevap', Icons.help_outline_rounded),
+  ];
+
+  static const _hizliTepkiler = ['🤲', '❤️', '👍', '🕌'];
 
   bool _testModuAcik = false;
   int _gizliDokunma = 0;
-  String _seciliKategori = 'Tümü';
-  List<_ForumGonderi> _gonderiler = [];
+  String _seciliKanal = 'Mahalle Sohbeti';
+  late String _seciliCami;
+  List<_CamiMesaj> _mesajlar = [];
+  _CamiMesaj? _yanitlanan;
+  bool _sabitDuyuruAcik = true;
+  bool _kvkkOnayli = false;
+  final Set<String> _engellenenler = {};
+
+  final TextEditingController _mesajCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _seciliCami = '${widget.sehirAdi} Merkez Camii';
     _yukle();
   }
+
+  @override
+  void dispose() {
+    _mesajCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  List<_CamiMesaj> _varsayilanMesajlar() => [
+        _CamiMesaj(
+          id: 'm1',
+          kanal: 'Duyurular',
+          gonderen: 'Cami İmam Hatibi',
+          rol: 'Görevli',
+          metin:
+              'Selamün aleyküm kıymetli cemaatimiz. Bu Pazar sabah namazı sonrası avlumuzda sıcak çorba ikramı ve kısa tefsir sohbetimiz olacaktır. Tüm komşularımız davetlidir.',
+          saat: '09:15',
+          benden: false,
+          tepkiler: {'🤲': 14, '🕌': 9, '❤️': 6},
+        ),
+        _CamiMesaj(
+          id: 'm2',
+          kanal: 'Duyurular',
+          gonderen: 'Aspar',
+          rol: 'Geliştirici',
+          metin:
+              'Huzur Vakti Cami Topluluğu canlı mesajlaşma altyapısı test ortamında aktif edildi. Kanallar arası geçiş, yanıt alıntılama ve tepki bırakma özellikleri hazır.',
+          saat: '10:02',
+          benden: true,
+          tepkiler: {'👍': 5, '❤️': 4},
+        ),
+        _CamiMesaj(
+          id: 'm3',
+          kanal: 'Mahalle Sohbeti',
+          gonderen: 'Mehmet Amca',
+          rol: 'Cemaat',
+          metin:
+              'Esselamü aleyküm komşular, hayırlı günler. Akşam namazından sonra çay ocağımız açık olacak, müsait olanları bekleriz.',
+          saat: '14:20',
+          benden: false,
+          tepkiler: {'❤️': 7, '👍': 4},
+        ),
+        _CamiMesaj(
+          id: 'm4',
+          kanal: 'Mahalle Sohbeti',
+          gonderen: 'Hakan K.',
+          rol: 'Cemaat',
+          metin:
+              'Aleykümselam Mehmet abi, Allah razı olsun. Akşam cemaatine yetişip mutlaka uğrayacağım.',
+          saat: '14:24',
+          benden: false,
+          yanitYazar: 'Mehmet Amca',
+          yanitOzet: 'Akşam namazından sonra çay ocağımız açık olacak...',
+          tepkiler: {'🤲': 3},
+        ),
+        _CamiMesaj(
+          id: 'm5',
+          kanal: 'Mukabele',
+          gonderen: 'Hatim Koordinatörü',
+          rol: 'Görevli',
+          metin:
+              'Yeni haftanın ortak hatim listesi açıldı. 1. ve 5. cüzler arası alındı; 6. cüzden itibaren almak isteyen kardeşlerimiz buraya yazabilir.',
+          saat: '11:40',
+          benden: false,
+          tepkiler: {'🤲': 11, '🕌': 4},
+        ),
+        _CamiMesaj(
+          id: 'm6',
+          kanal: 'Yardımlaşma & İkram',
+          gonderen: 'Mahalle Dayanışma',
+          rol: 'Gönüllü',
+          metin:
+              'Cuma çıkışı lokma ve ayran ikramı için hayırsever komşumuz destek oldu. Dağıtımda yardımcı olabilecek 2 genç kardeşimiz yazabilir mi?',
+          saat: '12:05',
+          benden: false,
+          tepkiler: {'❤️': 12, '🤲': 8},
+        ),
+        _CamiMesaj(
+          id: 'm7',
+          kanal: 'Soru & Cevap',
+          gonderen: 'Yusuf D.',
+          rol: 'Cemaat',
+          metin:
+              'Selamün aleyküm, ikindi namazı sonrası yapılan tecvid dersleri haftanın hangi günleri devam ediyor?',
+          saat: '15:10',
+          benden: false,
+          tepkiler: {'👍': 2},
+        ),
+      ];
 
   Future<void> _yukle() async {
     final prefs = await SharedPreferences.getInstance();
     final dev = prefs.getBool(_devKey) ?? false;
-    final raw = prefs.getString(_postsKey);
-    List<_ForumGonderi> liste;
+    final cami = prefs.getString(_camiKey);
+    final raw = prefs.getString(_chatKey);
+    List<_CamiMesaj> liste;
     if (raw != null && raw.isNotEmpty) {
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      liste = decoded
-          .whereType<Map<String, dynamic>>()
-          .map(_ForumGonderi.fromJson)
-          .toList();
+      try {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        liste = decoded
+            .whereType<Map<String, dynamic>>()
+            .map(_CamiMesaj.fromJson)
+            .toList();
+      } catch (_) {
+        liste = _varsayilanMesajlar();
+      }
     } else {
-      liste = [
-        _ForumGonderi(
-          id: 'ornek_1',
-          cami: '${widget.sehirAdi} Merkez Camii',
-          yazar: 'Aspar (Geliştirici)',
-          kategori: 'Duyuru',
-          baslik: 'Sabah Namazı Buluşması & Çorba İkramı',
-          icerik:
-              'Bu Pazar sabah namazı sonrası avlumuzda cemaatimizle sıcak çorba ikramı ve kısa sohbet yapılacaktır. Tüm komşularımız davetlidir.',
-          zaman: 'Test Verisi • Bugün',
-          yorumlar: [
-            'Allah kabul etsin, inşallah orada olacağız.',
-          ],
-        ),
-        _ForumGonderi(
-          id: 'ornek_2',
-          cami: '${widget.sehirAdi} Yeni Camii',
-          yazar: 'Cemaat Üyesi',
-          kategori: 'Mukabele',
-          baslik: 'İkindi Sonrası Mukabele Halkası',
-          icerik:
-              'Her gün ikindi namazından 30 dakika önce tecvidli mukabele okunmaktadır. Yeni katılmak isteyen kardeşlerimiz doğrudan gelebilir.',
-          zaman: 'Test Verisi • Dün',
-          yorumlar: [],
-        ),
-      ];
+      liste = _varsayilanMesajlar();
     }
     if (mounted) {
       setState(() {
-        _testModuAcik = dev;
-        _gonderiler = liste;
+        _testModuAcik = kDebugMode && dev;
+        if (cami != null && cami.trim().isNotEmpty) _seciliCami = cami.trim();
+        _mesajlar = liste;
       });
     }
   }
@@ -119,13 +237,16 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   Future<void> _kaydet() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_devKey, _testModuAcik);
+    await prefs.setString(_camiKey, _seciliCami);
     await prefs.setString(
-      _postsKey,
-      jsonEncode(_gonderiler.map((e) => e.toJson()).toList()),
+      _chatKey,
+      jsonEncode(_mesajlar.map((e) => e.toJson()).toList()),
     );
   }
 
   Future<void> _rozetDokun() async {
+    // Test modu yalnızca geliştirme derlemesinde açılabilir.
+    if (!kDebugMode) return;
     _gizliDokunma++;
     if (_gizliDokunma >= 5) {
       _gizliDokunma = 0;
@@ -139,8 +260,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             keyboardType: TextInputType.number,
             obscureText: true,
             decoration: const InputDecoration(
-              labelText: 'Geliştirici PIN',
-              hintText: 'Test PIN girin',
+              labelText: 'Özel Test Modu (--dart-define=TEST_MODE=true)',
+              hintText: 'Yalnızca TEST_MODE=true derlemesinde aktiftir',
             ),
           ),
           actions: [
@@ -149,7 +270,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               child: const Text('Vazgeç'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, pinCtrl.text.trim() == '1453'),
+              onPressed: () =>
+                  Navigator.pop(ctx, kHuzurTestMode),
               child: const Text('Aç'),
             ),
           ],
@@ -162,123 +284,304 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
   }
 
-  Future<void> _yeniKonuAc() async {
-    final camiCtrl = TextEditingController(text: '${widget.sehirAdi} Merkez Camii');
-    final baslikCtrl = TextEditingController();
-    final icerikCtrl = TextEditingController();
-    String kat = 'Sohbet';
-
-    final ok = await showDialog<bool>(
+  Future<void> _camiDegistir() async {
+    final hazirCamiler = [
+      '${widget.sehirAdi} Merkez Camii',
+      '${widget.sehirAdi} Ulu Camii',
+      '${widget.sehirAdi} Yeni Camii',
+      '${widget.sehirAdi} Çarşı Camii',
+    ];
+    final ozelCtrl = TextEditingController(text: _seciliCami);
+    final secilen = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: const Text('Yeni Cami Forum Konusu (Test)'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          6,
+          18,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Cami Topluluğu Seçin',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            ...hazirCamiler.map(
+              (c) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.mosque_rounded),
+                title: Text(c),
+                trailing: c == _seciliCami
+                    ? const Icon(Icons.check_circle_rounded)
+                    : null,
+                onTap: () => Navigator.pop(ctx, c),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
               children: [
-                TextField(
-                  controller: camiCtrl,
-                  decoration: const InputDecoration(labelText: 'Cami Adı'),
+                Expanded(
+                  child: TextField(
+                    controller: ozelCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Veya farklı cami adı yazın',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: kat,
-                  items: const ['Duyuru', 'Mukabele', 'Sohbet', 'Yardımlaşma']
-                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setD(() => kat = v);
-                  },
-                  decoration: const InputDecoration(labelText: 'Kategori'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: baslikCtrl,
-                  decoration: const InputDecoration(labelText: 'Başlık'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: icerikCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Mesajınız'),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, ozelCtrl.text.trim()),
+                  child: const Text('Seç'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('İptal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Yayınla'),
             ),
           ],
         ),
       ),
     );
-
-    if (ok == true && baslikCtrl.text.trim().isNotEmpty) {
-      setState(() {
-        _gonderiler.insert(
-          0,
-          _ForumGonderi(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            cami: camiCtrl.text.trim().isEmpty
-                ? '${widget.sehirAdi} Camii'
-                : camiCtrl.text.trim(),
-            yazar: 'Aspar (Test)',
-            kategori: kat,
-            baslik: baslikCtrl.text.trim(),
-            icerik: icerikCtrl.text.trim(),
-            zaman: 'Az önce',
-            yorumlar: [],
-          ),
-        );
-      });
+    if (secilen != null && secilen.isNotEmpty && mounted) {
+      setState(() => _seciliCami = secilen);
       await _kaydet();
     }
   }
 
-  Future<void> _yorumEkle(_ForumGonderi g) async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
+  Future<void> _mesajGonder() async {
+    final txt = _mesajCtrl.text.trim();
+    if (txt.isEmpty) return;
+
+    // KVKK & Topluluk Kuralları ilk onay kontrolü
+    if (!_kvkkOnayli) {
+      final onay = await _kvkkOnayDialogu();
+      if (!onay) return;
+    }
+
+    // Küfür, argo, hakaret, harf oyunu ve spam filtresi
+    final kontrol = ModerasyonServisi.kontrolEt(txt);
+    if (!kontrol.izinli) {
+      HapticFeedback.heavyImpact();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFB91C1C),
+            content: Text(kontrol.sebep ?? 'Mesaj topluluk kurallarına aykırı.'),
+          ),
+        );
+      }
+      return;
+    }
+    HapticFeedback.lightImpact();
+    final now = DateTime.now();
+    final saat =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    final yeni = _CamiMesaj(
+      id: now.millisecondsSinceEpoch.toString(),
+      kanal: _seciliKanal,
+      gonderen: 'Aspar',
+      rol: 'Geliştirici',
+      metin: txt,
+      saat: saat,
+      benden: true,
+      yanitYazar: _yanitlanan?.gonderen,
+      yanitOzet: _yanitlanan == null
+          ? null
+          : (_yanitlanan!.metin.length > 56
+              ? '${_yanitlanan!.metin.substring(0, 56)}...'
+              : _yanitlanan!.metin),
+    );
+    setState(() {
+      _mesajlar.add(yeni);
+      _mesajCtrl.clear();
+      _yanitlanan = null;
+    });
+    await _kaydet();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent + 100,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _tepkiToggle(_CamiMesaj m, String emoji) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (m.benimTepkiler.contains(emoji)) {
+        m.benimTepkiler.remove(emoji);
+        final yeni = (m.tepkiler[emoji] ?? 1) - 1;
+        if (yeni <= 0) {
+          m.tepkiler.remove(emoji);
+        } else {
+          m.tepkiler[emoji] = yeni;
+        }
+      } else {
+        m.benimTepkiler.add(emoji);
+        m.tepkiler[emoji] = (m.tepkiler[emoji] ?? 0) + 1;
+      }
+    });
+    await _kaydet();
+  }
+
+  void _mesajMenuAc(_CamiMesaj m) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: _hizliTepkiler.map((e) {
+                final secili = m.benimTepkiler.contains(e);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _tepkiToggle(m, e);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: secili
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.2)
+                          : Theme.of(context).colorScheme.surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(e, style: const TextStyle(fontSize: 22)),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.reply_rounded),
+              title: const Text('Bu Mesajı Yanıtla'),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() => _yanitlanan = m);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('Metni Kopyala'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Clipboard.setData(ClipboardData(text: m.metin));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Mesaj kopyalandı.'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+            if (!m.benden) ...[
+              ListTile(
+                leading: const Icon(Icons.flag_outlined, color: Color(0xFFD97706)),
+                title: const Text('Mesajı Şikayet Et'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '\${m.gonderen} kullanıcısının mesajı moderasyon incelemesine alındı.',
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
+                title: Text('\${m.gonderen} Kullanıcısını Engelle'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _engellenenler.add(m.gonderen));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '\${m.gonderen} engellendi. Mesajları artık gösterilmeyecek.',
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _kvkkOnayDialogu() async {
+    final onay = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yorum Ekle (Test)'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 2,
-          decoration: const InputDecoration(hintText: 'Cemaate yanıt yazın...'),
+        title: const Text('KVKK & Topluluk Kuralları'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Cami Topluluğu kanallarında:\n'
+            '• Küfür, argo, hakaret, siyasi propaganda ve spam otomatik filtreyle engellenir.\n'
+            '• Kural ihlallerinde geçici veya kalıcı erişim kısıtlaması uygulanır; kısıtlamalara itiraz hakkınız saklıdır.\n'
+            '• 6698 sayılı KVKK kapsamında yalnızca gönüllü paylaştığınız mesajlar işlenir, üçüncü taraflarla reklam amaçlı paylaşılmaz.',
+            style: TextStyle(height: 1.45),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('İptal'),
+            child: const Text('Vazgeç'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Gönder'),
+            child: const Text('Okudum, Kabul Ediyorum'),
           ),
         ],
       ),
     );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
-      setState(() => g.yorumlar.add(ctrl.text.trim()));
-      await _kaydet();
+    if (onay == true && mounted) {
+      setState(() => _kvkkOnayli = true);
+      return true;
     }
+    return false;
+  }
+
+  Color _avatarRengi(String ad) {
+    const renkler = [
+      Color(0xFF0E7A61),
+      Color(0xFF1D4ED8),
+      Color(0xFFB45309),
+      Color(0xFF7C3AED),
+      Color(0xFFBE185D),
+    ];
+    final idx = ad.codeUnits.fold<int>(0, (a, b) => a + b) % renkler.length;
+    return renkler[idx];
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!_testModuAcik) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Cami Cemaati Forumu'),
+          title: const Text('Cami Topluluğu & Forum'),
           centerTitle: true,
         ),
         body: ListView(
@@ -349,21 +652,21 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'Cami Cemaati Forumu',
+                    'Cami Cemaati Mesajlaşma & Forum',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 22,
+                      fontSize: 21,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Mahallenizdeki cami cemaatiyle güvenle haberleşebileceğiniz, duyuru ve mukabele buluşmalarını paylaşabileceğiniz topluluk alanı hazırlanıyor.',
+                    'Mahallenizdeki cami cemaatiyle kanal bazlı sohbet edebileceğiniz, duyuruları ve mukabele halkalarını anlık takip edebileceğiniz güvenli mesajlaşma alanı hazırlanıyor.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 14,
+                      fontSize: 13.5,
                       height: 1.5,
                     ),
                   ),
@@ -374,34 +677,99 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             _ozellikSatiri(
               context,
               Icons.campaign_rounded,
-              'Cami Duyuruları & Programlar',
-              'Teravih, kandil özel programları, sabah namazı buluşmaları ve ders saatleri.',
+              'Sabitlenen Cami Duyuruları',
+              'Teravih, kandil programları, sabah namazı buluşmaları ve ders saatleri tek ekranda.',
             ),
             _ozellikSatiri(
               context,
-              Icons.groups_rounded,
-              'Cemaat Sohbet & Mukabele Halkaları',
-              'Aynı camiyi kullanan komşularla hatim paylaşımı ve istişare odaları.',
+              Icons.chat_bubble_rounded,
+              'Kanallı Canlı Cemaat Sohbeti',
+              'Alıntılı yanıtlar, hızlı tepkiler ve komşularla güvenli sohbet odaları.',
+            ),
+            _ozellikSatiri(
+              context,
+              Icons.menu_book_rounded,
+              'Ortak Hatim & Mukabele Takibi',
+              'Cüz paylaşımı ve günlük mukabele hatırlatmaları.',
             ),
             _ozellikSatiri(
               context,
               Icons.volunteer_activism_rounded,
-              'Mahalle Hayır & Yardımlaşma Panosu',
-              'İhtiyaç sahipleri ve hayır organizasyonları için doğrulanmış dayanışma duyuruları.',
+              'Mahalle Yardımlaşma & İkram Panosu',
+              'İhtiyaç sahipleri ve hayır organizasyonları için dayanışma kanalı.',
             ),
           ],
         ),
       );
     }
 
-    final liste = _seciliKategori == 'Tümü'
-        ? _gonderiler
-        : _gonderiler.where((g) => g.kategori == _seciliKategori).toList();
+    final kanalMesajlari = _mesajlar
+        .where((m) => m.kanal == _seciliKanal && !_engellenenler.contains(m.gonderen))
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cami Forumu (Test Modu)'),
-        centerTitle: true,
+        titleSpacing: 0,
+        title: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _camiDegistir,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: cs.primary.withValues(alpha: 0.18),
+                  child: Icon(Icons.mosque_rounded, color: cs.primary, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _seciliCami,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF22C55E),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Test Modu • $_seciliKanal',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Test Modunu Kilitle',
@@ -413,131 +781,410 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _yeniKonuAc,
-        icon: const Icon(Icons.add_comment_rounded),
-        label: const Text('Yeni Konu'),
-      ),
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFD97706).withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFD97706).withValues(alpha: 0.5),
-              ),
-            ),
-            child: const Text(
-              'Geliştirici Test Modu aktif — normal kullanıcılar yalnızca "Çok Yakında" ekranını görür.',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          // Kanal çubuğu
+          SizedBox(
+            height: 46,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              itemCount: _kanallar.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, idx) {
+                final (ad, ikon) = _kanallar[idx];
+                final secili = ad == _seciliKanal;
+                final adet = _mesajlar.where((m) => m.kanal == ad).length;
+                return ChoiceChip(
+                  avatar: Icon(
+                    ikon,
+                    size: 16,
+                    color: secili ? cs.onPrimary : cs.primary,
+                  ),
+                  label: Text('$ad ($adet)'),
+                  selected: secili,
+                  selectedColor: cs.primary,
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: secili ? cs.onPrimary : cs.onSurface,
+                  ),
+                  onSelected: (_) => setState(() {
+                    _seciliKanal = ad;
+                    _yanitlanan = null;
+                  }),
+                );
+              },
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              children: ['Tümü', 'Duyuru', 'Mukabele', 'Sohbet', 'Yardımlaşma']
-                  .map(
-                    (k) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(k),
-                        selected: _seciliKategori == k,
-                        onSelected: (_) => setState(() => _seciliKategori = k),
+
+          // Sabitlenen duyuru şeridi
+          if (_sabitDuyuruAcik)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0C75E).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.push_pin_rounded,
+                    size: 16,
+                    color: Color(0xFFD97706),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Pazar sabah namazı buluşması & çorba ikramı — tüm mahallemiz davetlidir.',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  )
-                  .toList(),
-            ),
-          ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 80),
-              itemCount: liste.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, idx) {
-                final g = liste[idx];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.mosque_rounded, size: 16, color: cs.primary),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              g.cami,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: cs.primary,
-                              ),
-                            ),
+                  InkWell(
+                    onTap: () => setState(() => _sabitDuyuruAcik = false),
+                    child: const Icon(Icons.close_rounded, size: 16),
+                  ),
+                ],
+              ),
+            ),
+
+          // Mesaj akışı
+          Expanded(
+            child: kanalMesajlari.isEmpty
+                ? Center(
+                    child: Text(
+                      '$_seciliKanal kanalında ilk mesajı siz yazın.',
+                      style: TextStyle(color: cs.onSurfaceVariant),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    itemCount: kanalMesajlari.length,
+                    itemBuilder: (_, idx) =>
+                        _mesajBalonu(kanalMesajlari[idx], cs, isDark),
+                  ),
+          ),
+
+          // Yanıtlanan mesaj önizlemesi
+          if (_yanitlanan != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                border: Border(
+                  top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  left: BorderSide(color: cs.primary, width: 4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_yanitlanan!.gonderen} yanıtlanıyor',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: cs.primary,
                           ),
-                          Chip(
-                            label: Text(g.kategori, style: const TextStyle(fontSize: 11)),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        g.baslik,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(g.icerik, style: const TextStyle(height: 1.45)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Text(
-                            '${g.yazar} • ${g.zaman}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => _yorumEkle(g),
-                            icon: const Icon(Icons.reply_rounded, size: 16),
-                            label: Text('Yanıtla (${g.yorumlar.length})'),
-                          ),
-                        ],
-                      ),
-                      if (g.yorumlar.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        ...g.yorumlar.map(
-                          (y) => Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: cs.surface,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text('• $y', style: const TextStyle(fontSize: 13)),
+                        ),
+                        Text(
+                          _yanitlanan!.metin,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
                           ),
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                );
-              },
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setState(() => _yanitlanan = null),
+                  ),
+                ],
+              ),
+            ),
+
+          // Alt mesaj yazma çubuğu
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                border: Border(
+                  top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _mesajCtrl,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _mesajGonder(),
+                      decoration: InputDecoration(
+                        hintText: '$_seciliKanal kanalına yaz...',
+                        filled: true,
+                        fillColor: cs.surfaceContainerHighest,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: cs.primary,
+                    child: IconButton(
+                      onPressed: _mesajGonder,
+                      icon: Icon(
+                        Icons.send_rounded,
+                        color: cs.onPrimary,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mesajBalonu(_CamiMesaj m, ColorScheme cs, bool isDark) {
+    final balonRenk = m.benden
+        ? (isDark ? const Color(0xFF0E4D3E) : const Color(0xFF0B6B54))
+        : (isDark ? const Color(0xFF13221D) : cs.surfaceContainerHighest);
+    final metinRenk = m.benden ? Colors.white : cs.onSurface;
+    final altRenk =
+        m.benden ? Colors.white70 : cs.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisAlignment:
+            m.benden ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          if (!m.benden) ...[
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: _avatarRengi(m.gonderen),
+              child: Text(
+                m.gonderen.isNotEmpty ? m.gonderen[0].toUpperCase() : 'C',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+          ],
+          Flexible(
+            child: GestureDetector(
+              onTap: () => _mesajMenuAc(m),
+              onLongPress: () => _mesajMenuAc(m),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.76,
+                ),
+                child: Column(
+                  crossAxisAlignment: m.benden
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                      decoration: BoxDecoration(
+                        color: balonRenk,
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(18),
+                          topRight: const Radius.circular(18),
+                          bottomLeft: Radius.circular(m.benden ? 18 : 4),
+                          bottomRight: Radius.circular(m.benden ? 4 : 18),
+                        ),
+                        border: m.benden
+                            ? null
+                            : Border.all(
+                                color: cs.outlineVariant.withValues(alpha: 0.35),
+                              ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!m.benden)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    m.gonderen,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: cs.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.primary.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      m.rol,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: cs.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (m.yanitYazar != null && m.yanitOzet != null)
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                                border: const Border(
+                                  left: BorderSide(
+                                    color: Color(0xFFF0C75E),
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.yanitYazar!,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFFFE082),
+                                    ),
+                                  ),
+                                  Text(
+                                    m.yanitOzet!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: altRenk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Text(
+                            m.metin,
+                            style: TextStyle(
+                              color: metinRenk,
+                              fontSize: 14,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                m.saat,
+                                style: TextStyle(fontSize: 10.5, color: altRenk),
+                              ),
+                              if (m.benden) ...[
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.done_all_rounded,
+                                  size: 14,
+                                  color: Color(0xFF7CE8C4),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (m.tepkiler.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          children: m.tepkiler.entries.map((e) {
+                            final secili = m.benimTepkiler.contains(e.key);
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => _tepkiToggle(m, e.key),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: secili
+                                      ? cs.primary.withValues(alpha: 0.22)
+                                      : cs.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: secili
+                                        ? cs.primary
+                                        : cs.outlineVariant
+                                            .withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${e.key} ${e.value}',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

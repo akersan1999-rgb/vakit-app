@@ -3,20 +3,29 @@ package com.ersanak.huzurvakti
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import androidx.wear.remote.interactions.RemoteActivityHelper
+import com.google.android.gms.wearable.PutDataMapRequest
+import com.google.android.gms.wearable.Wearable
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.ersanak.huzurvakti/widget"
+    private val wearChannelName = "com.ersanak.huzurvakti/wear"
+    private val wearExecutor = Executors.newSingleThreadExecutor()
+
     private var soundPool: SoundPool? = null
     private var tikSoundId: Int = 0
     private var tikLoaded: Boolean = false
@@ -181,9 +190,51 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, wearChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "saattePlayStoreAc" -> {
+                        val packageId = call.argument<String>("packageId")
+                            ?: "com.ersanak.huzurvakti.wear"
+                        try {
+                            val remoteHelper = RemoteActivityHelper(this, wearExecutor)
+                            val intent = Intent(Intent.ACTION_VIEW)
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                                .setData(Uri.parse("market://details?id=$packageId"))
+                            remoteHelper.startRemoteActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("WEAR_PLAY_STORE_ERR", e.message, null)
+                        }
+                    }
+
+                    "saateVakitGonder" -> {
+                        try {
+                            val payload = call.argument<String>("payload") ?: "{}"
+                            val req = PutDataMapRequest.create("/huzur_vakti/vakitler").apply {
+                                dataMap.putString("vakitler_json", payload)
+                                dataMap.putLong("guncelleme_ms", System.currentTimeMillis())
+                            }.asPutDataRequest().setUrgent()
+
+                            Wearable.getDataClient(this)
+                                .putDataItem(req)
+                                .addOnSuccessListener { result.success(true) }
+                                .addOnFailureListener { e ->
+                                    result.error("WEAR_SYNC_ERR", e.message, null)
+                                }
+                        } catch (e: Exception) {
+                            result.error("WEAR_SYNC_ERR", e.message, null)
+                        }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onDestroy() {
+        wearExecutor.shutdownNow()
         tts?.stop()
         tts?.shutdown()
         tts = null

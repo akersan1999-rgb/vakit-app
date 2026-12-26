@@ -71,4 +71,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.wear:wear-remote-interactions:1.2.0")
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
 }

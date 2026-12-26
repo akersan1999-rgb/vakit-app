@@ -117,6 +117,142 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
     (99, 'الصبور', 'Es-Sabûr', 'Sonsuz sabır sahibi, kullarına mühlet veren.'),
   ];
 
+
+  void _esmaDetayGoster(
+    BuildContext context,
+    int no,
+    String ar,
+    String tr,
+    String anlam,
+  ) {
+    int esmaSayac = 0;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final cs = Theme.of(ctx).colorScheme;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      'Esmaül Hüsna #$no',
+                      style: TextStyle(
+                        color: cs.onPrimaryContainer,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    ar,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'MushafNaskh',
+                      fontSize: 44,
+                      color: cs.primary,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr,
+                    style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    anlam,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
+                  const SizedBox(height: 18),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(40),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      setSheet(() => esmaSayac++);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0B5D4B), Color(0xFF073B30)],
+                        ),
+                        borderRadius: BorderRadius.circular(40),
+                        border: Border.all(
+                          color: const Color(0xFFF0C75E).withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.touch_app_rounded, color: Color(0xFFFFE082)),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Zikir Çek: $esmaSayac',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: '$tr ($ar): $anlam'));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('$tr kopyalandı.')),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text('Kopyala'),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton.tonalIcon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          paylasimKartiGoster(
+                            context: context,
+                            kategori: 'Esmaül Hüsna • #$no',
+                            arapca: ar,
+                            metin: '$tr — $anlam',
+                            kaynak: "Esmâü'l-Hüsnâ",
+                          );
+                        },
+                        icon: const Icon(Icons.share_rounded, size: 18),
+                        label: const Text('Kart Paylaş'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -176,12 +312,7 @@ class _EsmaVeGunlerEkraniState extends State<EsmaVeGunlerEkrani> {
                       final (no, ar, tr, anlam) = filtreliEsma[i];
                       return InkWell(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: '$tr ($ar): $anlam'));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('$tr kopyalandı.')),
-                          );
-                        },
+                        onTap: () => _esmaDetayGoster(context, no, ar, tr, anlam),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(

@@ -1,15 +1,25 @@
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
+import 'diyanet_vakit_servisi.dart';
+import 'yedekleme_servisi.dart';
+import 'wear_senkron_servisi.dart';
+import 'ramazan_ve_ibadet_ekrani.dart';
 import 'guncelleme_servisi.dart';
+import 'hata_rapor_servisi.dart';
+import 'main.dart';
 import 'kuran_ekrani.dart';
 import 'ozel_gun_tema.dart';
+import 'saat_modu_ekrani.dart';
 import 'sehirler.dart';
 
 class AyarlarEkrani extends StatefulWidget {
   final bool koyuMod;
   final VoidCallback onTemaDegistir;
   final String mevcutSehir;
+  final double lat;
+  final double lng;
   final void Function(String ad, double lat, double lng) onSehirSecildi;
 
   const AyarlarEkrani({
@@ -17,6 +27,8 @@ class AyarlarEkrani extends StatefulWidget {
     required this.koyuMod,
     required this.onTemaDegistir,
     required this.mevcutSehir,
+    this.lat = 40.3522,
+    this.lng = 27.9767,
     required this.onSehirSecildi,
   });
 
@@ -29,9 +41,19 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   int _onceDakika = 10;
   bool _ozelSes = true;
   String _sesProfili = 'ezan_bildirim';
-  bool _sabitBildirim = true;
+  bool _sabitBildirim = false;
+  final Map<String, bool> _vakitBildirim = {
+    'imsak': true,
+    'gunes': false,
+    'ogle': true,
+    'ikindi': true,
+    'aksam': true,
+    'yatsi': true,
+  };
   String _kariKodu = 'ar.alafasy';
   String _temaOnizleme = 'oto';
+  bool _buyukYaziModu = false;
+  bool _cocukModu = false;
 
   @override
   void initState() {
@@ -41,14 +63,23 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
 
   Future<void> _yukle() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
       _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
       _sesProfili = prefs.getString('bildirim_ses_profili') ?? 'ezan_bildirim';
-      _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? true;
+      _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? false;
+      _vakitBildirim['imsak'] = prefs.getBool('bildirim_vakit_imsak') ?? true;
+      _vakitBildirim['gunes'] = prefs.getBool('bildirim_vakit_gunes') ?? false;
+      _vakitBildirim['ogle'] = prefs.getBool('bildirim_vakit_ogle') ?? true;
+      _vakitBildirim['ikindi'] = prefs.getBool('bildirim_vakit_ikindi') ?? true;
+      _vakitBildirim['aksam'] = prefs.getBool('bildirim_vakit_aksam') ?? true;
+      _vakitBildirim['yatsi'] = prefs.getBool('bildirim_vakit_yatsi') ?? true;
       _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
       _temaOnizleme = prefs.getString('ozel_gun_tema_onizleme') ?? 'oto';
+      _buyukYaziModu = prefs.getBool('buyuk_yazi_modu') ?? false;
+      _cocukModu = prefs.getBool('cocuk_modu') ?? false;
     });
   }
 
@@ -150,6 +181,235 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     );
   }
 
+
+  Future<void> _diyanetSunucuAyarDialogu() async {
+    final urlCtrl = TextEditingController(text: await DiyanetVakitServisi.proxyUrlOku());
+    final ilceCtrl = TextEditingController(text: await DiyanetVakitServisi.ilceKoduOku());
+    final sonGunc = await DiyanetVakitServisi.sonGuncellemeOku();
+    if (!mounted) {
+      urlCtrl.dispose();
+      ilceCtrl.dispose();
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          6,
+          18,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Diyanet API Ara Sunucusu (30 Günlük Önbellek)',
+              style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Şifreleriniz APK içinde değil, kendi Cloudflare Worker sunucunuzda saklanır. Boş bırakılırsa çevrimdışı Türkiye hesaplaması kullanılır.'
+              '\${sonGunc.isNotEmpty ? "\nSon güncelleme: \$sonGunc" : ""}',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: urlCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Cloudflare Worker Adresi',
+                hintText: 'https://huzur-vakti-diyanet.kullanici.workers.dev/vakitler',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ilceCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Diyanet İlçe Kodu (örn: Bandırma = 9268)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () async {
+                    await DiyanetVakitServisi.onbellegiTemizle();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Önbellek temizlendi; çevrimdışı hesaba geçildi.')),
+                      );
+                    }
+                  },
+                  child: const Text('Önbelleği Sil'),
+                ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await DiyanetVakitServisi.sunucuAyarlariniKaydet(
+                      proxyUrl: urlCtrl.text,
+                      ilceKodu: ilceCtrl.text,
+                    );
+                    final (ok, msg) = await DiyanetVakitServisi.aylikVakitleriGuncelle();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(ok ? '✓ \$msg' : msg)),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.cloud_download_rounded, size: 18),
+                  label: const Text('Kaydet & Güncelle'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    urlCtrl.dispose();
+    ilceCtrl.dispose();
+  }
+
+  Future<void> _vakitBazliSesDialogu() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    const vakitler = [
+      ('imsak', 'İmsak'),
+      ('gunes', 'Güneş'),
+      ('ogle', 'Öğle'),
+      ('ikindi', 'İkindi'),
+      ('aksam', 'Akşam'),
+      ('yatsi', 'Yatsı'),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setM) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            children: [
+              const Text(
+                'Her Vakit İçin Ayrı Ses & Hatırlatma',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              ...vakitler.map((v) {
+                final (kod, ad) = v;
+                final ses = prefs.getString('bildirim_ses_\$kod') ?? _sesProfili;
+                final once = prefs.getInt('bildirim_once_\$kod') ?? _onceDakika;
+                return Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(ad, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DropdownButton<String>(
+                                isExpanded: true,
+                                value: BildirimServisi.sesProfilleri.any((e) => e.\$1 == ses)
+                                    ? ses
+                                    : 'ezan_bildirim',
+                                items: BildirimServisi.sesProfilleri
+                                    .map((p) => DropdownMenuItem(
+                                          value: p.\$1,
+                                          child: Text(p.\$2, overflow: TextOverflow.ellipsis),
+                                        ))
+                                    .toList(),
+                                onChanged: (val) async {
+                                  if (val == null) return;
+                                  await prefs.setString('bildirim_ses_\$kod', val);
+                                  setM(() {});
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            DropdownButton<int>(
+                              value: [0, 5, 10, 15, 30].contains(once) ? once : 10,
+                              items: const [0, 5, 10, 15, 30]
+                                  .map((d) => DropdownMenuItem(
+                                        value: d,
+                                        child: Text(d == 0 ? 'Önce yok' : '\$d dk'),
+                                      ))
+                                  .toList(),
+                              onChanged: (val) async {
+                                if (val == null) return;
+                                await prefs.setInt('bildirim_once_\$kod', val);
+                                setM(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _pilRehberiGoster() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
+        children: const [
+          Text(
+            'Pil Kısıtlaması & Bildirim Rehberi',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 10),
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.phone_android_rounded),
+            title: Text('Samsung (One UI)'),
+            subtitle: Text('Ayarlar > Uygulamalar > Huzur Vakti > Pil > "Kısıtlanmamış" seçin. Cihaz Bakımı > Uyuyan Uygulamalar listesinde olmadığından emin olun.'),
+          ),
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.phone_android_rounded),
+            title: Text('Xiaomi / Redmi / POCO (MIUI / HyperOS)'),
+            subtitle: Text('Uygulama Bilgisi > Pil Tasarrufu > "Kısıtlama Yok" ve "Otomatik Başlatma" seçeneğini açın.'),
+          ),
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.phone_android_rounded),
+            title: Text('Huawei / Honor'),
+            subtitle: Text('Ayarlar > Pil > Uygulama Başlatma > Huzur Vakti için "Manuel Yönet" açıp tüm 3 anahtarı aktif edin.'),
+          ),
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.phone_android_rounded),
+            title: Text('Oppo / Realme / OnePlus'),
+            subtitle: Text('Uygulama Yönetimi > Huzur Vakti > Pil Kullanımı > "Arka Plan Etkinliğine İzin Ver" açın.'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -226,6 +486,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   onChanged: (v) async {
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('bildirim_aktif', v);
+                    if (!mounted) return;
                     setState(() => _bildirimAktif = v);
                   },
                 ),
@@ -298,8 +559,47 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   onChanged: (v) async {
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('sabit_vakit_bildirimi', v);
+                    if (!mounted) return;
                     setState(() => _sabitBildirim = v);
                   },
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text(
+                    'Bildirim Alınacak Vakitler:',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: const [
+                      ('imsak', 'İmsak'),
+                      ('gunes', 'Güneş'),
+                      ('ogle', 'Öğle'),
+                      ('ikindi', 'İkindi'),
+                      ('aksam', 'Akşam'),
+                      ('yatsi', 'Yatsı'),
+                    ].map((v) {
+                      final key = v.$1;
+                      final ad = v.$2;
+                      return FilterChip(
+                        label: Text(ad),
+                        selected: _vakitBildirim[key] ?? true,
+                        onSelected: (sec) async {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setBool('bildirim_vakit_$key', sec);
+                          if (!mounted) return;
+                          setState(() => _vakitBildirim[key] = sec);
+                        },
+                      );
+                    }).toList(),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -322,6 +622,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                         onSelected: (_) async {
                           final prefs = await SharedPreferences.getInstance();
                           await prefs.setInt('bildirim_once_dk', dk);
+                          if (!mounted) return;
                           setState(() => _onceDakika = dk);
                         },
                       );
@@ -359,11 +660,102 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           Card(
             elevation: 0,
             color: cs.secondaryContainer.withValues(alpha: 0.5),
-            child: const ListTile(
-              leading: Icon(Icons.battery_saver),
-              title: Text('Bildirim Güvenilirliği İpucu'),
-              subtitle: Text(
-                'Xiaomi, Samsung ve Huawei cihazlarda bildirimlerin gecikmemesi ve sesin çalması için Ayarlar > Uygulamalar > Huzur Vakti > Pil kısmından "Kısıtlama Yok" seçeneğini açmanız önerilir.',
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded),
+                  title: const Text('Her Vakit İçin Ayrı Ses & Hatırlatma'),
+                  subtitle: const Text(
+                    'İmsak, Öğle, İkindi, Akşam ve Yatsı için farklı ses ve dakika ayarla',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _vakitBazliSesDialogu,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cloud_sync_outlined),
+                  title: const Text('Diyanet API Ara Sunucusu'),
+                  subtitle: const Text(
+                    '30 günlük çevrimdışı Diyanet vakit önbelleği ve sunucu ayarı',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _diyanetSunucuAyarDialogu,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.battery_saver),
+                  title: const Text('Pil Kısıtlaması Rehberi (Samsung, Xiaomi...)'),
+                  subtitle: const Text(
+                    'Telefon yeniden başlatılınca ve arka planda bildirimlerin gecikmemesi için',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _pilRehberiGoster,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Erişilebilirlik & Modlar', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Card(
+            elevation: 0,
+            color: cs.surfaceContainerHighest,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.text_increase_rounded),
+                  title: const Text('Büyük Yazı / Sade Mod'),
+                  subtitle: const Text(
+                    'Daha rahat okuma için tüm yazıları %22 büyütür.',
+                  ),
+                  value: _buyukYaziModu,
+                  onChanged: (v) async {
+                    setState(() => _buyukYaziModu = v);
+                    buyukYaziModuNotifier.value = v;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('buyuk_yazi_modu', v);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.child_care_rounded),
+                  title: const Text('Çocuk Modu'),
+                  subtitle: const Text(
+                    'Çocuk hikayelerini, namaz öğrenimini ve sade içerikleri öne çıkarır.',
+                  ),
+                  value: _cocukModu,
+                  onChanged: (v) async {
+                    setState(() => _cocukModu = v);
+                    cocukModuNotifier.value = v;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('cocuk_modu', v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Akıllı Saat (Wear OS)', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Card(
+            elevation: 0,
+            color: cs.surfaceContainerHighest,
+            child: ListTile(
+              leading: const Icon(Icons.watch_rounded),
+              title: const Text('Samsung Galaxy Watch & Saat Modu'),
+              subtitle: const Text(
+                'Wear OS saat APK indir, bildirim eşleme ve gece başucu AMOLED kadranı',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SaatModuEkrani(
+                    lat: widget.lat,
+                    lng: widget.lng,
+                    sehirAdi: widget.mevcutSehir,
+                  ),
+                ),
               ),
             ),
           ),
@@ -379,6 +771,20 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
               subtitle: const Text('Mevcut sürüm: v${GuncellemeServisi.mevcutSurum}'),
               trailing: const Icon(Icons.refresh),
               onTap: () => GuncellemeServisi.kontrolEt(context, manuel: true),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            elevation: 0,
+            color: cs.surfaceContainerHighest,
+            child: ListTile(
+              leading: const Icon(Icons.bug_report_outlined),
+              title: const Text('Hata Bildir'),
+              subtitle: const Text(
+                'Karşılaştığınız sorunu ve teknik hata kaydını geliştiriciye gönderin',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => HataRaporServisi.hataBildirDialogGoster(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -432,4 +838,79 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       ),
     );
   }
+
+  Future<void> _yedeklemeDialogu() async {
+    final yedekJson = await YedeklemeServisi.yedekOlustur();
+    if (!mounted) return;
+    final geriCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yedekleme ve Geri Yükleme'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tüm kaza, hatim, namaz serisi, yer imleri ve ayarlarınız JSON yedeğine aktarılır.',
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () {
+                  Share.share(yedekJson, subject: 'Huzur Vakti Yedek');
+                },
+                icon: const Icon(Icons.backup),
+                label: const Text('Yedeği Paylaş / Kaydet'),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: geriCtrl,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  labelText: 'Geri Yükle (JSON yapıştır)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Kapat'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final (ok, msg) = await YedeklemeServisi.yedekGeriYukle(geriCtrl.text);
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(msg)),
+                );
+              }
+              if (ok && mounted) setState(() {});
+            },
+            child: const Text('Geri Yükle'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saattePlayStoreAc() async {
+    final acildi = await WearSenkronServisi.saattePlayStoreAc();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          acildi
+              ? 'Eşli Wear OS saatinde Play Store açıldı.'
+              : 'Eşli Wear OS saati bulunamadı. İndirme sayfasından manuel kurabilirsiniz.',
+        ),
+      ),
+    );
+  }
+
 }

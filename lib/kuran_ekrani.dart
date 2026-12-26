@@ -123,7 +123,7 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
       style: TextStyle(
         fontFamily: 'MushafNaskh',
         fontSize: widget.yaziBoyutu,
-        height: 2.25,
+        height: 2.15,
         color: widget.metinRengi,
       ),
       children: spanlar,
@@ -139,11 +139,6 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
           okAktif: uzunluk > 0,
           aktifBaslangic: 0,
           aktifUzunluk: uzunluk,
-          ilerleme: ilerleme,
-          koyuMod: widget.koyuMod,
-        ),
-        const SizedBox(height: 6),
-        CanliOkumaCubugu(
           ilerleme: ilerleme,
           koyuMod: widget.koyuMod,
         ),
@@ -193,6 +188,7 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
   Duration _sure = Duration.zero;
   bool _duraklatildi = false;
   bool _surukleniyor = false;
+  bool _genisletildi = false;
   double _suruklemeMs = 0;
 
   StreamSubscription<Duration>? _posSub;
@@ -263,6 +259,91 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
         ? _suruklemeMs.clamp(0.0, maxMs)
         : _pozisyon.inMilliseconds.toDouble().clamp(0.0, maxMs);
     final aktifOynuyor = widget.caliyor && !_duraklatildi;
+
+    if (!_genisletildi) {
+      final oran = maxMs > 0 ? (curMs / maxMs).clamp(0.0, 1.0) : 0.0;
+      return Container(
+        margin: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0C5646), Color(0xFF05271F)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              child: LinearProgressIndicator(
+                value: widget.caliyor ? oran : widget.ilerleme.clamp(0.0, 1.0),
+                minHeight: 2.5,
+                backgroundColor: Colors.white12,
+                valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD54F)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      if (!widget.caliyor) {
+                        widget.onOynatDurdur();
+                      } else if (_duraklatildi) {
+                        await widget.player.resume();
+                      } else {
+                        await widget.player.pause();
+                      }
+                    },
+                    icon: Icon(
+                      aktifOynuyor
+                          ? Icons.pause_circle_filled_rounded
+                          : Icons.play_circle_filled_rounded,
+                      color: const Color(0xFFF6D97A),
+                      size: 30,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      widget.baslik,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.onOnceki,
+                    icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 22),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.onSonraki,
+                    icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 22),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Oynatıcıyı Genişlet',
+                    onPressed: () => setState(() => _genisletildi = true),
+                    icon: const Icon(Icons.expand_less_rounded, color: Color(0xFFF6D97A), size: 22),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -389,6 +470,15 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                       ],
                     ),
                   ),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  tooltip: 'Küçült',
+                  onPressed: () => setState(() => _genisletildi = false),
+                  icon: const Icon(Icons.expand_more_rounded, color: Color(0xFFF6D97A), size: 22),
                 ),
               ],
             ),
@@ -663,6 +753,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
   Future<void> _kayitlariYukle() async {
     final prefs = await SharedPreferences.getInstance();
     final liste = prefs.getStringList('hatim_cuzler') ?? [];
+    if (!mounted) return;
     setState(() {
       _tamamlananCuzler
         ..clear()
@@ -691,6 +782,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
   }
 
   Future<void> _sureleriYukle() async {
+    if (!mounted) return;
     setState(() {
       _yukleniyor = true;
       _hata = null;
@@ -702,6 +794,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
       if (res.statusCode == 200) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final data = json['data'] as List<dynamic>;
+        if (!mounted) return;
         setState(() {
           _sureler = data.map((e) {
             final no = e['number'] as int;
@@ -732,6 +825,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('son_sure_no', s.numara);
     await prefs.setString('son_sure_ad', s.turkceAd);
+    if (!mounted) return;
     setState(() {
       _sonSureNo = s.numara;
       _sonSureAd = s.turkceAd;
@@ -990,6 +1084,7 @@ class _KuranEkraniState extends State<KuranEkrani> {
                         onSelected: (_) async {
                           final prefs = await SharedPreferences.getInstance();
                           await prefs.setInt('hatim_hedef_gun', gun);
+                          if (!mounted) return;
                           setState(() => _hatimHedefGun = gun);
                         },
                       );
@@ -1111,6 +1206,7 @@ class _MushafSayfaSekmesi extends StatefulWidget {
 
 class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<void>? _bitisSub;
   int _sayfa = 1;
   bool _tecvidRenkli = true;
   OkumaModu _mod = OkumaModu.sadeceArapca;
@@ -1130,7 +1226,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
   void initState() {
     super.initState();
     _tercihleriYukle();
-    _player.onPlayerComplete.listen((_) {
+    _bitisSub = _player.onPlayerComplete.listen((_) {
       if (!mounted || _calanIndex == null) return;
       _mevcutTekrarSayac++;
       if (_mevcutTekrarSayac < _tekrar) {
@@ -1148,6 +1244,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
 
   @override
   void dispose() {
+    _bitisSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -1155,6 +1252,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
   Future<void> _tercihleriYukle() async {
     final prefs = await SharedPreferences.getInstance();
     final imler = prefs.getStringList('mushaf_yer_imleri') ?? [];
+    if (!mounted) return;
     setState(() {
       _sayfa = (prefs.getInt('mushaf_son_sayfa') ?? 1).clamp(1, 604);
       _mealKodu = prefs.getString('kuran_meal_kodu') ?? 'tr.diyanet';
@@ -1169,6 +1267,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
   }
 
   Future<void> _yerImiDegistir() async {
+    if (!mounted) return;
     setState(() {
       if (_yerImleri.contains(_sayfa)) {
         _yerImleri.remove(_sayfa);
@@ -1247,6 +1346,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
   Future<void> _sayfayaGit(int yeniSayfa) async {
     final hedef = yeniSayfa.clamp(1, 604);
     await _durdur();
+    if (!mounted) return;
     setState(() => _sayfa = hedef);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('mushaf_son_sayfa', hedef);
@@ -1355,6 +1455,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
 
   void _tekrarDegistir() {
     final idx = tekrarSecenekleri.indexOf(_tekrar);
+    if (!mounted) return;
     setState(() => _tekrar = tekrarSecenekleri[(idx + 1) % tekrarSecenekleri.length]);
   }
 
@@ -1651,12 +1752,12 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                     ? cs.primaryContainer
                                     : cs.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(16),
-                                border: caliyor
-                                    ? Border.all(
-                                        color: const Color(0xFFC59B27),
+                                border: Border.all(
+                                        color: caliyor
+                                            ? const Color(0xFFC59B27)
+                                            : Colors.transparent,
                                         width: 1.8,
-                                      )
-                                    : null,
+                                      ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1711,7 +1812,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                             style: TextStyle(
                                               fontFamily: 'MushafNaskh',
                                               fontSize: _yaziBoyutu,
-                                              height: 2.05,
+                                              height: 2.15,
                                               color: cs.onSurface,
                                             ),
                                             children: TecvidParser.parse(
@@ -1796,6 +1897,7 @@ class SureDetayEkrani extends StatefulWidget {
 
 class _SureDetayEkraniState extends State<SureDetayEkrani> {
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<void>? _bitisSub;
   List<(int, int, String, String, String)> _ayetler = [];
   bool _yukleniyor = true;
   String? _hata;
@@ -1813,7 +1915,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
   void initState() {
     super.initState();
     _baslat();
-    _player.onPlayerComplete.listen((_) {
+    _bitisSub = _player.onPlayerComplete.listen((_) {
       if (!mounted || _calanIndex == null) return;
       _mevcutTekrarSayac++;
       if (_mevcutTekrarSayac < _tekrar) {
@@ -1831,6 +1933,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
 
   Future<void> _baslat() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _mealKodu = prefs.getString('kuran_meal_kodu') ?? 'tr.diyanet';
       _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
@@ -1842,6 +1945,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
 
   @override
   void dispose() {
+    _bitisSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -1884,6 +1988,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
 
   void _tekrarDegistir() {
     final idx = tekrarSecenekleri.indexOf(_tekrar);
+    if (!mounted) return;
     setState(() => _tekrar = tekrarSecenekleri[(idx + 1) % tekrarSecenekleri.length]);
   }
 
@@ -1895,6 +2000,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
   }
 
   Future<void> _yukle() async {
+    if (!mounted) return;
     setState(() {
       _yukleniyor = true;
       _hata = null;
@@ -2094,12 +2200,12 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                       ? cs.primaryContainer
                                       : cs.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: caliyor
-                                      ? Border.all(
-                                          color: const Color(0xFFC59B27),
+                                  border: Border.all(
+                                          color: caliyor
+                                              ? const Color(0xFFC59B27)
+                                              : Colors.transparent,
                                           width: 1.8,
-                                        )
-                                      : null,
+                                        ),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2158,7 +2264,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                               style: TextStyle(
                                                 fontFamily: 'MushafNaskh',
                                                 fontSize: _yaziBoyutu,
-                                                height: 2.05,
+                                                height: 2.15,
                                                 color: cs.onSurface,
                                               ),
                                               children: TecvidParser.parse(
@@ -2244,6 +2350,7 @@ class CuzDetayEkrani extends StatefulWidget {
 
 class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<void>? _bitisSub;
   List<(int, String, int, String)> _ayetler = [];
   bool _yukleniyor = true;
   String? _hata;
@@ -2257,7 +2364,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
   void initState() {
     super.initState();
     _baslat();
-    _player.onPlayerComplete.listen((_) {
+    _bitisSub = _player.onPlayerComplete.listen((_) {
       if (!mounted || _calanIndex == null) return;
       _mevcutTekrarSayac++;
       if (_mevcutTekrarSayac < _tekrar) {
@@ -2275,6 +2382,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
 
   Future<void> _baslat() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _hiz = prefs.getDouble('kuran_ses_hizi') ?? 1.0;
       _kariKodu = prefs.getString('kuran_kari_kodu') ?? 'ar.alafasy';
@@ -2284,6 +2392,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
 
   @override
   void dispose() {
+    _bitisSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -2297,6 +2406,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
       if (res.statusCode == 200) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final ayahs = (json['data']['ayahs'] as List<dynamic>);
+        if (!mounted) return;
         setState(() {
           _ayetler = ayahs.map((a) {
             final sNo = a['surah']['number'] as int;
@@ -2380,12 +2490,12 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
                                   ? cs.primaryContainer
                                   : cs.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(14),
-                              border: caliyor
-                                  ? Border.all(
-                                      color: const Color(0xFFC59B27),
+                              border: Border.all(
+                                      color: caliyor
+                                          ? const Color(0xFFC59B27)
+                                          : Colors.transparent,
                                       width: 1.6,
-                                    )
-                                  : null,
+                                    ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2425,7 +2535,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
                                         style: const TextStyle(
                                           fontFamily: 'MushafNaskh',
                                           fontSize: 23,
-                                          height: 2.0,
+                                          height: 2.15,
                                         ),
                                       ),
                               ],

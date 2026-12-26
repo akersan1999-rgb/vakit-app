@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function girisYapildi() {
+      return request.auth != null;
+    }
+
+    function yoneticiMi() {
+      return girisYapildi() &&
+        get(/databases/$(database)/documents/kullanicilar/$(request.auth.uid)).data.rol in ['admin', 'imam'];
+    }
+
+    // Kullanıcı profilleri (KVKK & engelleme listesi)
+    match /kullanicilar/{uid} {
+      allow read: if girisYapildi();
+      allow create, update: if girisYapildi() && request.auth.uid == uid
+        && (!('rol' in request.resource.data) || request.resource.data.rol == 'uye');
+      allow delete: if girisYapildi() && (request.auth.uid == uid || yoneticiMi());
+    }
+
+    // Cami grupları
+    match /camiler/{camiId} {
+      allow read: if girisYapildi();
+      allow create, update, delete: if yoneticiMi();
+
+      // Anlık mesajlar (sunucu tarafı Cloud Functions küfür filtresi ile denetlenir)
+      match /mesajlar/{mesajId} {
+        allow read: if girisYapildi();
+        allow create: if girisYapildi()
+          && request.resource.data.yazarUid == request.auth.uid
+          && request.resource.data.metin is string
+          && request.resource.data.metin.size() > 0
+          && request.resource.data.metin.size() <= 1000
+          && request.resource.data.durum == 'beklemede';
+        allow update, delete: if girisYapildi() &&
+          (resource.data.yazarUid == request.auth.uid || yoneticiMi());
+      }
+
+      // Resmi cami duyuruları (yalnızca imam/yönetici)
+      match /duyurular/{duyuruId} {
+        allow read: if girisYapildi();
+        allow write: if yoneticiMi();
+      }
+    }
+
+    // Şikayet kayıtları
+    match /sikayetler/{sikayetId} {
+      allow create: if girisYapildi()
+        && request.resource.data.bildirenUid == request.auth.uid;
+      allow read, update, delete: if yoneticiMi();
+    }
+  }
+}

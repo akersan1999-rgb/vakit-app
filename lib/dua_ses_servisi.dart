@@ -210,4 +210,8 @@ class DuaSesServisi {
       await _player.stop();
     } catch (_) {}
   }
+
+  static Future<void> dispose() async {
+    await _player.dispose();
+  }
 }

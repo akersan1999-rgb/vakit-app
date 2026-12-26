@@ -390,9 +390,14 @@ Future<void> sehirSeciciGoster({
   List<SehirSecenek> cevrimiciSonuclar = [];
 
   String normalize(String s) => s
-      .toLowerCase()
-      .replaceAll('ı', 'i')
       .replaceAll('İ', 'i')
+      .replaceAll('I', 'i')
+      .replaceAll('ı', 'i')
+      .toLowerCase()
+      .replaceAll('\u0307', '')
+      .replaceAll('â', 'a')
+      .replaceAll('î', 'i')
+      .replaceAll('û', 'u')
       .replaceAll('ş', 's')
       .replaceAll('ğ', 'g')
       .replaceAll('ü', 'u')

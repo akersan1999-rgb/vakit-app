@@ -7,10 +7,13 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar_ekrani.dart';
 import 'bildirim_servisi.dart';
+import 'diyanet_vakit_servisi.dart';
 import 'camiler_ekrani.dart';
 import 'dualar_ekrani.dart';
 import 'esma_ve_gunler.dart';
 import 'guncelleme_servisi.dart';
+import 'hata_rapor_servisi.dart';
+import 'hikayeler_ekrani.dart';
 import 'gunun_sozleri.dart';
 import 'icerik_servisi.dart';
 import 'kaza_ekrani.dart';
@@ -20,17 +23,19 @@ import 'namaz_rehberi_ekrani.dart';
 import 'ozel_gun_tema.dart';
 import 'paylasim_karti.dart';
 import 'sehirler.dart';
+import 'tema.dart';
 import 'takvim_ekrani.dart';
 import 'widget_servisi.dart';
 import 'cami_forum_ekrani.dart';
 import 'otuz_iki_farz_ekrani.dart';
 import 'peygamberler_ekrani.dart';
-import 'saat_modu_ekrani.dart';
 import 'tecvid_rehberi_ekrani.dart';
 import 'zekat_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HataRaporServisi.baslat();
+  await DiyanetVakitServisi.onbellekYukle();
   runApp(const VakitApp());
 }
 
@@ -40,6 +45,10 @@ class VakitApp extends StatefulWidget {
   @override
   State<VakitApp> createState() => _VakitAppState();
 }
+
+/// Uygulama geneli erişilebilirlik & mod bildirimleri (Ayarlar'dan anlık güncellenir)
+final ValueNotifier<bool> buyukYaziModuNotifier = ValueNotifier<bool>(false);
+final ValueNotifier<bool> cocukModuNotifier = ValueNotifier<bool>(false);
 
 class _VakitAppState extends State<VakitApp> {
   ThemeMode _temaModu = ThemeMode.system;
@@ -53,7 +62,10 @@ class _VakitAppState extends State<VakitApp> {
   Future<void> _temaYukle() async {
     final prefs = await SharedPreferences.getInstance();
     final koyu = prefs.getBool('koyu_tema');
+    buyukYaziModuNotifier.value = prefs.getBool('buyuk_yazi_modu') ?? false;
+    cocukModuNotifier.value = prefs.getBool('cocuk_modu') ?? false;
     if (koyu != null) {
+      if (!mounted) return;
       setState(() => _temaModu = koyu ? ThemeMode.dark : ThemeMode.light);
     }
   }
@@ -71,29 +83,24 @@ class _VakitAppState extends State<VakitApp> {
       title: 'Huzur Vakti',
       debugShowCheckedModeBanner: false,
       themeMode: _temaModu,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B5D4B),
-          secondary: const Color(0xFFC59B27),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B5D4B),
-          secondary: const Color(0xFFFFD54F),
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: const Color(0xFF5EEAD4),
-          onSurface: const Color(0xFFF5F8F6),
-          onSurfaceVariant: const Color(0xFFD2E0DA),
-          surface: const Color(0xFF0D1512),
-          surfaceContainerHighest: const Color(0xFF1A2622),
-          outlineVariant: const Color(0xFF354A42),
-        ),
-        useMaterial3: true,
-      ),
+      theme: HuzurTema.acikTema,
+      darkTheme: HuzurTema.koyuTema,
+      builder: (context, child) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: buyukYaziModuNotifier,
+          builder: (context, buyukYazi, _) {
+            final mq = MediaQuery.of(context);
+            final baseScale = mq.textScaler.scale(1.0);
+            final hedefScale = buyukYazi
+                ? (baseScale < 1.22 ? 1.22 : baseScale)
+                : baseScale;
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(hedefScale)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+        );
+      },
       home: AnaIskelet(
         koyuMod: _temaModu == ThemeMode.dark,
         onTemaDegistir: _temaDegistir,
@@ -197,7 +204,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   bool _bildirimAktif = true;
   int _onceDakika = 10;
   bool _ozelSes = true;
-  bool _sabitBildirim = true;
+  bool _sabitBildirim = false;
   int _sonSabitDakika = -1;
   int _sozOfset = 0;
   String _temaOnizleme = 'oto';
@@ -272,6 +279,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final dunKey = DateFormat('yyyy-MM-dd')
         .format(DateTime.now().subtract(const Duration(days: 1)));
 
+    if (!mounted) return;
     setState(() {
       if (_bugunKilinanlar.contains(anahtar)) {
         _bugunKilinanlar.remove(anahtar);
@@ -299,7 +307,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
       _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
-      _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? true;
+      _sabitBildirim = prefs.getBool('sabit_vakit_bildirimi') ?? false;
       _lat = prefs.getDouble('secili_lat') ?? _lat;
       _lng = prefs.getDouble('secili_lng') ?? _lng;
       final kayitliSehir = prefs.getString('secili_sehir') ?? _konumDurumu;
@@ -385,6 +393,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     await prefs.setDouble('secili_lng', lng);
     await prefs.setString('secili_sehir', ad);
     await prefs.setBool('manuel_sehir_modu', true);
+    if (!mounted) return;
     setState(() {
       _lat = lat;
       _lng = lng;
@@ -615,6 +624,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   koyuMod: widget.koyuMod,
                   onTemaDegistir: widget.onTemaDegistir,
                   mevcutSehir: _konumDurumu,
+                  lat: _lat,
+                  lng: _lng,
                   onSehirSecildi: _manuelSehirSec,
                 ),
               ),
@@ -982,12 +993,16 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _hizliKart(
                 context: context,
                 ikon: Icons.auto_stories_outlined,
-                baslik: 'Peygamberler (25)',
+                baslik: cocukModuNotifier.value
+                    ? 'Çocuk Hikayeleri'
+                    : 'Kıssalar & Hikayeler',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const PeygamberlerEkrani(),
+                    builder: (_) => HikayelerEkrani(
+                      cocukModu: cocukModuNotifier.value,
+                    ),
                   ),
                 ),
               ),
@@ -1010,28 +1025,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               const SizedBox(width: 8),
               _hizliKart(
                 context: context,
-                ikon: Icons.watch_outlined,
-                baslik: 'Akıllı Saat Modu',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SaatModuEkrani(
-                      lat: _lat,
-                      lng: _lng,
-                      sehirAdi: _konumDurumu,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
-                context: context,
                 ikon: Icons.forum_outlined,
-                baslik: 'Cami Forumu (Yakında)',
+                baslik: 'Cami Forumu',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(

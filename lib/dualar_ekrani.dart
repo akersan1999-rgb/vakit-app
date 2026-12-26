@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,7 +43,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     // NAMAZ (8)
     DuaItem(
       id: 'subhaneke',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Sübhâneke Duası',
       arapca: 'سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَى جَدُّكَ وَلَا إِلَهَ غَيْرُكَ',
       okunus: 'Sübhânekellâhümme ve bi hamdik ve tebârakesmük ve teâlâ ceddük ve lâ ilâhe ğayrük.',
@@ -51,7 +52,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'ettehiyyatu',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Ettehiyyâtü Duası',
       arapca: 'التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ',
       okunus: 'Ettehiyyâtü lillâhi vessalevâtü vettayyibât. Esselâmü aleyke eyyühen-nebiyyü ve rahmetullâhi ve berekâtüh. Esselâmü aleynâ ve alâ ibâdillâhis-sâlihîn. Eşhedü en lâ ilâhe illallâh ve eşhedü enne Muhammeden abdühû ve rasûlüh.',
@@ -60,7 +61,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'salli',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Allâhümme Salli Duası',
       arapca: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
       okunus: 'Allâhümme salli alâ Muhammedin ve alâ âli Muhammed, kemâ salleyte alâ İbrâhîme ve alâ âli İbrâhîm, inneke hamîdün mecîd.',
@@ -69,7 +70,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'barik',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Allâhümme Bârik Duası',
       arapca: 'اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
       okunus: 'Allâhümme bârik alâ Muhammedin ve alâ âli Muhammed, kemâ bârekte alâ İbrâhîme ve alâ âli İbrâhîm, inneke hamîdün mecîd.',
@@ -78,7 +79,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'rabbena',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Rabbenâ Âtinâ Duası',
       arapca: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',
       okunus: 'Rabbenâ âtinâ fid-dünyâ haseneten ve fil-âhireti haseneten ve kınâ azâben-nâr.',
@@ -87,7 +88,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'rabbenagfirli',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Rabbenağfirlî Duası',
       arapca: 'رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ',
       okunus: 'Rabbenağfirlî ve li-vâlideyye ve lil-mü\'minîne yevme yekûmül-hisâb.',
@@ -96,7 +97,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'kunut',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Kunut Duaları (Vitir Namazı)',
       arapca: 'اللَّهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنَسْتَهْدِيكَ وَنُؤْمِنُ بِكَ وَنَتُوبُ إِلَيْكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ كُلَّهُ نَشْكُرُكَ وَلَا نَكْفُرُكَ',
       okunus: 'Allâhümme innâ nesteînüke ve nestağfirüke ve nestehdîk, ve nü\'minü bike ve netûbü ileyke ve netevekkelü aleyk, ve nüsnî aleykel-hayra küllehû neşkürüke velâ nekfürük...',
@@ -105,7 +106,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ),
     DuaItem(
       id: 'namaz_sonrasi',
-      kategori: 'Namaz',
+      kategori: 'Namaz Duaları',
       baslik: 'Namaz Sonrası Selâm Duası',
       arapca: 'اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ',
       okunus: 'Allâhümme entes-selâmü ve minkes-selâm, tebârekte yâ zel-celâli vel-ikrâm.',
@@ -498,8 +499,22 @@ class _DualarEkraniState extends State<DualarEkrani> {
   int _sayac = 0;
   int _toplam = 0;
   bool _basili = false;
+  int _tesbihTema = 0;
+  final AudioPlayer _tesbihPlayer = AudioPlayer();
+  static const _tesbihTemalari = [
+    ('Kuka Ahşap', Color(0xFF7B4320), Color(0xFF3E1E0B), Color(0xFFD7A06A)),
+    ('Kehribar', Color(0xFFD98A1A), Color(0xFF7A4406), Color(0xFFFFE082)),
+    ('Zümrüt', Color(0xFF0E7A62), Color(0xFF05382C), Color(0xFF6EE7B7)),
+    ('Oltu Siyah', Color(0xFF374151), Color(0xFF111827), Color(0xFF9CA3AF)),
+  ];
   bool _sesAcik = true;
   bool _titresimAcik = true;
+
+  @override
+  void dispose() {
+    _tesbihPlayer.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -615,16 +630,28 @@ class _DualarEkraniState extends State<DualarEkrani> {
     final hedef = _zikirler[_seciliZikir].$2;
     final yeniSayac = _sayac + 1;
     final turTamamlandi = yeniSayac % hedef == 0;
+    if (!mounted) return;
     setState(() {
       _sayac = yeniSayac;
       _toplam++;
       _basili = true;
     });
-    WidgetServisi.tesbihGeriBildirim(
-      ses: _sesAcik,
-      titresim: _titresimAcik,
-      guclu: turTamamlandi,
-    );
+    if (_sesAcik) {
+      try {
+        await _tesbihPlayer.stop();
+        await _tesbihPlayer.play(
+          AssetSource('ses/tesbih_ahsap.wav'),
+          mode: PlayerMode.lowLatency,
+        );
+      } catch (_) {}
+    }
+    if (_titresimAcik) {
+      if (turTamamlandi) {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.lightImpact();
+      }
+    }
     await _zikirKaydet();
     await Future.delayed(const Duration(milliseconds: 90));
     if (mounted) setState(() => _basili = false);
@@ -979,6 +1006,26 @@ class _DualarEkraniState extends State<DualarEkrani> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(_tesbihTemalari.length, (ti) {
+                        final (tAd, tAna, _, _) = _tesbihTemalari[ti];
+                        final secili = _tesbihTema == ti;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: ChoiceChip(
+                            avatar: CircleAvatar(backgroundColor: tAna, radius: 7),
+                            label: Text(tAd, style: const TextStyle(fontSize: 12)),
+                            selected: secili,
+                            onSelected: (_) => setState(() => _tesbihTema = ti),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
                   const Spacer(),
                   Text(
                     zAd,
@@ -988,42 +1035,55 @@ class _DualarEkraniState extends State<DualarEkrani> {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text('Hedef: $hedef  •  Tur: $tur'),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   GestureDetector(
                     onTap: _zikirArtir,
+                    onVerticalDragEnd: (det) {
+                      if ((det.primaryVelocity ?? 0) > 120) _zikirArtir();
+                    },
                     child: AnimatedScale(
-                      scale: _basili ? 0.93 : 1.0,
-                      duration: const Duration(milliseconds: 85),
+                      scale: _basili ? 0.95 : 1.0,
+                      duration: const Duration(milliseconds: 80),
                       child: SizedBox(
-                        width: 248,
-                        height: 248,
+                        width: 264,
+                        height: 264,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             CustomPaint(
-                              size: const Size(248, 248),
+                              size: const Size(264, 264),
                               painter: _TesbihHalkaPainter(
-                                ilerleme:
-                                    ilerleme == 0 && _sayac > 0 ? 1.0 : ilerleme,
+                                sayac: _sayac,
                                 boncukSayisi: hedef <= 33 ? hedef : 33,
                                 basili: _basili,
                                 koyu: Theme.of(context).brightness ==
                                     Brightness.dark,
+                                anaRenk: _tesbihTemalari[_tesbihTema].$2,
+                                koyuRenk: _tesbihTemalari[_tesbihTema].$3,
+                                parlakRenk: _tesbihTemalari[_tesbihTema].$4,
                               ),
                             ),
                             Container(
-                              width: 184,
-                              height: 184,
+                              width: 170,
+                              height: 170,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [Color(0xFF0B5D4B), Color(0xFF083D32)],
+                                gradient: RadialGradient(
+                                  center: const Alignment(-0.3, -0.35),
+                                  colors: [
+                                    _tesbihTemalari[_tesbihTema].$2,
+                                    _tesbihTemalari[_tesbihTema].$3,
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: _tesbihTemalari[_tesbihTema]
+                                      .$4
+                                      .withValues(alpha: 0.65),
+                                  width: 2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: cs.primary.withValues(alpha: 0.35),
+                                    color: Colors.black.withValues(alpha: 0.35),
                                     blurRadius: 18,
                                     offset: const Offset(0, 8),
                                   ),
@@ -1035,17 +1095,18 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                   Text(
                                     '$_sayac',
                                     style: const TextStyle(
-                                      fontSize: 52,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 50,
+                                      fontWeight: FontWeight.w800,
                                       color: Colors.white,
                                     ),
                                   ),
                                   const Text(
-                                    'DOKUN',
+                                    'DOKUN / ÇEK',
                                     style: TextStyle(
-                                      color: Color(0xFFE8D5A3),
-                                      letterSpacing: 2,
-                                      fontSize: 12,
+                                      color: Color(0xFFFFE082),
+                                      letterSpacing: 1.6,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
@@ -1073,60 +1134,93 @@ class _DualarEkraniState extends State<DualarEkrani> {
 
 
 class _TesbihHalkaPainter extends CustomPainter {
-  final double ilerleme;
+  final int sayac;
   final int boncukSayisi;
   final bool basili;
   final bool koyu;
+  final Color anaRenk;
+  final Color koyuRenk;
+  final Color parlakRenk;
 
   const _TesbihHalkaPainter({
-    required this.ilerleme,
+    required this.sayac,
     required this.boncukSayisi,
     required this.basili,
     required this.koyu,
+    required this.anaRenk,
+    required this.koyuRenk,
+    required this.parlakRenk,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2 - 12;
+    final r = size.width / 2 - 16;
     final adet = boncukSayisi.clamp(12, 33);
-    final aktifAdet = (ilerleme * adet).round().clamp(0, adet);
+    final kaymaAcisi = (sayac % adet) * (2 * math.pi / adet);
 
+    // Örgülü ibrişim tespih ipi
     final ip = Paint()
-      ..color = const Color(0xFFC59B27).withValues(alpha: 0.35)
+      ..color = parlakRenk.withValues(alpha: 0.45)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+      ..strokeWidth = 2.4;
     canvas.drawCircle(c, r, ip);
 
+    // Üst İmame (tepe taşı)
+    final imamePos = Offset(c.dx, c.dy - r);
+    final imameRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: imamePos, width: 14, height: 22),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(
+      imameRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [parlakRenk, anaRenk, koyuRenk],
+        ).createShader(imameRect.outerRect),
+    );
+
+    // 3D Parlak Ahşap/Kehribar Tespih Taneleri
     for (int i = 0; i < adet; i++) {
-      final aci = -math.pi / 2 + (2 * math.pi * i / adet);
+      final aci = -math.pi / 2 + (2 * math.pi * i / adet) + kaymaAcisi;
       final p = Offset(c.dx + r * math.cos(aci), c.dy + r * math.sin(aci));
-      final aktif = i < aktifAdet;
-      final sonAktif = aktif && i == aktifAdet - 1;
+      final cekilenTane = i == 0;
+      final yaricap = cekilenTane ? (basili ? 10.5 : 9.2) : 7.2;
 
-      if (sonAktif) {
-        canvas.drawCircle(
-          p,
-          basili ? 9.5 : 8.0,
-          Paint()..color = const Color(0xFFF6D97A).withValues(alpha: 0.38),
-        );
-      }
-
+      // Gölge
       canvas.drawCircle(
-        p,
-        sonAktif ? 5.8 : (aktif ? 4.8 : 3.6),
-        Paint()
-          ..color = aktif
-              ? (sonAktif ? const Color(0xFFFFD54F) : const Color(0xFF149174))
-              : (koyu ? Colors.white24 : Colors.black12),
+        p.translate(1.5, 2.2),
+        yaricap,
+        Paint()..color = Colors.black.withValues(alpha: koyu ? 0.45 : 0.22),
+      );
+
+      // 3D Küre Gradyanı
+      final beadPaint = Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          radius: 0.85,
+          colors: cekilenTane
+              ? [const Color(0xFFFFF8E1), const Color(0xFFF0C75E), anaRenk]
+              : [parlakRenk, anaRenk, koyuRenk],
+        ).createShader(Rect.fromCircle(center: p, radius: yaricap));
+      canvas.drawCircle(p, yaricap, beadPaint);
+
+      // Işık parlaması (specular highlight)
+      canvas.drawCircle(
+        p.translate(-yaricap * 0.28, -yaricap * 0.28),
+        yaricap * 0.26,
+        Paint()..color = Colors.white.withValues(alpha: 0.55),
       );
     }
   }
 
   @override
   bool shouldRepaint(covariant _TesbihHalkaPainter oldDelegate) =>
-      oldDelegate.ilerleme != ilerleme ||
+      oldDelegate.sayac != sayac ||
       oldDelegate.basili != basili ||
       oldDelegate.boncukSayisi != boncukSayisi ||
+      oldDelegate.anaRenk != anaRenk ||
       oldDelegate.koyu != koyu;
 }

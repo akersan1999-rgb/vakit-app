@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +49,7 @@ class TamEkranMushafEkrani extends StatefulWidget {
 class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
   late final PageController _pageCtrl;
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<void>? _bitisSub;
   final Map<int, List<_TamSayfaAyet>> _sayfaCache = {};
   final Set<int> _yuklenenler = {};
 
@@ -69,7 +71,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
     if (_mevcutSayfa < 604) _sayfaYukle(_mevcutSayfa + 1);
     if (_mevcutSayfa > 1) _sayfaYukle(_mevcutSayfa - 1);
 
-    _player.onPlayerComplete.listen((_) {
+    _bitisSub = _player.onPlayerComplete.listen((_) {
       if (!mounted || _calanIndex == null) return;
       final liste = _sayfaCache[_mevcutSayfa] ?? const [];
       final sonraki = _calanIndex! + 1;
@@ -84,6 +86,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _bitisSub?.cancel();
     _player.dispose();
     _pageCtrl.dispose();
     super.dispose();
@@ -127,7 +130,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
   Future<void> _indeksiCal(int idx) async {
     final liste = _sayfaCache[_mevcutSayfa];
     if (liste == null || idx < 0 || idx >= liste.length) return;
-    setState(() => _calanIndex = idx);
+    if (mounted) setState(() => _calanIndex = idx);
     try {
       final url =
           'https://cdn.islamic.network/quran/audio/128/${widget.kariKodu}/${liste[idx].globalNo}.mp3';

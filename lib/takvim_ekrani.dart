@@ -37,7 +37,7 @@ class _GunVakit {
       };
 
   factory _GunVakit.fromJson(Map<String, dynamic> m) => _GunVakit(
-        tarih: DateTime.parse(m['t'] as String),
+        tarih: DateTime.tryParse((m['t'] ?? '').toString()) ?? DateTime.now(),
         imsak: m['i'] as String,
         gunes: m['g'] as String,
         ogle: m['o'] as String,
