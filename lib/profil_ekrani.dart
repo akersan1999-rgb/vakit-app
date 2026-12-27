@@ -325,11 +325,13 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                           child: CircleAvatar(
                             radius: 36,
                             backgroundColor: _avatarRenkleri[_avatarRenkIndex],
-                            backgroundImage: _avatarGorsel.startsWith('assets/')
-                                ? AssetImage(_avatarGorsel) as ImageProvider
-                                : (_avatarGorsel.startsWith('https://')
-                                    ? NetworkImage(_avatarGorsel)
-                                    : null),
+                            backgroundImage: _avatarGorsel.startsWith('file:')
+                                ? FileImage(File(_avatarGorsel.substring(5))) as ImageProvider
+                                : (_avatarGorsel.startsWith('assets/')
+                                    ? AssetImage(_avatarGorsel) as ImageProvider
+                                    : (_avatarGorsel.startsWith('https://')
+                                        ? NetworkImage(_avatarGorsel)
+                                        : null)),
                             child: _avatarGorsel.isEmpty
                                 ? Text(
                                     basHarf,
@@ -450,9 +452,11 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                subtitle: const Text(
-                  _rol == 'bas_yonetici' ? 'Tüm Sistem, Bildirimler, Forum & Yetkiler' : 'Cemaat Üye Onayı & Forum Moderasyonu',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                subtitle: Text(
+                  _rol == 'bas_yonetici'
+                      ? 'Tüm Sistem, Bildirimler, Forum & Yetkiler'
+                      : 'Cemaat Üye Onayı & Forum Moderasyonu',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 trailing: const Icon(
                   Icons.arrow_forward_ios_rounded,
