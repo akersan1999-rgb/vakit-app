@@ -14,8 +14,7 @@ class YoneticiPaneliEkrani extends StatefulWidget {
 }
 
 class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabCtrl;
+    {
   String _bildirimFiltre = 'Tümü';
   bool _baglaniyor = true;
   bool _yetkili = false;
@@ -28,7 +27,6 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 4, vsync: this);
     _hazirla();
   }
 
@@ -97,7 +95,6 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   void dispose() {
     _epostaCtrl.dispose();
     _sifreCtrl.dispose();
-    _tabCtrl.dispose();
     super.dispose();
   }
 
@@ -121,18 +118,24 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final basYonetici = _benimRol == 'bas_yonetici';
 
-    return Scaffold(
+    return DefaultTabController(
+      key: ValueKey(_benimRol),
+      length: basYonetici ? 4 : 3,
+      child: Scaffold(
       appBar: AppBar(
-        title: const Column(
+        title: Column(
           children: [
             Text(
-              'Yönetici Paneli',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              basYonetici ? 'Baş Yönetici Paneli' : 'Cami Alt Yetkili Paneli',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
             ),
             Text(
-              'Canlı Firebase • Geri Bildirim & Forum',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+              basYonetici
+                  ? 'Tam Sistem Kontrolü • Bildirim, Forum & Yetkiler'
+                  : 'Yalnızca Cemaat Üyeleri & Forum Moderasyonu',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
             ),
           ],
         ),
@@ -147,15 +150,22 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
-        bottom: !_yetkili ? null : TabBar(
-          controller: _tabCtrl,
-          tabs: const [
-            Tab(icon: Icon(Icons.bug_report_rounded, size: 18), text: 'Bildirim'),
-            Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
-            Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
-            Tab(icon: Icon(Icons.admin_panel_settings_rounded, size: 18), text: 'Üyeler'),
-          ],
-        ),
+        bottom: !_yetkili
+            ? null
+            : TabBar(
+                tabs: basYonetici
+                    ? const [
+                        Tab(icon: Icon(Icons.bug_report_rounded, size: 18), text: 'Bildirim'),
+                        Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
+                        Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
+                        Tab(icon: Icon(Icons.admin_panel_settings_rounded, size: 18), text: 'Üyeler'),
+                      ]
+                    : const [
+                        Tab(icon: Icon(Icons.people_alt_rounded, size: 18), text: 'Üyeler'),
+                        Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
+                        Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
+                      ],
+              ),
       ),
       body: _baglaniyor
           ? const Center(child: CircularProgressIndicator())
@@ -237,17 +247,23 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                         ),
                         Expanded(
                           child: TabBarView(
-                            controller: _tabCtrl,
-                            children: [
-                              _geriBildirimlerSekmesi(cs, isDark),
-                              _forumMesajlariSekmesi(cs, isDark),
-                              _sikayetlerSekmesi(cs, isDark),
-                              _uyelerVeYetkilerSekmesi(cs, isDark),
-                            ],
+                            children: basYonetici
+                                ? [
+                                    _geriBildirimlerSekmesi(cs, isDark),
+                                    _forumMesajlariSekmesi(cs, isDark),
+                                    _sikayetlerSekmesi(cs, isDark),
+                                    _uyelerVeYetkilerSekmesi(cs, isDark),
+                                  ]
+                                : [
+                                    _uyelerVeYetkilerSekmesi(cs, isDark),
+                                    _forumMesajlariSekmesi(cs, isDark),
+                                    _sikayetlerSekmesi(cs, isDark),
+                                  ],
                           ),
                         ),
                       ],
                     ),
+      ),
     );
   }
 
@@ -679,7 +695,12 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             ),
           );
         }
-        final liste = snapshot.data ?? [];
+        final tumUyeler = snapshot.data ?? [];
+        final liste = basYonetici
+            ? tumUyeler
+            : tumUyeler
+                .where((k) => (k['rol'] ?? 'cemaat').toString() == 'cemaat')
+                .toList();
         if (liste.isEmpty) {
           return _bosDurum(
             Icons.forum_outlined,
@@ -1064,7 +1085,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                             color: yazma ? const Color(0xFF16A34A) : Colors.orange,
                           ),
                           label: Text(
-                            yazma ? 'Yazma İzni: AÇIK' : 'Yazma İzni Ver',
+                            yazma ? 'Üye Kabul Edildi' : 'Üyeyi Kabul Et',
                             style: const TextStyle(fontSize: 12),
                           ),
                           onPressed: () async {

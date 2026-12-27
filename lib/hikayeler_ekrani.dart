@@ -71,6 +71,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Zor anlarda tevekkül ve dostlukta sadakat, imanın en güzel meyvesidir.',
       kaynak: 'Tevbe Suresi, 40 • Buhârî, Fedâilü\'s-Sahâbe 2',
       sahne: _SahneTuru.colHilal,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/sahabe_ebubekir.mp3',
     ),
     _HikayeKaydi(
       id: 'sahabe_omer',
@@ -83,6 +84,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Gerçek sorumluluk ve adalet, kimse görmediğinde bile mazlumun yanında durmaktır.',
       kaynak: 'Taberî, Târîh • İbnü\'l-Cevzî, Menâkıbü Emîri\'l-Mü\'minîn Ömer',
       sahne: _SahneTuru.yildizliGece,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/sahabe_omer.mp3',
     ),
     _HikayeKaydi(
       id: 'sahabe_bilal',
@@ -611,7 +613,6 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   void dispose() {
     _uykuTimer?.cancel();
     _bitisSub?.cancel();
-    _ttsKanal.invokeMethod('stopSpeak').catchError((_) {});
     _player.dispose();
     super.dispose();
   }
@@ -645,37 +646,19 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
     }
   }
 
-  static const _ttsKanal = MethodChannel('com.ersanak.huzurvakti/widget');
-
   Future<void> _oynatDuraklat() async {
     final mp3Var = widget.hikaye.sesUrl.isNotEmpty || _indirildi;
+    if (!mp3Var) return;
     if (_caliyor) {
-      if (mp3Var) {
-        await _player.pause();
-      } else {
-        try {
-          await _ttsKanal.invokeMethod('stopSpeak');
-        } catch (_) {}
-      }
+      await _player.pause();
       if (mounted) setState(() => _caliyor = false);
     } else {
-      if (mp3Var) {
-        await _player.setPlaybackRate(_hiz);
-        if (_indirildi) {
-          final f = await _yerelSesDosyasi();
-          await _player.play(DeviceFileSource(f.path));
-        } else {
-          await _player.play(UrlSource(widget.hikaye.sesUrl));
-        }
+      await _player.setPlaybackRate(_hiz);
+      if (_indirildi) {
+        final f = await _yerelSesDosyasi();
+        await _player.play(DeviceFileSource(f.path));
       } else {
-        final okunacak =
-            '${widget.hikaye.baslik}. ${widget.hikaye.metin} Kıssadan hisse: ${widget.hikaye.ders}';
-        try {
-          await _ttsKanal.invokeMethod('speakTurkish', {
-            'text': okunacak,
-            'rate': _hiz,
-          });
-        } catch (_) {}
+        await _player.play(UrlSource(widget.hikaye.sesUrl));
       }
       if (mounted) setState(() => _caliyor = true);
     }
@@ -696,7 +679,6 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
         if (_kalanUykuSaniye <= 1) {
           t.cancel();
           await _player.pause();
-          await _ttsKanal.invokeMethod('stopSpeak').catchError((_) {});
           if (mounted) {
             setState(() {
               _caliyor = false;
@@ -715,7 +697,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final h = widget.hikaye;
-    const sesHazir = false;
+    final sesHazir = h.sesUrl.isNotEmpty || _indirildi;
 
     return Scaffold(
       appBar: AppBar(title: Text(h.kategori), centerTitle: true),
@@ -768,7 +750,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        'Sesli Anlatıcı',
+                        'Gerçek Sesli Anlatıcı',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -793,7 +775,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'Türkçe Sesli Anlatıcı',
+                          'Gerçek Sesli Anlatıcı',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,

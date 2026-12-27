@@ -112,7 +112,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   bool _testModuAcik = true;
   int _gizliDokunma = 0;
-  String _seciliKanal = 'Mahalle Sohbeti';
+  String _seciliKanal = 'Duyurular';
   bool _aramaAcik = false;
   String _aramaSorgu = '';
   String _seciliBolum = 'erkek'; // 'erkek' | 'hanim' (tamamen ayrı odalar)
@@ -737,6 +737,14 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     return true;
   }
 
+  bool get _uyeKabulEdildi {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return false;
+    if (FirebaseCanliServisi.kurucuMu(u.email)) return true;
+    if (_kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici') return true;
+    return u.emailVerified && _yazmaIzni && !_susturuldu;
+  }
+
   bool get _duyuruKilitli {
     if (_seciliKanal != 'Duyurular') return false;
     final u = FirebaseAuth.instance.currentUser;
@@ -767,6 +775,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final epostaCtrl = TextEditingController(
       text: FirebaseCanliServisi.kullaniciEposta ?? '',
     );
+    final telefonCtrl = TextEditingController();
     final sifreCtrl = TextEditingController();
     bool sozlesmeOnay = _kvkkOnayli;
     bool kayitModu = true;
@@ -796,12 +805,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Cami Forumu Üyelik & E-posta Doğrulama',
+                    'Cami Üyeliği • E-posta & Telefon Doğrulama',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Doğrulanmamış hesaplar yalnızca mesajları okuyabilir. E-posta adresiniz asla forumda görünmez; yalnızca seçtiğiniz kullanıcı adı görünür.',
+                    'Üyeliğiniz Alt Yönetici tarafından kabul edilene kadar GPS bölgenizdeki camilerin yalnızca Duyurular kanalını görebilirsiniz. E-posta ve telefon numaranız gizli tutulur; forumda sadece Kullanıcı Adınız görünür.',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
@@ -946,6 +955,18 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  if (kayitModu)
+                    TextField(
+                      controller: telefonCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Telefon Numarası (Gizli • Doğrulama için)',
+                        hintText: '05XX XXX XX XX',
+                        prefixIcon: Icon(Icons.phone_android_rounded),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: sifreCtrl,
                     obscureText: true,
@@ -1008,6 +1029,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                   'Lütfen geçerli ve gerçek bir e-posta adresi girin.');
                               return;
                             }
+                            final telRakam = telefonCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+                            if (kayitModu && telRakam.length < 10) {
+                              setModalState(() => durumMesaji =
+                                  'Lütfen doğrulama için geçerli bir telefon numarası girin (örn. 05XX...).');
+                              return;
+                            }
                             if (sifre.length < 6) {
                               setModalState(() => durumMesaji =
                                   'Şifre en az 6 karakter olmalıdır.');
@@ -1045,6 +1072,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                   .kullaniciProfiliKaydet(
                                 kullaniciAdi: ad,
                                 cinsiyet: secilenCinsiyet,
+                                telefon: telefonCtrl.text.trim(),
                               );
                               final prefs =
                                   await SharedPreferences.getInstance();
@@ -1878,7 +1906,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Bu caminin duyuru ve mesajlarını görmek için topluluğa katılın. GPS bölgenizde en fazla $_maxCamiKatilim camiye katılabilirsiniz.',
+                              'GPS bölgenizdeki bu camiye üye olduğunuzda Duyurular kanalını hemen görebilirsiniz. Diğer sohbet kanalları Alt Yönetici üyeliğinizi kabul ettiğinde açılır (en fazla $_maxCamiKatilim cami).',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -1904,7 +1932,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                               onPressed: () => _camiyeKatil(_seciliCami),
                               icon: const Icon(Icons.group_add_rounded, size: 19),
                               label: const Text(
-                                'Camiye Katıl',
+                                'Camiye Üye Ol',
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -1920,7 +1948,77 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       ),
                     ),
                   )
-                : kanalMesajlari.isEmpty
+                : (_seciliKanal != 'Duyurular' && !_uyeKabulEdildi)
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Container(
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHighest.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.verified_user_rounded,
+                                  size: 42,
+                                  color: Color(0xFFE5C158),
+                                ),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Üyelik Onayı Bekleniyor',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Bu kanal yalnızca Alt Yönetici tarafından kabul edilen üyelere açıktır. E-posta ve telefon doğrulamanızı tamamladıktan sonra onay beklerken Duyurular kanalını takip edebilirsiniz.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: cs.onSurfaceVariant,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    FilledButton.icon(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(0xFFE5C158),
+                                        foregroundColor: const Color(0xFF071A15),
+                                      ),
+                                      onPressed: _uyelikDogrulamaSheetAc,
+                                      icon: const Icon(Icons.mark_email_read_rounded, size: 17),
+                                      label: const Text(
+                                        'E-posta & Telefon Doğrula',
+                                        style: TextStyle(fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: () => setState(() => _seciliKanal = 'Duyurular'),
+                                      icon: const Icon(Icons.campaign_rounded, size: 17),
+                                      label: const Text('Duyurulara Git'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : kanalMesajlari.isEmpty
                     ? Center(
                         child: Text(
                           '$_seciliCami • $_seciliKanal kanalında henüz mesaj yok.',

@@ -35,6 +35,8 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   int _toplamZikir = 0;
   int _sonMushafSayfa = 1;
   int _toplamTavaf = 0;
+  String _telefon = '';
+  List<String> _katilinanCamiler = [];
   List<String> _duaDefteri = [];
 
   static const _avatarRenkleri = [
@@ -88,6 +90,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       _toplamZikir = p.getInt('zikir_toplam') ?? 0;
       _sonMushafSayfa = p.getInt('mushaf_son_sayfa') ?? 1;
       _toplamTavaf = p.getInt('tavaf_toplam_v1') ?? 0;
+      _telefon = (profil?['telefon'] ?? p.getString('profil_telefon_v1') ?? '').toString();
+      _katilinanCamiler = p.getStringList('cami_forum_katilinanlar_v1') ?? [];
+      _kapakIndex = (p.getInt('profil_kapak_index') ?? 0).clamp(0, _kapaklar.length - 1);
+      _avatarGorsel = p.getString('profil_avatar_gorsel') ?? '';
       _duaDefteri = defter;
     });
   }
@@ -520,6 +526,192 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   icon: const Icon(Icons.save_rounded),
                   label: const Text('Profili Kaydet'),
                 ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+          // Üyelik, Doğrulama & Gizlilik Kartı
+          HuzurKart(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.verified_user_rounded, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Doğrulama & Gizlilik Durumu',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    (user != null && !user.isAnonymous && user.emailVerified)
+                        ? Icons.check_circle_rounded
+                        : Icons.pending_rounded,
+                    color: (user != null && !user.isAnonymous && user.emailVerified)
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD97706),
+                  ),
+                  title: const Text('E-posta Doğrulaması'),
+                  subtitle: Text(
+                    eposta.isEmpty
+                        ? 'Henüz giriş yapılmadı'
+                        : (user?.emailVerified == true
+                            ? 'Doğrulandı (Forumda gizli tutulur)'
+                            : 'Doğrulama bekleniyor'),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    _telefon.isNotEmpty
+                        ? Icons.phone_android_rounded
+                        : Icons.phone_disabled_rounded,
+                    color: _telefon.isNotEmpty
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD97706),
+                  ),
+                  title: const Text('Telefon Doğrulaması'),
+                  subtitle: Text(
+                    _telefon.isNotEmpty
+                        ? 'Kayıtlı ve gizli tutuluyor'
+                        : 'Cami üyeliği için telefon numarası ekleyin',
+                  ),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      final telCtrl = TextEditingController(text: _telefon);
+                      final yeniTel = await showDialog<String>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('Telefon Numarası'),
+                          content: TextField(
+                            controller: telCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              hintText: '05XX XXX XX XX',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dCtx),
+                              child: const Text('İptal'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(dCtx, telCtrl.text.trim()),
+                              child: const Text('Kaydet'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (yeniTel != null && yeniTel.replaceAll(RegExp(r'[^0-9]'), '').length >= 10) {
+                        final p = await SharedPreferences.getInstance();
+                        await p.setString('profil_telefon_v1', yeniTel);
+                        await FirebaseCanliServisi.kullaniciProfiliKaydet(
+                          kullaniciAdi: _adCtrl.text.trim().isEmpty ? 'Üye' : _adCtrl.text.trim(),
+                          cinsiyet: _cinsiyet,
+                          telefon: yeniTel,
+                        );
+                        if (mounted) {
+                          setState(() => _telefon = yeniTel);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Telefon numaranız güvenle kaydedildi (forumda gizli tutulur).')),
+                          );
+                        }
+                      }
+                    },
+                    child: Text(_telefon.isNotEmpty ? 'Güncelle' : 'Ekle'),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    (yoneticiMi || _yazmaIzni)
+                        ? Icons.how_to_reg_rounded
+                        : Icons.hourglass_top_rounded,
+                    color: (yoneticiMi || _yazmaIzni)
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD97706),
+                  ),
+                  title: const Text('Cami Forumu Üyelik Onayı'),
+                  subtitle: Text(
+                    _rol == 'bas_yonetici'
+                        ? 'Baş Yönetici (Tam Yetkili)'
+                        : _rol == 'yonetici'
+                            ? 'Alt Yönetici (Forum Yetkilisi)'
+                            : _yazmaIzni
+                                ? 'Alt Yönetici tarafından kabul edildi • Tüm kanallar açık'
+                                : 'Alt Yönetici onayı bekleniyor • Şu an yalnızca Duyurular açık',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Gizlilik Garantisi: E-posta ve telefon bilgileriniz yalnızca doğrulama amaçlıdır; Cami Forumu\'nda yalnızca Kullanıcı Adınız görünür.',
+                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+          // Katıldığım Camiler Özeti
+          HuzurKart(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.mosque_rounded, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Üye Olduğum Camiler (${_katilinanCamiler.length}/5)',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (_katilinanCamiler.isEmpty)
+                  Text(
+                    'Henüz bir cami topluluğuna üye olmadınız. Cami Forumu üzerinden GPS bölgenizdeki en fazla 5 camiye üye olabilirsiniz.',
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _katilinanCamiler.map((c) {
+                      return Chip(
+                        avatar: const Icon(Icons.mosque_rounded, size: 15),
+                        label: Text(c, style: const TextStyle(fontSize: 12)),
+                        onDeleted: () async {
+                          setState(() => _katilinanCamiler.remove(c));
+                          final p = await SharedPreferences.getInstance();
+                          await p.setStringList('cami_forum_katilinanlar_v1', _katilinanCamiler);
+                        },
+                      );
+                    }).toList(),
+                  ),
               ],
             ),
           ),

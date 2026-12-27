@@ -294,6 +294,7 @@ class FirebaseCanliServisi {
     required String kullaniciAdi,
     required String cinsiyet,
     bool cinsiyetGuncelle = false,
+    String? telefon,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -309,9 +310,12 @@ class FirebaseCanliServisi {
 
       if (snap.exists && snap.data() != null) {
         final mevcut = snap.data()!;
+        final temizTel = (telefon ?? '').trim();
         await ref.update({
           if (kullaniciAdi.trim().isNotEmpty) 'kullaniciAdi': kullaniciAdi.trim(),
           if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet,
+          if (temizTel.isNotEmpty) 'telefon': temizTel,
+          if (temizTel.isNotEmpty) 'telefonDogrulandi': true,
           'sonGirisMs': DateTime.now().millisecondsSinceEpoch,
         });
         return {'uid': u.uid, ...mevcut, if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet};
@@ -322,6 +326,8 @@ class FirebaseCanliServisi {
         'uid': u.uid,
         'kullaniciAdi': kullaniciAdi.trim().isEmpty ? 'Üye' : kullaniciAdi.trim(),
         'eposta': eposta,
+        'telefon': (telefon ?? '').trim(),
+        'telefonDogrulandi': (telefon ?? '').trim().isNotEmpty,
         'cinsiyet': temizCinsiyet,
         'rol': kurucu ? 'bas_yonetici' : 'cemaat',
         'yazmaIzni': kurucu, // Cemaat üyeleri yönetici onayı olmadan ASLA yazamaz!
