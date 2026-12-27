@@ -14,6 +14,13 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+
+// Eski çakışan ikon dosyalarını derleme başlamadan otomatik temizle
+listOf(
+    file("src/main/res/drawable/ic_launcher_foreground.png"),
+    file("src/main/res/drawable/ic_launcher_foreground.xml")
+).forEach { if (it.exists()) it.delete() }
+
 android {
     namespace = "com.ersanak.huzurvakti"
     compileSdk = 37
