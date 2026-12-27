@@ -83,7 +83,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
           }
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _girisHatasi = FirebaseCanliServisi.turkceHata(e);
