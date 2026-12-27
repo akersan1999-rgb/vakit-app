@@ -58,6 +58,49 @@ class HuzurTema {
           side: BorderSide(color: altin.withValues(alpha: 0.22)),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: kremKart,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: altin.withValues(alpha: 0.30)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF6F1E5),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: altin.withValues(alpha: 0.30)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: altin.withValues(alpha: 0.28)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: zumrutKoyu, width: 1.6),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 10,
+        backgroundColor: const Color(0xFF0E3B2C),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFFDFBF7),
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+        ),
+        actionTextColor: altinParlak,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: altinParlak.withValues(alpha: 0.55), width: 1.2),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        dismissDirection: DismissDirection.horizontal,
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: kremKart,
         indicatorColor: zumrutKoyu.withValues(alpha: 0.12),
@@ -116,6 +159,58 @@ class HuzurTema {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: altinParlak.withValues(alpha: 0.22)),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xFF0E231D),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: const Color(0xFFE5C158).withValues(alpha: 0.32),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF0B1C17),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: const Color(0xFFE5C158).withValues(alpha: 0.28),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: const Color(0xFFE5C158).withValues(alpha: 0.25),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: Color(0xFFE5C158),
+            width: 1.6,
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 12,
+        backgroundColor: const Color(0xFF102C24),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFF5F8F6),
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+        ),
+        actionTextColor: altinParlak,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: altinParlak.withValues(alpha: 0.55), width: 1.2),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        dismissDirection: DismissDirection.horizontal,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) =>

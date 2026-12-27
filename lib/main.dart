@@ -32,9 +32,9 @@ import 'ramazan_ve_ibadet_ekrani.dart';
 import 'tema.dart';
 import 'takvim_ekrani.dart';
 import 'widget_servisi.dart';
-import 'cami_forum_ekrani.dart';
 import 'otuz_iki_farz_ekrani.dart';
 import 'mevlid_ekrani.dart';
+import 'hutbeler_ekrani.dart';
 import 'peygamberler_ekrani.dart';
 import 'tecvid_rehberi_ekrani.dart';
 import 'zekat_ekrani.dart';
@@ -1143,13 +1143,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             children: [
               _menuKaresi(
                 context: context,
-                ikon: Icons.forum_rounded,
-                baslik: 'Cami Forumu',
+                ikon: Icons.campaign_rounded,
+                baslik: 'Diyanet Hutbe',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+                    builder: (_) => const HutbelerEkrani(),
                   ),
                 ),
               ),
@@ -1269,11 +1269,68 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _menuKaresi(
                 context: context,
                 ikon: Icons.menu_book_rounded,
+                baslik: 'Peygamberler',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PeygamberlerEkrani()),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.auto_stories_rounded,
                 baslik: 'Mevlid',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const MevlidEkrani()),
+                  MaterialPageRoute(
+                    builder: (_) => MevlidEkrani(
+                      baslangicSekme: 0,
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
+                ),
+              ),
+              if (!cocukModuNotifier.value)
+                _menuKaresi(
+                  context: context,
+                  ikon: Icons.article_rounded,
+                  baslik: 'Cenaze',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MevlidEkrani(
+                        baslangicSekme: 2,
+                        cocukModu: false,
+                      ),
+                    ),
+                  ),
+                ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.record_voice_over_rounded,
+                baslik: 'Hutbe & Dua',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MevlidEkrani(
+                      baslangicSekme: cocukModuNotifier.value ? 1 : 3,
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.volunteer_activism_rounded,
+                baslik: 'Mevlid Duası',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MevlidEkrani(
+                      baslangicSekme: 1,
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
                 ),
               ),
             ],

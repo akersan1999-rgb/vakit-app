@@ -39,6 +39,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   int _sonMushafSayfa = 1;
   int _toplamTavaf = 0;
   String _telefon = '';
+  bool _telefonDogrulandi = false;
   List<String> _katilinanCamiler = [];
   List<String> _duaDefteri = [];
 
@@ -93,7 +94,11 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       _toplamZikir = p.getInt('zikir_toplam') ?? 0;
       _sonMushafSayfa = p.getInt('mushaf_son_sayfa') ?? 1;
       _toplamTavaf = p.getInt('tavaf_toplam_v1') ?? 0;
-      _telefon = (profil?['telefon'] ?? p.getString('profil_telefon_v1') ?? '').toString();
+      final authTel = FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
+      _telefonDogrulandi = (profil?['telefonDogrulandi'] == true) || authTel.isNotEmpty;
+      _telefon = _telefonDogrulandi
+          ? (authTel.isNotEmpty ? authTel : (profil?['telefon'] ?? '').toString())
+          : '';
       _katilinanCamiler = p.getStringList('cami_forum_katilinanlar_v1') ?? [];
       _kapakIndex = (p.getInt('profil_kapak_index') ?? 0).clamp(0, _kapaklar.length - 1);
       _avatarGorsel = p.getString('profil_avatar_gorsel') ?? '';
@@ -124,28 +129,68 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
 
   Future<void> _duaNotuEkle() async {
     final ctrl = TextEditingController();
-    final eklenen = await showDialog<String>(
+    final eklenen = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Dua Defterime Ekle'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Kendi duanızı veya hatırlatma notunuzu yazın...',
-            border: OutlineInputBorder(),
-          ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 22,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Kaydet'),
-          ),
-        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.auto_stories_rounded, color: Color(0xFFE5C158), size: 22),
+                SizedBox(width: 10),
+                Text(
+                  'Dua Defterime Yeni Not',
+                  style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              maxLines: 4,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'Özel duanızı veya hatırlatma notunuzu buraya yazın...',
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Vazgeç'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFE5C158),
+                      foregroundColor: const Color(0xFF071A15),
+                    ),
+                    onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Kaydet', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
     if (eklenen != null && eklenen.isNotEmpty) {
@@ -153,6 +198,301 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       final p = await SharedPreferences.getInstance();
       await p.setString('kisisel_dua_defteri_v1', jsonEncode(_duaDefteri));
     }
+  }
+
+  Future<void> _telefonSmsDogrulamaSheetAc() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SMS telefon doğrulaması için önce e-posta hesabınızla giriş yapın.'),
+        ),
+      );
+      return;
+    }
+
+    final telCtrl = TextEditingController(text: _telefon.replaceFirst('+90', '0'));
+    final kodCtrl = TextEditingController();
+    String? verificationId;
+    bool smsGonderildi = false;
+    bool islemde = false;
+    String? hataMesaji;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sCtx) => StatefulBuilder(
+        builder: (sCtx, setSheet) {
+          Future<void> basariylaKaydet(String e164Tel) async {
+            final p = await SharedPreferences.getInstance();
+            await p.setString('profil_telefon_v1', e164Tel);
+            await FirebaseCanliServisi.kullaniciProfiliKaydet(
+              kullaniciAdi: _adCtrl.text.trim().isEmpty ? 'Üye' : _adCtrl.text.trim(),
+              cinsiyet: _cinsiyet,
+              telefon: e164Tel,
+              telefonDogrulandi: true,
+            );
+            if (mounted) {
+              setState(() {
+                _telefon = e164Tel;
+                _telefonDogrulandi = true;
+              });
+            }
+            if (sCtx.mounted) Navigator.pop(sCtx);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Telefon numaranız SMS ile doğrulandı ve güvenle kaydedildi.'),
+                ),
+              );
+            }
+          }
+
+          Future<void> smsKoduGonder() async {
+            final e164 = FirebaseCanliServisi.turkiyeTelefonNormalize(telCtrl.text);
+            if (e164 == null) {
+              setSheet(() => hataMesaji = 'Geçerli bir Türkiye cep numarası girin (örn. 05XX XXX XX XX).');
+              return;
+            }
+            setSheet(() {
+              islemde = true;
+              hataMesaji = null;
+            });
+            try {
+              await FirebaseAuth.instance.verifyPhoneNumber(
+                phoneNumber: e164,
+                timeout: const Duration(seconds: 60),
+                verificationCompleted: (PhoneAuthCredential cred) async {
+                  try {
+                    await user.updatePhoneNumber(cred);
+                    await basariylaKaydet(e164);
+                  } catch (e) {
+                    if (sCtx.mounted) {
+                      setSheet(() {
+                        islemde = false;
+                        hataMesaji = 'Otomatik doğrulama tamamlanamadı: $e';
+                      });
+                    }
+                  }
+                },
+                verificationFailed: (FirebaseAuthException e) {
+                  if (!sCtx.mounted) return;
+                  String msg = 'SMS doğrulaması başlatılamadı (${e.code}).';
+                  if (e.code == 'invalid-phone-number') {
+                    msg = 'Telefon numarası geçersiz. Lütfen 05XX XXX XX XX formatında girin.';
+                  } else if (e.code == 'too-many-requests') {
+                    msg = 'Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.';
+                  } else if (e.code == 'billing-not-enabled' || e.code == 'operation-not-allowed') {
+                    msg = 'Firebase Console üzerinde SMS Telefon Doğrulaması (Phone Auth) etkinleştirilmelidir. Onaysız kayıt yapılmadı.';
+                  } else if (e.code == 'missing-client-identifier' || e.code == 'app-not-authorized') {
+                    msg = 'Uygulama SHA-1/SHA-256 doğrulaması Firebase projesine eklenmelidir. Onaysız kayıt yapılmadı.';
+                  }
+                  setSheet(() {
+                    islemde = false;
+                    hataMesaji = msg;
+                  });
+                },
+                codeSent: (String verId, int? resendToken) {
+                  if (!sCtx.mounted) return;
+                  setSheet(() {
+                    verificationId = verId;
+                    smsGonderildi = true;
+                    islemde = false;
+                    hataMesaji = null;
+                  });
+                },
+                codeAutoRetrievalTimeout: (String verId) {
+                  verificationId = verId;
+                },
+              );
+            } catch (e) {
+              if (sCtx.mounted) {
+                setSheet(() {
+                  islemde = false;
+                  hataMesaji = 'SMS gönderilirken hata oluştu. Onaysız numara kaydedilmedi.';
+                });
+              }
+            }
+          }
+
+          Future<void> koduDogrula() async {
+            final kod = kodCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+            final e164 = FirebaseCanliServisi.turkiyeTelefonNormalize(telCtrl.text);
+            if (verificationId == null || e164 == null) return;
+            if (kod.length != 6) {
+              setSheet(() => hataMesaji = 'Lütfen SMS ile gelen 6 haneli doğrulama kodunu girin.');
+              return;
+            }
+            setSheet(() {
+              islemde = true;
+              hataMesaji = null;
+            });
+            try {
+              final cred = PhoneAuthProvider.credential(
+                verificationId: verificationId!,
+                smsCode: kod,
+              );
+              try {
+                await user.updatePhoneNumber(cred);
+              } on FirebaseAuthException catch (e) {
+                if (e.code == 'provider-already-linked' || e.code == 'credential-already-in-use') {
+                  rethrow;
+                }
+                await user.linkWithCredential(cred);
+              }
+              await basariylaKaydet(e164);
+            } on FirebaseAuthException catch (e) {
+              if (!sCtx.mounted) return;
+              setSheet(() {
+                islemde = false;
+                hataMesaji = e.code == 'invalid-verification-code'
+                    ? 'Girilen 6 haneli SMS kodu hatalı. Lütfen kontrol edin.'
+                    : 'Kod doğrulanamadı (${e.code}). Numara kaydedilmedi.';
+              });
+            } catch (_) {
+              if (sCtx.mounted) {
+                setSheet(() {
+                  islemde = false;
+                  hataMesaji = 'Doğrulama başarısız oldu. Numara kaydedilmedi.';
+                });
+              }
+            }
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              4,
+              20,
+              MediaQuery.of(sCtx).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.sms_rounded, color: HuzurTema.altinParlak),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        smsGonderildi
+                            ? '6 Haneli SMS Kodunu Girin'
+                            : 'SMS ile Telefon Doğrulama',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  smsGonderildi
+                      ? 'Telefonunuza gelen 6 haneli doğrulama kodunu girin. Onay tamamlanmadan numara kaydedilmez.'
+                      : 'Cami Forumu güvenliği için telefon numaranız SMS kodu ile doğrulanır. Numaranız forumda asla paylaşılmaz.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Theme.of(sCtx).colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (!smsGonderildi)
+                  TextField(
+                    controller: telCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Cep Telefonu',
+                      hintText: '05XX XXX XX XX',
+                      prefixIcon: Icon(Icons.phone_android_rounded),
+                    ),
+                  )
+                else
+                  TextField(
+                    controller: kodCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    autofocus: true,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 8,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'SMS Doğrulama Kodu',
+                      hintText: '••••••',
+                      counterText: '',
+                    ),
+                  ),
+                if (hataMesaji != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFB91C1C).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      hataMesaji!,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    if (smsGonderildi)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: islemde
+                              ? null
+                              : () => setSheet(() {
+                                    smsGonderildi = false;
+                                    hataMesaji = null;
+                                  }),
+                          child: const Text('Numarayı Değiştir'),
+                        ),
+                      ),
+                    if (smsGonderildi) const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: HuzurTema.altinParlak,
+                          foregroundColor: HuzurTema.geceZemin,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: islemde
+                            ? null
+                            : (smsGonderildi ? koduDogrula : smsKoduGonder),
+                        icon: islemde
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Icon(smsGonderildi ? Icons.verified_rounded : Icons.send_rounded, size: 18),
+                        label: Text(
+                          smsGonderildi ? 'Kodu Doğrula & Kaydet' : 'SMS Kodu Gönder',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -316,13 +656,16 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                             await p.setString('profil_avatar_gorsel', sec);
                           }
                         },
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFE5C158),
-                          ),
-                          child: CircleAvatar(
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0xFFE5C158),
+                              ),
+                              child: CircleAvatar(
                             radius: 36,
                             backgroundColor: _avatarRenkleri[_avatarRenkIndex],
                             backgroundImage: _avatarGorsel.startsWith('file:')
@@ -342,7 +685,29 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                     ),
                                   )
                                 : null,
-                          ),
+                              ),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE5C158),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: const Color(0xFF071A15),
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 14,
+                                  color: Color(0xFF071A15),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -455,7 +820,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                 subtitle: Text(
                   _rol == 'bas_yonetici'
                       ? 'Tüm Sistem, Bildirimler, Forum & Yetkiler'
-                      : 'Cemaat Üye Onayı & Forum Moderasyonu',
+                      : 'Üye Onayı & Forum Moderasyonu',
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 trailing: const Icon(
@@ -600,63 +965,22 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(
-                    _telefon.isNotEmpty
-                        ? Icons.phone_android_rounded
+                    _telefonDogrulandi
+                        ? Icons.verified_rounded
                         : Icons.phone_disabled_rounded,
-                    color: _telefon.isNotEmpty
+                    color: _telefonDogrulandi
                         ? const Color(0xFF16A34A)
                         : const Color(0xFFD97706),
                   ),
-                  title: const Text('Telefon Doğrulaması'),
+                  title: const Text('Telefon Doğrulaması (SMS)'),
                   subtitle: Text(
-                    _telefon.isNotEmpty
-                        ? 'Kayıtlı ve gizli tutuluyor'
-                        : 'Cami üyeliği için telefon numarası ekleyin',
+                    _telefonDogrulandi
+                        ? 'SMS ile doğrulandı (Forumda gizli tutulur)'
+                        : 'SMS onayı olmadan kaydedilmez • Cami Forumu için zorunlu',
                   ),
                   trailing: TextButton(
-                    onPressed: () async {
-                      final telCtrl = TextEditingController(text: _telefon);
-                      final yeniTel = await showDialog<String>(
-                        context: context,
-                        builder: (dCtx) => AlertDialog(
-                          title: const Text('Telefon Numarası'),
-                          content: TextField(
-                            controller: telCtrl,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              hintText: '05XX XXX XX XX',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(dCtx),
-                              child: const Text('İptal'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(dCtx, telCtrl.text.trim()),
-                              child: const Text('Kaydet'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (yeniTel != null && yeniTel.replaceAll(RegExp(r'[^0-9]'), '').length >= 10) {
-                        final p = await SharedPreferences.getInstance();
-                        await p.setString('profil_telefon_v1', yeniTel);
-                        await FirebaseCanliServisi.kullaniciProfiliKaydet(
-                          kullaniciAdi: _adCtrl.text.trim().isEmpty ? 'Üye' : _adCtrl.text.trim(),
-                          cinsiyet: _cinsiyet,
-                          telefon: yeniTel,
-                        );
-                        if (mounted) {
-                          setState(() => _telefon = yeniTel);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Telefon numaranız güvenle kaydedildi (forumda gizli tutulur).')),
-                          );
-                        }
-                      }
-                    },
-                    child: Text(_telefon.isNotEmpty ? 'Güncelle' : 'Ekle'),
+                    onPressed: _telefonSmsDogrulamaSheetAc,
+                    child: Text(_telefonDogrulandi ? 'Değiştir' : 'Doğrula'),
                   ),
                 ),
                 const Divider(height: 1),
@@ -679,7 +1003,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                             ? 'Alt Yönetici (Forum Yetkilisi)'
                             : _yazmaIzni
                                 ? 'Alt Yönetici tarafından kabul edildi • Tüm kanallar açık'
-                                : 'Alt Yönetici onayı bekleniyor • Şu an yalnızca Duyurular açık',
+                                : 'Yönetici onayı bekleniyor • Onay öncesi kanallar kapalıdır',
                   ),
                 ),
                 const SizedBox(height: 6),

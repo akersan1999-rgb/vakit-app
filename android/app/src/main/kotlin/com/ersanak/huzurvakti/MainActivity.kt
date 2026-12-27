@@ -12,6 +12,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import android.view.WindowManager
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
@@ -255,6 +256,18 @@ class MainActivity : FlutterActivity() {
 
                     "stopSpeak" -> {
                         tts?.stop()
+                        result.success(true)
+                    }
+
+                    "setSecureScreen" -> {
+                        val enable = call.argument<Boolean>("enable") ?: false
+                        runOnUiThread {
+                            if (enable) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                        }
                         result.success(true)
                     }
 

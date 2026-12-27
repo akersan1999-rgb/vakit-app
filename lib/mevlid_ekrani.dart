@@ -22,12 +22,19 @@ class _MevlidBolum {
   });
 }
 
-/// Mevlid-i Şerîf, Merasim Duaları ve Hocalar (İmam / Müezzin) Yardımcı Rehberi.
-/// - Süleyman Çelebi Mevlid-i Şerîf bahirleri + gerçek Türkçe sesli okuma (MP3)
-/// - Mevlid programı akışı, Mevlid Duası, Hatim Duası, Yemek Duası, Nikâh & Cenaze Telkin
-/// - Cuma/Bayram Hutbe Arapça başlangıç-bitiş metinleri ve Aşr-ı Şerîf önerileri
+/// Mevlid-i Şerîf, Merasim Duaları, Cenaze İş & İşlemleri ve Hocalar Rehberi.
+/// - Süleyman Çelebi Mevlid-i Şerîf tüm 5 bahir + gerçek Türkçe sesli okuma (MP3)
+/// - Mevlid Duası (sesli), Hatim Duası, Yemek Duası, Nikâh Duası
+/// - Adım adım Cenaze İş ve İşlemleri (Resmi süreç, Gusül/Kefen, Cenaze Namazı, Defin & Telkin)
+/// - Çocuk Modu aktifken Cenaze sekmesi psikolojik koruma gereği otomatik gizlenir
 class MevlidEkrani extends StatefulWidget {
-  const MevlidEkrani({super.key});
+  final int baslangicSekme;
+  final bool cocukModu;
+  const MevlidEkrani({
+    super.key,
+    this.baslangicSekme = 0,
+    this.cocukModu = false,
+  });
 
   @override
   State<MevlidEkrani> createState() => _MevlidEkraniState();
@@ -58,12 +65,13 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
           'İsmi pâkin pâk olur zikreyleyen\nHer murâda erişir Allah diyen\n\n'
           'Ger dileseniz bulasız oddan necât\nAşk ile derd ile edin es-salât!',
       notBilgi:
-          'Bahir sonunda cemaatle birlikte: "Allâhümme salli alâ seyyidinâ Muhammedin ve alâ âli seyyidinâ Muhammed."',
+          'Bahir sonunda birlikte: "Allâhümme salli alâ seyyidinâ Muhammedin ve alâ âli seyyidinâ Muhammed."',
     ),
     _MevlidBolum(
       baslik: '2. Velâdet Bahri',
       altBaslik: 'Peygamber Efendimiz\'in (s.a.v.) Dünyayı Teşrifleri',
       arapca: 'وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِلْعَالَمِينَ',
+      sesUrl: '$_sesTaban/mevlid_veladet.mp3',
       metin:
           'Âmine Hâtun Muhammed ânesi\nOl sadeften doğdu ol dür dânesi\n\n'
           'Çünki Abdullah\'tan oldu hâmile\nVakt erişti hafta vü eyyâm ile\n\n'
@@ -73,12 +81,13 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
           'Doğdu ol sâatte ol sultân-ı dîn\nNûra gark oldu semâvât ü zemîn\n\n'
           'Ger dileseniz bulasız oddan necât\nAşk ile derd ile edin es-salât!',
       notBilgi:
-          'Velâdet bahrinin "Doğdu ol sâatte..." beytinde cemaat hürmeten kıyama (ayağa) kalkıp salavat getirir.',
+          '"Doğdu ol sâatte..." beytinde hürmeten kıyama (ayağa) kalkılıp salavat getirilir.',
     ),
     _MevlidBolum(
       baslik: '3. Merhaba Bahri',
       altBaslik: 'Resûlullah\'a (s.a.v.) Tazim ve Selamlama',
       arapca: 'اَلصَّلَاةُ وَالسَّلَامُ عَلَيْكَ يَا رَسُولَ اللَّهِ',
+      sesUrl: '$_sesTaban/mevlid_merhaba.mp3',
       metin:
           'Hoş geldin ey âlî sultân merhabâ\nEy kerem kânı güzel hân merhabâ\n\n'
           'Merhabâ ey âlî sultân merhabâ\nMerhabâ ey kân-ı irfân merhabâ\n\n'
@@ -91,6 +100,7 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
       baslik: '4. Mi\'râc Bahri',
       altBaslik: 'İsrâ ve Mi\'râc Mucizesi',
       arapca: 'سُبْحَانَ الَّذِي أَسْرَىٰ بِعَبْدِهِ لَيْلًا',
+      sesUrl: '$_sesTaban/mevlid_mirac.mp3',
       metin:
           'Söyleşürken Cebrâîl ile kelâm\nGeldi Refref önüne verdi selâm\n\n'
           'Aldı ol şâh-ı cihânı ol zamân\nSidre\'den gitti ve götürdü hemân\n\n'
@@ -103,6 +113,7 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
       baslik: '5. Münâcât & Duâ Bahri (Kapanış)',
       altBaslik: 'Bağışlanma ve Şefaat Niyazı',
       arapca: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً',
+      sesUrl: '$_sesTaban/mevlid_kapanis.mp3',
       metin:
           'Yâ İlâhî ol Muhammed hürmeti\nKim anınla bağışlarsın ümmeti\n\n'
           'İki cihânda azîz eyle bizi\nMahşer içinde yüzü ak et bizi\n\n'
@@ -115,7 +126,7 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
   static const List<_MevlidBolum> _dualarVeMerasim = [
     _MevlidBolum(
       baslik: 'Mevlid Duası (Tam Metin)',
-      altBaslik: 'Sesli Dinle • Hocalar ve Cemaat İçin',
+      altBaslik: 'Gerçek Sesli Dinle • Hocalar ve Üyeler İçin',
       arapca:
           'اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ وَالصَّلَاةُ وَالسَّلَامُ عَلٰى رَسُولِنَا مُحَمَّدٍ وَعَلٰى اٰلِهٖ وَصَحْبِهٖ اَجْمَعِينَ',
       sesUrl: '$_sesTaban/mevlid_duasi.mp3',
@@ -166,17 +177,59 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
           'Allah\'ım! Bu akdi mübarek eyle. Bu iki gencin arasına Hz. Âdem ile Hz. Havvâ, Hz. Peygamber Efendimiz (s.a.v.) ile Hz. Hatice-i Kübrâ, Hz. Ali ile Hz. Fâtıma arasındaki muhabbet, ülfet ve sadakatten ihsan eyle.\n'
           'Kendilerine hayırlı, salih evlatlar, huzurlu bir yuva ve iki cihan saadeti nasip eyle Ya Rabbi! El-Fâtiha.',
     ),
+  ];
+
+  static const List<_MevlidBolum> _cenazeRehberi = [
     _MevlidBolum(
-      baslik: 'Cenaze & Telkin Rehberi',
-      altBaslik: 'Definden Sonra Hocalar İçin Hatırlatma',
+      baslik: '1. Vefat Anı & Resmi İşlemler (Türkiye)',
+      altBaslik: 'İlk Saatlerde Yapılacak Adım Adım Süreç',
       arapca: 'إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ',
       metin:
-          '1. Definden sonra kabir başında Bakara 1-5, İhlâs, Felâk, Nâs ve Fâtiha okunur.\n'
-          '2. Merhum/merhume için bağışlanma ve sabır duası yapılır ("Allah\'ım, kabrini cennet bahçelerinden bir bahçe eyle, sualini kolaylaştır").\n'
-          '3. Cemaat ayrıldıktan sonra imam/hoca kabir başında durarak telkin verir:\n'
+          '1. Evde vefat gerçekleştiyse: 112 Acil veya bağlı olunan belediyenin **Alo 188 Cenaze Hizmetleri** / **153 Beyaz Masa** hattı aranır. Belediye tabibi gelerek **Ölüm Belgesi (Defin Ruhsatı)** düzenler.\n'
+          '2. Hastanede vefat gerçekleştiyse: Ölüm Belgesi hastane başhekimliğince düzenlenir; merhumun T.C. Kimlik Kartı ile birlikte belediye cenaze hizmetlerine teslim edilir.\n'
+          '3. Belediye hizmetleri (ücretsiz): Cenaze nakil aracı, gasilhane (yıkama), kefen, tabut, mezar yeri tahsisi ve defin işlemleri belediye mezarlıklar müdürlüğü tarafından ücretsiz koordine edilir.\n'
+          '4. Cami ve Salâ: Cenaze namazının kılınacağı cami ve vakit (genellikle öğle veya ikindi) cami imamına bildirilir; salâ okunur.\n'
+          '5. Vefat anında dini adab: Merhumun gözleri yumulur, çenesi bezle bağlanır, ayakları kıbleye doğru çevrilir ve üzerine temiz bir örtü örtülür.',
+    ),
+    _MevlidBolum(
+      baslik: '2. Gusül (Yıkama) ve Kefenleme Esasları',
+      altBaslik: 'Gasilhane Süreci • Hocalar ve Yakınlar İçin',
+      metin:
+          '• Erkek cenazeyi erkek gassal/hoca, kadın cenazeyi kadın gassal yıkar (mahremiyet esastır).\n'
+          '• Cenazenin avret mahalli örtülü tutularak önce abdest aldırılır, ardından ılık ve temiz suyla (gül suyu/sabun ile) baştan ayağa üç kez yıkanır.\n'
+          '• Kefen: Erkekler için 3 parça (kamis, izâr, lifâfe), kadınlar için 5 parça (hımâr/başörtüsü ve göğüs örtüsü ilaveli) temiz beyaz bezden oluşur.\n'
+          '• Kefenlendikten sonra tabuta konur ve namaz vaktine kadar serin, temiz bir yerde muhafaza edilir.',
+    ),
+    _MevlidBolum(
+      baslik: '3. Cenaze Namazı Kılınışı & Tekbirleri',
+      altBaslik: '4 Tekbirli, Rükû ve Secdesiz Farz-ı Kifâye',
+      arapca: 'اَللّٰهُ اَكْبَرُ',
+      metin:
+          'Niyet: "Niyet ettim Allah rızası için namaza, meyyit için duaya, uydum hazır olan imama (Er kişi / Hatun kişi niyetine)."\n\n'
+          '• 1. Tekbir: Eller kulak hizasına kaldırılır, bağlanır ve **"Ve celle senâük"** ilavesiyle **Sübhaneke** okunur.\n'
+          '• 2. Tekbir: Eller kaldırılmadan tekbir alınır, **Allâhümme Salli** ve **Allâhümme Bârik** okunur.\n'
+          '• 3. Tekbir: Eller kaldırılmadan tekbir alınır, **Cenaze Duası** okunur (bilmeyenler **Rabbenâ âtinâ...** veya dua niyetiyle **Fâtiha** okur).\n'
+          '• 4. Tekbir: Tekbir alınır, kısa durulup önce sağa sonra sola **"Esselâmü aleyküm ve rahmetullah"** diyerek selam verilir.\n\n'
+          'Namaz sonrası imam cemaatten merhum için **helallik** ve **hüsn-ü şehadet** alır.',
+    ),
+    _MevlidBolum(
+      baslik: '4. Defin, Kabir Duası ve Telkin',
+      altBaslik: 'Mezarlık Süreci • İmam / Hoca Rehberi',
+      metin:
+          '1. Merhum kabre kıbleye dönük sağ yanı üzerine "Bismillâhi ve alâ milleti Resûlillâh" diyerek indirilir.\n'
+          '2. Toprak örtüldükten sonra kabir üzerine su serpilir; Bakara 1-5, İhlâs, Felâk, Nâs ve Fâtiha okunup dua edilir.\n'
+          '3. Cemaat ayrıldıktan sonra hoca kabir başında durarak telkin verir:\n'
           '   • "Ey Allah\'ın kulu! Dünyadan ahirete giderken üzerinde bulunduğun şehadeti hatırla: Eşhedü en lâ ilâhe illallah ve eşhedü enne Muhammeden abdühû ve Resûlüh."\n'
           '   • "Rabbim Allah, dinim İslam, peygamberim Hz. Muhammed (s.a.v.), kitabım Kur\'an, kıblem Kâbe de."\n'
           '   • "Allah\'ım, onu yalnız bırakma; Sen vârislerin en hayırlısısın."',
+    ),
+    _MevlidBolum(
+      baslik: '5. Taziye Adabı ve Sonrası',
+      altBaslik: 'Cenaze Yakınlarına Destek ve Dua',
+      metin:
+          '• Taziye süresi sünnette 3 gündür; cenaze evine yemek götürmek ve aileyi yormamak sünnettir.\n'
+          '• Taziyede: "Allah rahmet eylesin, mekânı cennet olsun, Rabbim sizlere sabır ve metanet versin" denir.\n'
+          '• Merhum adına sadaka-i câriye (su hayratı, fidan, ihtiyaç sahiplerine yardım), Kur\'an hatmi ve dua en faydalı ikramdır.',
     ),
   ];
 
@@ -407,20 +460,25 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sekmeSayisi = widget.cocukModu ? 3 : 4;
+    final baslangic = widget.baslangicSekme.clamp(0, sekmeSayisi - 1);
 
     return DefaultTabController(
-      length: 3,
+      length: sekmeSayisi,
+      initialIndex: baslangic,
       child: Scaffold(
         appBar: AppBar(
-          title: const Column(
+          title: Column(
             children: [
-              Text(
+              const Text(
                 'Mevlid & Hocalar Rehberi',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17.5),
               ),
               Text(
-                'Mevlid-i Şerîf • Dualar • Hutbe & Merasim',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+                widget.cocukModu
+                    ? 'Sesli Mevlid-i Şerîf & Güzel Dualar'
+                    : 'Sesli Mevlid • Dualar • Cenaze • Hutbe',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
               ),
             ],
           ),
@@ -439,20 +497,34 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
               icon: const Icon(Icons.text_increase_rounded),
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'Mevlid'),
-              Tab(icon: Icon(Icons.volunteer_activism_rounded, size: 18), text: 'Dualar'),
-              Tab(icon: Icon(Icons.mosque_rounded, size: 18), text: 'Hutbe & Aşr'),
-            ],
+          bottom: TabBar(
+            tabs: widget.cocukModu
+                ? const [
+                    Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'Mevlid'),
+                    Tab(icon: Icon(Icons.volunteer_activism_rounded, size: 18), text: 'Dualar'),
+                    Tab(icon: Icon(Icons.mosque_rounded, size: 18), text: 'Hutbe & Aşr'),
+                  ]
+                : const [
+                    Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'Mevlid'),
+                    Tab(icon: Icon(Icons.volunteer_activism_rounded, size: 18), text: 'Dualar'),
+                    Tab(icon: Icon(Icons.article_rounded, size: 18), text: 'Cenaze'),
+                    Tab(icon: Icon(Icons.mosque_rounded, size: 18), text: 'Hutbe & Aşr'),
+                  ],
           ),
         ),
         body: TabBarView(
-          children: [
-            _bolumListesi(_mevlidBahirleri, cs, isDark),
-            _bolumListesi(_dualarVeMerasim, cs, isDark),
-            _bolumListesi(_hutbeVeAsir, cs, isDark),
-          ],
+          children: widget.cocukModu
+              ? [
+                  _bolumListesi(_mevlidBahirleri, cs, isDark),
+                  _bolumListesi(_dualarVeMerasim, cs, isDark),
+                  _bolumListesi(_hutbeVeAsir, cs, isDark),
+                ]
+              : [
+                  _bolumListesi(_mevlidBahirleri, cs, isDark),
+                  _bolumListesi(_dualarVeMerasim, cs, isDark),
+                  _bolumListesi(_cenazeRehberi, cs, isDark),
+                  _bolumListesi(_hutbeVeAsir, cs, isDark),
+                ],
         ),
       ),
     );

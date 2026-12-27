@@ -671,16 +671,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _vakitBazliSesDialogu,
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.cloud_sync_outlined),
-                  title: const Text('Diyanet API Ara Sunucusu'),
-                  subtitle: const Text(
-                    '30 günlük çevrimdışı Diyanet vakit önbelleği ve sunucu ayarı',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _diyanetSunucuAyarDialogu,
-                ),
+
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.battery_saver),

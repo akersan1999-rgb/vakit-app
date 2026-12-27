@@ -290,11 +290,24 @@ class FirebaseCanliServisi {
 
   /// Yeni kayıt veya giriş sonrası kullanıcının Firestore `kullanicilar/{uid}` profilini oluşturur.
   /// Mevcut bir kayıtta kilitli `cinsiyet`, `rol`, `yazmaIzni` ve `susturuldu` alanlarını ASLA ezmez!
+  /// Türkiye cep telefonu numarasını +905XXXXXXXXX (E.164) biçimine çevirir; geçersizse null döner.
+  static String? turkiyeTelefonNormalize(String ham) {
+    var rakam = ham.replaceAll(RegExp(r'[^0-9]'), '');
+    if (rakam.startsWith('0090')) rakam = rakam.substring(4);
+    if (rakam.startsWith('90') && rakam.length == 12) rakam = rakam.substring(2);
+    if (rakam.startsWith('0') && rakam.length == 11) rakam = rakam.substring(1);
+    if (rakam.length == 10 && rakam.startsWith('5')) {
+      return '+90$rakam';
+    }
+    return null;
+  }
+
   static Future<Map<String, dynamic>?> kullaniciProfiliKaydet({
     required String kullaniciAdi,
     required String cinsiyet,
     bool cinsiyetGuncelle = false,
     String? telefon,
+    bool telefonDogrulandi = false,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -307,18 +320,24 @@ class FirebaseCanliServisi {
           ? cinsiyet
           : 'belirtilmedi';
       final eposta = (u.email ?? '').trim().toLowerCase();
+      final temizTel = (telefon ?? '').trim();
 
       if (snap.exists && snap.data() != null) {
         final mevcut = snap.data()!;
-        final temizTel = (telefon ?? '').trim();
         await ref.update({
           if (kullaniciAdi.trim().isNotEmpty) 'kullaniciAdi': kullaniciAdi.trim(),
           if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet,
-          if (temizTel.isNotEmpty) 'telefon': temizTel,
-          if (temizTel.isNotEmpty) 'telefonDogrulandi': true,
+          if (telefonDogrulandi && temizTel.isNotEmpty) 'telefon': temizTel,
+          if (telefonDogrulandi && temizTel.isNotEmpty) 'telefonDogrulandi': true,
           'sonGirisMs': DateTime.now().millisecondsSinceEpoch,
         });
-        return {'uid': u.uid, ...mevcut, if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet};
+        return {
+          'uid': u.uid,
+          ...mevcut,
+          if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet,
+          if (telefonDogrulandi && temizTel.isNotEmpty) 'telefon': temizTel,
+          if (telefonDogrulandi && temizTel.isNotEmpty) 'telefonDogrulandi': true,
+        };
       }
 
       final kurucu = kurucuMu(eposta);
@@ -326,11 +345,11 @@ class FirebaseCanliServisi {
         'uid': u.uid,
         'kullaniciAdi': kullaniciAdi.trim().isEmpty ? 'Üye' : kullaniciAdi.trim(),
         'eposta': eposta,
-        'telefon': (telefon ?? '').trim(),
-        'telefonDogrulandi': (telefon ?? '').trim().isNotEmpty,
+        'telefon': telefonDogrulandi ? temizTel : '',
+        'telefonDogrulandi': telefonDogrulandi && temizTel.isNotEmpty,
         'cinsiyet': temizCinsiyet,
         'rol': kurucu ? 'bas_yonetici' : 'cemaat',
-        'yazmaIzni': kurucu, // Cemaat üyeleri yönetici onayı olmadan ASLA yazamaz!
+        'yazmaIzni': kurucu, // Üyeler yönetici onayı olmadan ASLA giremez ve yazamaz!
         'susturuldu': false,
         'kayitMs': DateTime.now().millisecondsSinceEpoch,
         'sonGirisMs': DateTime.now().millisecondsSinceEpoch,

@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
+import 'profil_ekrani.dart';
 
 const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: false);
 
@@ -68,8 +69,8 @@ class _CamiMesaj {
     return _CamiMesaj(
       id: (m['id'] ?? '').toString(),
       kanal: (m['kanal'] ?? 'Mahalle Sohbeti').toString(),
-      gonderen: (m['gonderen'] ?? 'Cemaat Üyesi').toString(),
-      rol: (m['rol'] ?? 'Cemaat').toString(),
+      gonderen: (m['gonderen'] ?? 'Üye').toString(),
+      rol: (m['rol'] ?? 'Üye').toString(),
       metin: (m['metin'] ?? '').toString(),
       saat: (m['saat'] ?? '').toString(),
       benden: m['benden'] == true,
@@ -122,6 +123,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   String _kullaniciRol = 'cemaat'; // 'bas_yonetici' | 'yonetici' | 'cemaat'
   bool _yazmaIzni = false; // Cemaat varsayılan olarak sadece görüntüleyebilir!
   bool _susturuldu = false;
+  bool _telefonDogrulandi = false;
+  static const MethodChannel _guvenlikKanali = MethodChannel('com.ersanak.huzurvakti/widget');
   StreamSubscription<Map<String, dynamic>?>? _profilSub;
   int _ihlalSayisi = 0;
   int _yasakBitisMs = 0;
@@ -141,9 +144,16 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   final TextEditingController _mesajCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
 
+  Future<void> _ekranKorumaAyarla(bool aktif) async {
+    try {
+      await _guvenlikKanali.invokeMethod('setSecureScreen', {'enable': aktif});
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    _ekranKorumaAyarla(true);
     _seciliCami = (widget.baslangicCami != null && widget.baslangicCami!.trim().isNotEmpty)
         ? widget.baslangicCami!.trim()
         : '${widget.sehirAdi} Merkez Camii';
@@ -152,6 +162,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   @override
   void dispose() {
+    _ekranKorumaAyarla(false);
     _bulutSub?.cancel();
     _profilSub?.cancel();
     _mesajCtrl.dispose();
@@ -186,7 +197,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           id: 'm3',
           kanal: 'Mahalle Sohbeti',
           gonderen: 'Mehmet Amca',
-          rol: 'Cemaat',
+          rol: 'Üye',
           metin:
               'Esselamü aleyküm komşular, hayırlı günler. Akşam namazından sonra çay ocağımız açık olacak, müsait olanları bekleriz.',
           saat: '14:20',
@@ -197,7 +208,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           id: 'm4',
           kanal: 'Mahalle Sohbeti',
           gonderen: 'Hakan K.',
-          rol: 'Cemaat',
+          rol: 'Üye',
           metin:
               'Aleykümselam Mehmet abi, Allah razı olsun. Akşam cemaatine yetişip mutlaka uğrayacağım.',
           saat: '14:24',
@@ -232,7 +243,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           id: 'm7',
           kanal: 'Soru & Cevap',
           gonderen: 'Yusuf D.',
-          rol: 'Cemaat',
+          rol: 'Üye',
           metin:
               'Selamün aleyküm, ikindi namazı sonrası yapılan tecvid dersleri haftanın hangi günleri devam ediyor?',
           saat: '15:10',
@@ -250,7 +261,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       final rol = (p['rol'] ?? 'cemaat').toString();
       final yazma = p['yazmaIzni'] == true || rol == 'bas_yonetici' || rol == 'yonetici';
       final sustur = p['susturuldu'] == true;
+      final telOk = p['telefonDogrulandi'] == true ||
+          (FirebaseAuth.instance.currentUser?.phoneNumber?.isNotEmpty == true);
       final ad = (p['kullaniciAdi'] ?? '').toString();
+      final oncekiKabul = _uyeKabulEdildi;
       final bolumDegisti = _seciliBolum != cinsiyet;
       SharedPreferences.getInstance().then((prefs) {
         prefs.setString('cami_forum_rol_v1', rol);
@@ -263,9 +277,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         _kullaniciRol = rol;
         _yazmaIzni = yazma;
         _susturuldu = sustur;
+        _telefonDogrulandi = telOk;
         if (ad.isNotEmpty) _kullaniciAdi = ad;
       });
-      if (bolumDegisti) _bulutDinle();
+      if (bolumDegisti || oncekiKabul != _uyeKabulEdildi) _bulutDinle();
     });
   }
 
@@ -333,12 +348,47 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   Future<void> _camiyeKatil(String camiAdi) async {
     if (_katilinanCamiler.contains(camiAdi)) return;
+    final u = FirebaseAuth.instance.currentUser;
+    final yoneticiMi = (u != null && FirebaseCanliServisi.kurucuMu(u.email)) ||
+        _kullaniciRol == 'bas_yonetici' ||
+        _kullaniciRol == 'yonetici';
+
+    if (!yoneticiMi) {
+      if (u == null || u.isAnonymous || !u.emailVerified) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Hemen katılım kapalıdır. Önce e-posta hesabınızla giriş yapıp e-postanızı doğrulayın.',
+            ),
+          ),
+        );
+        _uyelikDogrulamaSheetAc();
+        return;
+      }
+      if (!_telefonDogrulandi) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Başvuru için önce Profilim ekranından SMS ile telefon doğrulamasını tamamlayın.',
+            ),
+          ),
+        );
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfilEkrani()),
+        );
+        return;
+      }
+    }
+
     if (_katilinanCamiler.length >= _maxCamiKatilim) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'En fazla 5 camiye katılabilirsiniz. Yeni cami için önce mevcut bir camiden ayrılın.',
+            'En fazla 5 camiye başvurabilirsiniz. Yeni cami için önce mevcut bir camiden ayrılın.',
           ),
         ),
       );
@@ -352,7 +402,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$camiAdi cemaatine katıldınız (${_katilinanCamiler.length}/$_maxCamiKatilim).'),
+          content: Text(
+            _uyeKabulEdildi
+                ? '$camiAdi topluluğuna katıldınız (${_katilinanCamiler.length}/$_maxCamiKatilim).'
+                : '$camiAdi için üyelik başvurunuz alındı (${_katilinanCamiler.length}/$_maxCamiKatilim). Yönetici onayından sonra kanallar açılacaktır.',
+          ),
         ),
       );
     }
@@ -535,7 +589,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   void _bulutDinle() {
     _bulutSub?.cancel();
     if (mounted) setState(() => _mesajlar = []);
-    if (!_katilinanCamiler.contains(_seciliCami)) return;
+    if (!_katilinanCamiler.contains(_seciliCami) || !_uyeKabulEdildi) return;
     _bulutSub = FirebaseCanliServisi.camiMesajlariAkisi(_seciliCami, bolum: _seciliBolum).listen(
       (bulutListesi) {
         if (!mounted) return;
@@ -559,8 +613,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             id: (m['id'] ?? '').toString(),
             docYol: (m['yol'] ?? '').toString(),
             kanal: (m['kategori'] ?? 'Mahalle Sohbeti').toString(),
-            gonderen: (m['yazarAd'] ?? 'Cemaat Üyesi').toString(),
-            rol: 'Cemaat',
+            gonderen: (m['yazarAd'] ?? 'Üye').toString(),
+            rol: 'Üye',
             metin: (m['metin'] ?? '').toString(),
             saat: saat,
             benden: false,
@@ -726,24 +780,24 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: ozelCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Veya farklı cami adı yazın',
-                      border: OutlineInputBorder(),
-                      isDense: true,
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.my_location_rounded, size: 16, color: Color(0xFFE5C158)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Yalnızca GPS konumunuzdaki gerçek camiler listelenir (en yakından uzağa).',
+                      style: TextStyle(fontSize: 11.5),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, ozelCtrl.text.trim()),
-                  child: const Text('Seç'),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -777,7 +831,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (u == null || u.isAnonymous) return false;
     if (FirebaseCanliServisi.kurucuMu(u.email)) return true;
     if (_kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici') return true;
-    return u.emailVerified && _yazmaIzni && !_susturuldu;
+    final telOk = _telefonDogrulandi || (u.phoneNumber?.isNotEmpty == true);
+    return u.emailVerified && telOk && _yazmaIzni && !_susturuldu;
   }
 
   bool get _duyuruKilitli {
@@ -1941,7 +1996,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'GPS bölgenizdeki bu camiye üye olduğunuzda Duyurular kanalını hemen görebilirsiniz. Diğer sohbet kanalları Alt Yönetici üyeliğinizi kabul ettiğinde açılır (en fazla $_maxCamiKatilim cami).',
+                              'Güvenlik gereği hemen katılım kapalıdır. E-posta ve SMS telefon doğrulamanızı tamamlayıp başvuru gönderebilirsiniz; tüm kanallar Yönetici onayından sonra açılır. Bu ekranda ekran görüntüsü koruması aktiftir.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -1967,7 +2022,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                               onPressed: () => _camiyeKatil(_seciliCami),
                               icon: const Icon(Icons.group_add_rounded, size: 19),
                               label: const Text(
-                                'Camiye Üye Ol',
+                                'Üyelik Başvurusu Gönder',
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -1983,7 +2038,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       ),
                     ),
                   )
-                : (_seciliKanal != 'Duyurular' && !_uyeKabulEdildi)
+                : (!_uyeKabulEdildi)
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -2015,7 +2070,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Bu kanal yalnızca Alt Yönetici tarafından kabul edilen üyelere açıktır. E-posta ve telefon doğrulamanızı tamamladıktan sonra onay beklerken Duyurular kanalını takip edebilirsiniz.',
+                                  'Topluluk güvenliği için tüm kanallar yalnızca E-posta + SMS doğrulaması tamamlanan ve Yönetici tarafından onaylanan üyelere açıktır. Ekran görüntüsü alma ve kayıt koruması aktiftir.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -2042,9 +2097,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                       ),
                                     ),
                                     OutlinedButton.icon(
-                                      onPressed: () => setState(() => _seciliKanal = 'Duyurular'),
-                                      icon: const Icon(Icons.campaign_rounded, size: 17),
-                                      label: const Text('Duyurulara Git'),
+                                      onPressed: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const ProfilEkrani()),
+                                      ),
+                                      icon: const Icon(Icons.sms_rounded, size: 17),
+                                      label: const Text('SMS Doğrula'),
                                     ),
                                   ],
                                 ),

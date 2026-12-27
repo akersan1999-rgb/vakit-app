@@ -134,7 +134,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             Text(
               basYonetici
                   ? 'Tam Sistem Kontrolü • Bildirim, Forum & Yetkiler'
-                  : 'Yalnızca Cemaat Üyeleri & Forum Moderasyonu',
+                  : 'Yalnızca Üyeler & Forum Moderasyonu',
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
             ),
           ],
@@ -973,7 +973,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 child: Text(
                   basYonetici
                       ? 'Baş Yönetici olarak giriş yaptınız. Tüm üyeleri görebilir, yazma izni verebilir, susturabilir, Alt Yönetici atayabilir veya Baş Yöneticiliği devredebilirsiniz.'
-                      : 'Alt Yönetici olarak giriş yaptınız. Cemaat üyelerine yazma izni verebilir ve kural ihlallerinde susturma uygulayabilirsiniz.',
+                      : 'Alt Yönetici olarak giriş yaptınız. Üyelere yazma izni verebilir ve kural ihlallerinde susturma uygulayabilirsiniz.',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -995,7 +995,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
 
             final rolEtiketi = rol == 'bas_yonetici'
                 ? 'BAŞ YÖNETİCİ'
-                : (rol == 'yonetici' ? 'ALT YÖNETİCİ' : 'CEMAAT');
+                : (rol == 'yonetici' ? 'ALT YÖNETİCİ' : 'ÜYE');
             final rolRenk = rol == 'bas_yonetici'
                 ? const Color(0xFFB45309)
                 : (rol == 'yonetici'

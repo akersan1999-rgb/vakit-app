@@ -136,6 +136,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Paylaşmak zenginlikle değil, gönül genişliği ve komşuyu düşünmekle başlar.',
       kaynak: 'Müslim, Birr ve Sıla 142',
       sahne: _SahneTuru.camiKubbe,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/ibret_komsu_hakki.mp3',
     ),
     _HikayeKaydi(
       id: 'cocuk_selamlasma',
@@ -148,6 +149,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Güler yüzle selam vermek, insanların kalbine huzur ve sevgi taşır.',
       kaynak: 'Müslim, Îmân 93 (Çocuklara uyarlanmış ahlak hikayesi)',
       sahne: _SahneTuru.zeytinBahcesi,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/cocuk_selamlasma.mp3',
     ),
     _HikayeKaydi(
       id: 'cocuk_emanet',
@@ -160,6 +162,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Doğruluk ve emanete sahip çıkmak, insanı hem huzurlu hem güvenilir kılar.',
       kaynak: 'Buhârî, Edeb 69 ilhamıyla çocuk ahlak hikayesi',
       sahne: _SahneTuru.yildizliGece,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/cocuk_emanet.mp3',
     ),
 
     _HikayeKaydi(
@@ -278,6 +281,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Ertesi sabah Zeynep pencere kenarında birkaç kuşun cıvıltısıyla uyandı. Babası balkonun gölgesindeki su kabına bakıp tebessüm etti: "Sen dün küçücük bir canlıya merhamet ettin kızım. Unutma, her canlıya yapılan iyilik Allah katında güzel bir sadakadır."',
       ders: 'Hayvanlara ve doğaya şefkat göstermek en güzel sadakalardandır.',
       kaynak: 'Buhârî, Müsâkât 9 (Uyarlama)',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/kuslara_su_veren_cocuk.mp3',
     ),
     _HikayeKaydi(
       id: 'emanet_fidan',
@@ -307,6 +311,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Bu sade ama derin cevap Abdullah bin Ömer\'in gözlerini doldurdu. Çobanın emanet bilincine ve Allah korkusuna hayran kaldı; çünkü gerçek dürüstlük insanların yanında değil, kimsenin görmediği yerde belli olurdu.',
       ders: 'Kimsenin görmediği yerde bile dürüst kalmak gerçek takvadır.',
       kaynak: 'Beyhakî, Şuabü\'l-İmân',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/dogru_sozlu_coban.mp3',
     ),
     _HikayeKaydi(
       id: 'veysel_karani_v7',
