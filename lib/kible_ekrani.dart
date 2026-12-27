@@ -293,35 +293,32 @@ class _KibleEkraniState extends State<KibleEkrani> {
                           ),
                         ),
                       ),
-                      // Merkez 3D Kâbe-i Muazzama altın çerçeveli madalyon
+                      // Merkez altın pusula mili (çift Kâbe yerine zarif odak noktası)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 280),
-                        width: 66,
-                        height: 66,
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: hizali
+                                ? const [Color(0xFF9DF5D8), Color(0xFF0E6B55)]
+                                : const [Color(0xFFFFE58F), Color(0xFFB3861B)],
+                          ),
                           border: Border.all(
-                            color: hizali
-                                ? const Color(0xFF7CE8C4)
-                                : const Color(0xFFF0C75E),
+                            color: const Color(0xFF071A15),
                             width: 3,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: (hizali
                                       ? const Color(0xFF138A6E)
-                                      : const Color(0xFFC59B27))
-                                  .withValues(alpha: 0.5),
-                              blurRadius: hizali ? 18 : 10,
-                              spreadRadius: hizali ? 2 : 0,
+                                      : const Color(0xFFE5C158))
+                                  .withValues(alpha: 0.55),
+                              blurRadius: hizali ? 16 : 8,
+                              spreadRadius: 1,
                             ),
                           ],
-                        ),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/rehber/kabe_madalyon.jpg',
-                            fit: BoxFit.cover,
-                          ),
                         ),
                       ),
                     ],

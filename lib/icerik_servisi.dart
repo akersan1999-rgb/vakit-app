@@ -469,16 +469,33 @@ class IcerikServisi {
               sesUrl = 'https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main$p';
             }
           }
-          final baslik = arr.length > 1 ? '$catName (${idx + 1})' : catName;
+          final temizBaslik = catName
+              .replaceAll('(namaza çağrı)', '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
+          final baslik = arr.length > 1 ? '$temizBaslik (${idx + 1})' : temizBaslik;
+          final temizArapca = arText
+              .replaceAll('((', '')
+              .replaceAll('))', '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
+          final temizTr = trText
+              .replaceAll('Müthin', 'Müezzin')
+              .replaceAll('müthin', 'müezzin')
+              .replaceAll('bevannamesi', 'beyannamesi')
+              .replaceAll('((', '')
+              .replaceAll('))', '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
           sonuc.add(
             UzakDuaKaydi(
               id: 'hisn_${catId}_$idx',
               kategori: "Hisnü'l-Müslim",
               baslik: baslik,
-              arapca: arText,
+              arapca: temizArapca,
               okunus: count > 1 ? 'Tavsiye edilen tekrar: $count kez' : '',
-              anlam: trText,
-              kaynak: "Hisnü'l-Müslim (İnternetten Doğrulandı)",
+              anlam: temizTr,
+              kaynak: "Hisnü'l-Müslim",
               sesUrl: sesUrl,
             ),
           );

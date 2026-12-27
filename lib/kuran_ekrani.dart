@@ -1497,6 +1497,171 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
     }
   }
 
+  void _mushafAyarlarMenusuAc(int cuzNo) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final cs = Theme.of(ctx).colorScheme;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.menu_book_rounded, color: Color(0xFFE5C158)),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Mushaf Okuma Ayarları',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _yerImleriniGoster();
+                        },
+                        icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                        label: const Text('Ayraçlar'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Hızlı Sayfa Atlama
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Sayfa: $_sayfa / 604', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${((_sayfa - 1) ~/ 20) + 1}. Cüz', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                    ],
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(ctx).copyWith(
+                      activeTrackColor: const Color(0xFFE5C158),
+                      thumbColor: const Color(0xFFE5C158),
+                    ),
+                    child: Slider(
+                      min: 1,
+                      max: 604,
+                      value: _sayfa.toDouble(),
+                      onChanged: (v) {
+                        setState(() => _sayfa = v.round());
+                        setSheet(() {});
+                      },
+                      onChangeEnd: (v) => _sayfayaGit(v.round()),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Görünüm Modu
+                  const Text('Görünüm Modu', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: OkumaModu.values.map((m) {
+                      final secili = _mod == m;
+                      return ChoiceChip(
+                        label: Text(m.etiket),
+                        selected: secili,
+                        onSelected: (_) {
+                          setState(() => _mod = m);
+                          setSheet(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  // Tecvid Renklendirme
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Tecvid Renklendirme', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          value: _tecvidRenkli,
+                          onChanged: (v) async {
+                            setState(() => _tecvidRenkli = v);
+                            setSheet(() {});
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setBool('kuran_tecvid', v);
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tecvid renk anlamları',
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          TecvidParser.renkRehberiGoster(context);
+                        },
+                        icon: const Icon(Icons.help_outline_rounded, color: Color(0xFFE5C158)),
+                      ),
+                    ],
+                  ),
+                  // Yazı Boyutu
+                  Row(
+                    children: [
+                      const Text('Arapça Yazı Boyutu', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      const Spacer(),
+                      IconButton.outlined(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          setState(() => _yaziBoyutu = (_yaziBoyutu - 2).clamp(18, 36));
+                          setSheet(() {});
+                        },
+                        icon: const Icon(Icons.text_decrease, size: 18),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text('${_yaziBoyutu.round()}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                      IconButton.outlined(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          setState(() => _yaziBoyutu = (_yaziBoyutu + 2).clamp(18, 36));
+                          setSheet(() {});
+                        },
+                        icon: const Icon(Icons.text_increase, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Meal Dili
+                  Row(
+                    children: [
+                      const Text('Meal Dili', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      const Spacer(),
+                      DropdownButton<String>(
+                        value: _mealKodu,
+                        underline: const SizedBox.shrink(),
+                        items: mealDilleri
+                            .map((d) => DropdownMenuItem(value: d.$1, child: Text(d.$2)))
+                            .toList(),
+                        onChanged: (kod) async {
+                          if (kod == null) return;
+                          setState(() => _mealKodu = kod);
+                          setSheet(() {});
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString('kuran_meal_kodu', kod);
+                          await _sayfayiYukle();
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1516,100 +1681,77 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
 
     return Column(
       children: [
-        // Üst sayfa bilgi + Ayraç + Tecvid Rehberi çubuğu
+        // Tek satırlık sade ve zarif Mushaf kontrol çubuğu (+125px daha geniş okuma alanı)
         Container(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
-          child: Column(
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFFE5C158).withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded, size: 22),
+                tooltip: 'Önceki sayfa',
+              ),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _mushafAyarlarMenusuAc(cuzNo),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Sayfa $_sayfa / 604${ilkSureAdi.isNotEmpty ? " • $ilkSureAdi" : ""}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Sayfa $_sayfa${ilkSureAdi.isNotEmpty ? " • $ilkSureAdi" : ""}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: Color(0xFFE5C158),
+                            ),
+                          ],
                         ),
                         Text(
-                          '$cuzNo. Cüz • %${((_sayfa / 604) * 100).toStringAsFixed(0)}',
-                          style: Theme.of(context).textTheme.labelSmall,
+                          '$cuzNo. Cüz • %${((_sayfa / 604) * 100).toStringAsFixed(0)} • ${_mod == OkumaModu.sadeceArapca ? "Kitap" : _mod.etiket}',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _sayfa < 604 ? () => _sayfayaGit(_sayfa + 1) : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _yerImiDegistir,
-                    icon: Icon(
-                      ayracta ? Icons.bookmark : Icons.bookmark_border,
-                      color: ayracta ? const Color(0xFFC59B27) : null,
-                    ),
-                    tooltip: 'Bu sayfayı ayraçla',
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _yerImleriniGoster,
-                    icon: const Icon(Icons.bookmarks_outlined, size: 20),
-                    tooltip: 'Kayıtlı ayraçlarım',
-                  ),
-                ],
-              ),
-              // Renkli İşaret Çubuğu (Sayfa Slider)
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 6.5,
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9.5),
-                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
-                  activeTrackColor: const Color(0xFFFFD54F),
-                  inactiveTrackColor: cs.outlineVariant.withValues(alpha: 0.75),
-                  thumbColor: const Color(0xFFFFE57F),
-                  overlayColor: const Color(0xFFFFD54F).withValues(alpha: 0.28),
-                ),
-                child: Slider(
-                  min: 1,
-                  max: 604,
-                  value: _sayfa.toDouble(),
-                  onChanged: (v) => setState(() => _sayfa = v.round()),
-                  onChangeEnd: (v) => _sayfayaGit(v.round()),
                 ),
               ),
-            ],
-          ),
-        ),
-
-        // Seçenekler Şeridi: Tecvid Renkli + Mod (Arapça/Okunuş/Meal) + Dil + Yazı Boyutu
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            children: [
-              ActionChip(
-                avatar: const Icon(
-                  Icons.fullscreen_rounded,
-                  size: 18,
-                  color: Color(0xFFFFD54F),
-                ),
-                backgroundColor: const Color(0xFF0B5D4B),
-                labelStyle: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-                label: const Text('Tam Ekran Kitap'),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _sayfa < 604 ? () => _sayfayaGit(_sayfa + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded, size: 22),
+                tooltip: 'Sonraki sayfa',
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
                 onPressed: () async {
                   await _durdur();
                   if (!context.mounted) return;
@@ -1628,93 +1770,28 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                     _sayfayaGit(donenSayfa);
                   }
                 },
-              ),
-              const SizedBox(width: 6),
-              FilterChip(
-                avatar: Icon(
-                  Icons.auto_stories_outlined,
-                  size: 16,
-                  color: _mod == OkumaModu.sadeceArapca
-                      ? const Color(0xFFB8891E)
-                      : null,
+                icon: const Icon(
+                  Icons.fullscreen_rounded,
+                  size: 21,
+                  color: Color(0xFFE5C158),
                 ),
-                label: const Text('Kitap Modu'),
-                selected: _mod == OkumaModu.sadeceArapca,
-                onSelected: (v) {
-                  setState(() {
-                    _mod = v ? OkumaModu.sadeceArapca : OkumaModu.arapcaMeal;
-                  });
-                },
-              ),
-              const SizedBox(width: 6),
-              FilterChip(
-                avatar: Icon(
-                  Icons.palette_outlined,
-                  size: 16,
-                  color: _tecvidRenkli ? const Color(0xFFDC2626) : null,
-                ),
-                label: const Text('Tecvid Renkli'),
-                selected: _tecvidRenkli,
-                onSelected: (v) async {
-                  setState(() => _tecvidRenkli = v);
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool('kuran_tecvid', v);
-                },
+                tooltip: 'Tam Ekran Kitap',
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => TecvidParser.renkRehberiGoster(context),
-                icon: const Icon(Icons.help_outline, size: 19),
-                tooltip: 'Tecvid renk anlamları',
-              ),
-              const SizedBox(width: 4),
-              PopupMenuButton<OkumaModu>(
-                tooltip: 'Görünüm modu',
-                onSelected: (m) => setState(() => _mod = m),
-                itemBuilder: (_) => OkumaModu.values
-                    .map((m) => PopupMenuItem(value: m, child: Text(m.etiket)))
-                    .toList(),
-                child: Chip(
-                  avatar: const Icon(Icons.visibility_outlined, size: 16),
-                  label: Text(_mod.etiket, style: const TextStyle(fontSize: 12)),
+                onPressed: _yerImiDegistir,
+                icon: Icon(
+                  ayracta ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  size: 20,
+                  color: ayracta ? const Color(0xFFE5C158) : null,
                 ),
-              ),
-              const SizedBox(width: 6),
-              PopupMenuButton<String>(
-                tooltip: 'Meal dili',
-                onSelected: (kod) async {
-                  setState(() => _mealKodu = kod);
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setString('kuran_meal_kodu', kod);
-                  await _sayfayiYukle();
-                },
-                itemBuilder: (_) => mealDilleri
-                    .map((d) => PopupMenuItem(value: d.$1, child: Text(d.$2)))
-                    .toList(),
-                child: Chip(
-                  avatar: const Icon(Icons.language, size: 16),
-                  label: Text(
-                    mealDilleri
-                        .firstWhere((e) => e.$1 == _mealKodu,
-                            orElse: () => mealDilleri.first)
-                        .$2,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
+                tooltip: 'Ayraçla',
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(
-                  () => _yaziBoyutu = (_yaziBoyutu - 2).clamp(18, 36),
-                ),
-                icon: const Icon(Icons.text_decrease, size: 19),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: () => setState(
-                  () => _yaziBoyutu = (_yaziBoyutu + 2).clamp(18, 36),
-                ),
-                icon: const Icon(Icons.text_increase, size: 19),
+                onPressed: () => _mushafAyarlarMenusuAc(cuzNo),
+                icon: const Icon(Icons.tune_rounded, size: 20),
+                tooltip: 'Mushaf Ayarları',
               ),
             ],
           ),

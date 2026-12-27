@@ -671,7 +671,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     final kategoriler = [
       'Tümü',
       'Sesli Dualar', 'Favoriler',
-      'Namaz',
+      'Namaz Duaları',
       'Sabah-Akşam',
       'Şifa & Huzur',
       'Rızık & Başarı',

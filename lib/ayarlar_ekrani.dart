@@ -8,7 +8,6 @@ import 'wear_senkron_servisi.dart';
 import 'ramazan_ve_ibadet_ekrani.dart';
 import 'guncelleme_servisi.dart';
 import 'hata_rapor_servisi.dart';
-import 'yonetici_paneli_ekrani.dart';
 import 'main.dart';
 import 'kuran_ekrani.dart';
 import 'ozel_gun_tema.dart';
@@ -38,7 +37,6 @@ class AyarlarEkrani extends StatefulWidget {
 }
 
 class _AyarlarEkraniState extends State<AyarlarEkrani> {
-  int _yoneticiDokunma = 0;
   bool _bildirimAktif = true;
   int _onceDakika = 10;
   bool _ozelSes = true;
@@ -791,19 +789,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ),
 
           const SizedBox(height: 12),
-          GestureDetector(
-            onTap: () {
-              _yoneticiDokunma++;
-              if (_yoneticiDokunma >= 7) {
-                _yoneticiDokunma = 0;
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const YoneticiPaneliEkrani(),
-                  ),
-                );
-              }
-            },
-            child: Container(
+          Container(
               padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
@@ -847,7 +833,6 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
-            ),
           ),
           ),
         ],

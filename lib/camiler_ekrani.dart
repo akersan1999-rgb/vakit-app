@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'cami_forum_ekrani.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -31,6 +32,8 @@ class CamilerEkrani extends StatefulWidget {
 
 class _CamilerEkraniState extends State<CamilerEkrani> {
   List<CamiBilgisi> _camiler = [];
+  int _yaricapKm = 5;
+  Set<String> _aboneCamiler = {};
   bool _yukleniyor = true;
   bool _canliGpsKullanildi = false;
   String? _hata;
@@ -42,7 +45,97 @@ class _CamilerEkraniState extends State<CamilerEkrani> {
     super.initState();
     _aktifLat = widget.lat;
     _aktifLng = widget.lng;
+    _abonelikleriYukle();
     _camileriGetir();
+  }
+
+
+  Future<void> _abonelikleriYukle() async {
+    final p = await SharedPreferences.getInstance();
+    final liste = p.getStringList('abone_camiler_v1') ?? const [];
+    if (mounted) setState(() => _aboneCamiler = liste.toSet());
+  }
+
+  Future<void> _camiProfilSheetAc(CamiBilgisi c) async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: cs.primary,
+                    child: Icon(Icons.mosque_rounded, color: cs.onPrimary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.ad,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${_mesafeYaz(c.mesafeMetre)} • ${_yurumeSuresi(c.mesafeMetre)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CamiForumEkrani(
+                              sehirAdi: c.ad,
+                              baslangicCami: c.ad,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.forum_rounded),
+                      label: const Text('Cami Forumu'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _yolTarifiAc(c.lat, c.lng),
+                      icon: const Icon(Icons.directions),
+                      label: const Text('Yol Tarifi'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _canliKonumuAl() async {
@@ -87,10 +180,10 @@ class _CamilerEkraniState extends State<CamilerEkrani> {
     final sorgu = '''
 [out:json][timeout:10];
 (
-  node["amenity"="place_of_worship"](around:5000,$_aktifLat,$_aktifLng);
-  way["amenity"="place_of_worship"](around:5000,$_aktifLat,$_aktifLng);
-  node["building"="mosque"](around:5000,$_aktifLat,$_aktifLng);
-  way["building"="mosque"](around:5000,$_aktifLat,$_aktifLng);
+  node["amenity"="place_of_worship"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
+  way["amenity"="place_of_worship"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
+  node["building"="mosque"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
+  way["building"="mosque"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
 );
 out center 35;
 ''';
@@ -263,6 +356,70 @@ out center 35;
       body: Column(
         children: [
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: SizedBox(
+                height: 118,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset('assets/cami_banner.jpg', fit: BoxFit.cover),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x33061C16), Color(0xD9061C16)],
+                        ),
+                      ),
+                    ),
+                    const Positioned(
+                      left: 14,
+                      right: 14,
+                      bottom: 12,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'CANLI GPS KONUM',
+                                  style: TextStyle(
+                                    color: Color(0xFFE5C158),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.9,
+                                  ),
+                                ),
+                                Text(
+                                  'Çevrenizdeki Camiler & Mescitler',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.mosque_rounded,
+                            color: Color(0xFFE5C158),
+                            size: 28,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -353,7 +510,10 @@ out center 35;
                         itemBuilder: (context, i) {
                           final c = _camiler[i];
                           final enYakin = i == 0;
-                          return Container(
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => _camiProfilSheetAc(c),
+                            child: Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: enYakin
@@ -448,6 +608,7 @@ out center 35;
                                   icon: const Icon(Icons.directions),
                                 ),
                               ],
+                            ),
                             ),
                           );
                         },

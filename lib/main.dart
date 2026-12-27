@@ -6,6 +6,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar_ekrani.dart';
+import 'profil_ekrani.dart';
+import 'tavaf_say_ekrani.dart';
+import 'umre_rehberi_ekrani.dart';
+
 import 'bildirim_servisi.dart';
 import 'diyanet_vakit_servisi.dart';
 import 'camiler_ekrani.dart';
@@ -160,15 +164,18 @@ class _AnaIskeletState extends State<AnaIskelet> {
         onDestinationSelected: (i) => setState(() => _seciliSekme = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.access_time),
+            icon: Icon(Icons.access_time_outlined),
+            selectedIcon: Icon(Icons.access_time_filled_rounded),
             label: 'Vakitler',
           ),
           NavigationDestination(
-            icon: Icon(Icons.menu_book),
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
             label: "Kur'an",
           ),
           NavigationDestination(
             icon: Icon(Icons.volunteer_activism_outlined),
+            selectedIcon: Icon(Icons.volunteer_activism_rounded),
             label: 'Dualar',
           ),
           NavigationDestination(
@@ -216,6 +223,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   String _sonYenilenenGun = DateFormat('yyyy-MM-dd').format(DateTime.now());
   final Set<String> _bugunKilinanlar = {};
   int _seriGun = 0;
+  bool _mazeretModu = false;
 
   late PrayerTimes _bugunVakitleri;
   late DateTime _sonrakiVakitZamani;
@@ -274,6 +282,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
         _seriGun = seri;
       });
     }
+  }
+
+  Future<void> _mazeretModuDegistir() async {
+    final yeni = !_mazeretModu;
+    setState(() => _mazeretModu = yeni);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('namaz_mazeret_modu', yeni);
   }
 
   Future<void> _vakitKilindiDegistir(String anahtar) async {
@@ -537,7 +552,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     return '$saat:$dakika:$saniye';
   }
 
-  Widget _hizliKart({
+  Widget _menuKaresi({
     required BuildContext context,
     required IconData ikon,
     required String baslik,
@@ -545,40 +560,53 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     bool vurgulu = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return Expanded(
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: vurgulu
+          ? (koyu ? const Color(0xFF133329) : const Color(0xFFFDF8EA))
+          : cs.surfaceContainerHighest.withValues(alpha: koyu ? 0.65 : 0.7),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            color: vurgulu
-                ? cs.primaryContainer.withValues(alpha: 0.7)
-                : cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: vurgulu
-                  ? cs.primary.withValues(alpha: 0.35)
+                  ? const Color(0xFFE5C158).withValues(alpha: 0.45)
                   : cs.outlineVariant.withValues(alpha: 0.35),
             ),
           ),
-          child: Row(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                ikon,
-                size: 19,
-                color: vurgulu ? cs.primary : cs.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  baslik,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: vurgulu
+                      ? const Color(0xFFE5C158).withValues(alpha: 0.16)
+                      : cs.primary.withValues(alpha: 0.12),
                 ),
+                child: Icon(
+                  ikon,
+                  size: 19,
+                  color: vurgulu ? const Color(0xFFE5C158) : cs.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                baslik,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
               ),
             ],
           ),
@@ -649,11 +677,96 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 : const Icon(Icons.my_location),
             tooltip: 'GPS konumunu güncelle',
           ),
+          IconButton(
+            tooltip: 'Profilim & Hesabım',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfilEkrani()),
+            ),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Selamlaşma & Hızlı Profil/Forum Üst Şeridi (MyRihla V4 Esintili)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfilEkrani()),
+                  ),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF0B3D2E),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158),
+                        width: 1.6,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: Color(0xFFE5C158),
+                      size: 22,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'السَّلَامُ عَلَيْكُمْ',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFC59B27),
+                        ),
+                      ),
+                      Text(
+                        'Huzur Vakti • $_konumDurumu',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Yakındaki Camiler',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CamilerEkrani(lat: _lat, lng: _lng),
+                    ),
+                  ),
+                  icon: const Icon(Icons.mosque_rounded, size: 20),
+                ),
+                const SizedBox(width: 6),
+                IconButton.filledTonal(
+                  tooltip: 'Cami Forumu',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+                    ),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+                ),
+              ],
+            ),
+          ),
           ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: Container(
@@ -890,13 +1003,247 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
           ],
           const SizedBox(height: 12),
-          // Hızlı Erişim Kartları — Öne Çıkan Ramazan & İbadet Takibi
-          Row(
+          // Anlık 6 Vakit Hızlı Şeridi (kaydırmadan tüm vakitler bir bakışta)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.28),
+              ),
+            ),
+            child: Row(
+              children: vakitListesi.map((item) {
+                final (vakit, ad, _, zaman) = item;
+                final aktif = vakit == suAnki;
+                return Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: aktif
+                          ? const Color(0xFFE5C158).withValues(alpha: 0.2)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      border: aktif
+                          ? Border.all(
+                              color: const Color(0xFFE5C158).withValues(alpha: 0.75),
+                            )
+                          : null,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          ad,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                            color: aktif
+                                ? const Color(0xFFE5C158)
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          saatFormat.format(zaman),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: aktif ? const Color(0xFFE5C158) : cs.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Kâbe • Tavaf & Sa'y Lüks Vitrin Kartı
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF07211A),
+              image: const DecorationImage(
+                image: AssetImage('assets/kabe_banner.jpg'),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(
+                  Color(0xA6061C16),
+                  BlendMode.darken,
+                ),
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        '• UMRE & HAC REHBERİ',
+                        style: TextStyle(
+                          color: Color(0xFFE5C158),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const UmreRehberiEkrani(),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Text(
+                            'Kutsal Mekânlar',
+                            style: TextStyle(
+                              color: Color(0xFFE5C158),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(width: 2),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 12,
+                            color: Color(0xFFE5C158),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Kâbe-i Muazzama',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  "7 şavt tavaf sayacı, köşe duaları, Safa–Merve Sa'y ve Umre hazırlık listesi.",
+                  style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE5C158),
+                          foregroundColor: const Color(0xFF07211A),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TavafSayEkrani(baslangicSekme: 0),
+                          ),
+                        ),
+                        icon: const Icon(Icons.loop_rounded, size: 18),
+                        label: const Text(
+                          'Tavafa Başla',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TavafSayEkrani(baslangicSekme: 1),
+                          ),
+                        ),
+                        icon: const Icon(Icons.directions_walk_rounded, size: 18),
+                        label: const Text(
+                          "Sa'ye Başla",
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Modern 4 Sütunlu Kompakt Menü Izgarası (3 Satır x 4 = 12 Dengeli Kısayol)
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.96,
             children: [
-              _hizliKart(
+              _menuKaresi(
+                context: context,
+                ikon: Icons.forum_rounded,
+                baslik: 'Cami Forumu',
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+                  ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.mosque_rounded,
+                baslik: 'Camiler',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CamilerEkrani(lat: _lat, lng: _lng),
+                  ),
+                ),
+              ),
+              _menuKaresi(
                 context: context,
                 ikon: Icons.nights_stay_rounded,
-                baslik: 'Ramazan & İbadet',
+                baslik: 'Ramazan',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
@@ -909,29 +1256,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.forum_outlined,
-                baslik: 'Canlı Cami Forumu',
-                vurgulu: true,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
-                context: context,
-                ikon: Icons.calendar_today_outlined,
-                baslik: 'Takvim & İmsakiye',
-                vurgulu: true,
+                ikon: Icons.calendar_today_rounded,
+                baslik: 'İmsakiye',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -943,53 +1271,45 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.menu_book_outlined,
-                baslik: 'Abdest & Namaz',
-                vurgulu: true,
+                ikon: Icons.menu_book_rounded,
+                baslik: 'Namaz',
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const NamazRehberiEkrani(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const NamazRehberiEkrani()),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.calculate_outlined,
-                baslik: 'Zekât Hesapla',
+                ikon: Icons.verified_rounded,
+                baslik: '32 Farz',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OtuzIkiFarzEkrani()),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.calculate_rounded,
+                baslik: 'Zekât',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ZekatEkrani()),
                 ),
               ),
-              const SizedBox(width: 8),
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.mosque,
-                baslik: 'Yakındaki Camiler',
+                ikon: Icons.pause_circle_rounded,
+                baslik: 'Tecvid',
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => CamilerEkrani(lat: _lat, lng: _lng),
-                  ),
+                  MaterialPageRoute(builder: (_) => const TecvidRehberiEkrani()),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.format_list_numbered,
+                ikon: Icons.format_list_numbered_rounded,
                 baslik: 'Esmaül Hüsna',
                 onTap: () => Navigator.push(
                   context,
@@ -998,10 +1318,9 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.calendar_month,
+                ikon: Icons.event_rounded,
                 baslik: 'Dini Günler',
                 onTap: () => Navigator.push(
                   context,
@@ -1010,31 +1329,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.verified_outlined,
-                baslik: '32 Farz Rehberi',
-                vurgulu: true,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const OtuzIkiFarzEkrani(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _hizliKart(
-                context: context,
-                ikon: Icons.auto_stories_outlined,
-                baslik: cocukModuNotifier.value
-                    ? 'Çocuk Hikayeleri'
-                    : 'Kıssalar & Hikayeler',
-                vurgulu: true,
+                ikon: Icons.auto_stories_rounded,
+                baslik: cocukModuNotifier.value ? 'Hikayeler' : 'Kıssalar',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -1044,20 +1342,14 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _hizliKart(
+              _menuKaresi(
                 context: context,
-                ikon: Icons.pause_circle_outline_rounded,
-                baslik: 'Tecvid & Vakıf',
+                ikon: Icons.person_rounded,
+                baslik: 'Profilim',
+                vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const TecvidRehberiEkrani(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const ProfilEkrani()),
                 ),
               ),
             ],
@@ -1077,13 +1369,35 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     Icon(Icons.verified_outlined, size: 18, color: cs.primary),
                     const SizedBox(width: 6),
                     Text(
-                      'Bugünkü Namaz Takibi: ${_bugunKilinanlar.length}/5',
+                      _mazeretModu ? 'Namaz Takibi Duraklatıldı (Mazeret)' : 'Bugünkü Namaz Takibi: ${_bugunKilinanlar.length}/5',
                       style: Theme.of(context)
                           .textTheme
                           .labelLarge
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _mazeretModuDegistir,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: _mazeretModu
+                              ? const Color(0xFFE5C158).withValues(alpha: 0.25)
+                              : cs.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _mazeretModu ? 'Devam Et' : 'Mazeret',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: _mazeretModu ? const Color(0xFFE5C158) : cs.primary,
+                          ),
+                        ),
+                      ),
+                    ),
                     if (_seriGun > 0)
                       Container(
                         padding: const EdgeInsets.symmetric(

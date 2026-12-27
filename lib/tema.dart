@@ -8,14 +8,14 @@ class HuzurTema {
 
   static const Color zumrutKoyu = Color(0xFF0B3D2E);
   static const Color zumrutOrta = Color(0xFF0E5A45);
-  static const Color zumrutAcik = Color(0xFF5EEAD4);
+  static const Color zumrutAcik = Color(0xFFE5C158);
   static const Color altin = Color(0xFFC59B27);
   static const Color altinParlak = Color(0xFFE5C158);
   static const Color kremZemin = Color(0xFFFAF6EE);
   static const Color kremKart = Color(0xFFFFFFFF);
-  static const Color geceZemin = Color(0xFF081411);
-  static const Color geceKart = Color(0xFF11221D);
-  static const Color geceKenar = Color(0xFF284239);
+  static const Color geceZemin = Color(0xFF071A15);
+  static const Color geceKart = Color(0xFF0E2A22);
+  static const Color geceKenar = Color(0xFF1E3F35);
 
   static ThemeData get acikTema {
     final scheme = ColorScheme.fromSeed(
@@ -36,6 +36,12 @@ class HuzurTema {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: kremZemin,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: zumrutKoyu,
@@ -89,6 +95,12 @@ class HuzurTema {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: geceZemin,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: Color(0xFFF5F8F6),
@@ -104,6 +116,23 @@ class HuzurTema {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: altinParlak.withValues(alpha: 0.22)),
         ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected) ? geceZemin : const Color(0xFF9EB5AD)),
+        trackColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected) ? altinParlak : const Color(0xFF1E3F35)),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: altinParlak,
+        unselectedLabelColor: Color(0xFF9EB5AD),
+        indicatorColor: altinParlak,
+      ),
+      chipTheme: ChipThemeData(
+        selectedColor: altinParlak.withValues(alpha: 0.22),
+        checkmarkColor: altinParlak,
+        side: BorderSide(color: altinParlak.withValues(alpha: 0.25)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFF0B1915),
@@ -225,8 +254,8 @@ class GeometrikDesenPainter extends CustomPainter {
       oldDelegate.renk != renk || oldDelegate.boyut != boyut;
 }
 
-/// Yumuşak animasyonlu, ferah, altın ince çerçeveli standart Huzur Vakti kartı.
-class HuzurKart extends StatelessWidget {
+/// Yumuşak animasyonlu, dokunma tepkili, altın ince çerçeveli standart Huzur Vakti kartı.
+class HuzurKart extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final bool vurgulu;
@@ -241,34 +270,92 @@ class HuzurKart extends StatelessWidget {
   });
 
   @override
+  State<HuzurKart> createState() => _HuzurKartState();
+}
+
+class _HuzurKartState extends State<HuzurKart> {
+  bool _basili = false;
+
+  @override
   Widget build(BuildContext context) {
     final koyu = Theme.of(context).brightness == Brightness.dark;
-    final zemin = vurgulu
+    final zemin = widget.vurgulu
         ? (koyu ? const Color(0xFF16352B) : const Color(0xFFFDF8EA))
         : (koyu ? HuzurTema.geceKart : HuzurTema.kremKart);
-    final kenar = vurgulu
+    final kenar = widget.vurgulu
         ? (koyu ? HuzurTema.altinParlak : HuzurTema.altin)
         : (koyu
             ? HuzurTema.altinParlak.withValues(alpha: 0.20)
             : HuzurTema.altin.withValues(alpha: 0.22));
 
     final icerik = AnimatedContainer(
-      duration: const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
-      padding: padding,
+      padding: widget.padding,
       decoration: BoxDecoration(
         color: zemin,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: kenar, width: vurgulu ? 1.4 : 1.0),
+        border: Border.all(color: kenar, width: widget.vurgulu ? 1.4 : 1.0),
+        boxShadow: widget.vurgulu
+            ? [
+                BoxShadow(
+                  color: (koyu ? HuzurTema.altinParlak : HuzurTema.zumrutKoyu)
+                      .withValues(alpha: koyu ? 0.12 : 0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
-      child: child,
+      child: widget.child,
     );
 
-    if (onTap == null) return icerik;
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: icerik,
+    if (widget.onTap == null) return icerik;
+    return AnimatedScale(
+      scale: _basili ? 0.982 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onHighlightChanged: (v) {
+            if (mounted && _basili != v) setState(() => _basili = v);
+          },
+          onTap: widget.onTap,
+          child: icerik,
+        ),
+      ),
+    );
+  }
+}
+
+/// Akıcı giriş animasyonu (yumuşak opaklık + yukarı süzülme).
+class HuzurGirisAnim extends StatelessWidget {
+  final Widget child;
+  final int gecikmeMs;
+
+  const HuzurGirisAnim({
+    super.key,
+    required this.child,
+    this.gecikmeMs = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: 380 + gecikmeMs.clamp(0, 360)),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(
+          offset: Offset(0, (1 - v) * 14),
+          child: c,
+        ),
+      ),
+      child: child,
     );
   }
 }

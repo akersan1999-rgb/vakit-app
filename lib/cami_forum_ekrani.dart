@@ -1,3 +1,5 @@
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -13,6 +15,7 @@ const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: fals
 
 class _CamiMesaj {
   final String id;
+  final String docYol;
   final String kanal;
   final String gonderen;
   final String rol;
@@ -26,6 +29,7 @@ class _CamiMesaj {
 
   _CamiMesaj({
     required this.id,
+    this.docYol = '',
     required this.kanal,
     required this.gonderen,
     required this.rol,
@@ -109,6 +113,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   bool _testModuAcik = true;
   int _gizliDokunma = 0;
   String _seciliKanal = 'Mahalle Sohbeti';
+  bool _aramaAcik = false;
+  String _aramaSorgu = '';
   String _seciliBolum = 'erkek'; // 'erkek' | 'hanim' (tamamen ayrı odalar)
   String _kullaniciAdi = '';
   String? _kilitliCinsiyet; // Kayıtta seçilen cinsiyet — sonradan değiştirilemez!
@@ -119,6 +125,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   int _ihlalSayisi = 0;
   int _yasakBitisMs = 0;
   late String _seciliCami;
+  List<String> _gpsCamiler = [];
+  bool _gpsCamilerYukleniyor = false;
   List<_CamiMesaj> _mesajlar = [];
   StreamSubscription<List<Map<String, dynamic>>>? _bulutSub;
   _CamiMesaj? _yanitlanan;
@@ -240,17 +248,83 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       final sustur = p['susturuldu'] == true;
       final ad = (p['kullaniciAdi'] ?? '').toString();
       final bolumDegisti = _seciliBolum != cinsiyet;
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setString('cami_forum_rol_v1', rol);
+        prefs.setBool('cami_forum_yazma_izni_v1', yazma);
+        prefs.setBool('cami_forum_susturuldu_v1', sustur);
+        if (ad.isNotEmpty) prefs.setString('cami_forum_kullanici_adi_v1', ad);
+      });
       setState(() {
         _kilitliCinsiyet = cinsiyet;
         _kullaniciRol = rol;
         _yazmaIzni = yazma;
         _susturuldu = sustur;
         if (ad.isNotEmpty) _kullaniciAdi = ad;
-        _seciliBolum = cinsiyet;
-        if (bolumDegisti) _mesajlar = [];
       });
       if (bolumDegisti) _bulutDinle();
     });
+  }
+
+  Future<void> _gpsCamileriYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final onbellek = prefs.getStringList('gps_camiler_v1') ?? [];
+    if (onbellek.isNotEmpty && mounted) {
+      setState(() {
+        _gpsCamiler = onbellek;
+        if (widget.baslangicCami == null && !_gpsCamiler.contains(_seciliCami)) {
+          _seciliCami = _gpsCamiler.first;
+        }
+      });
+      _bulutDinle();
+    }
+    try {
+      if (mounted) setState(() => _gpsCamilerYukleniyor = true);
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        if (mounted) setState(() => _gpsCamilerYukleniyor = false);
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      final query =
+          '[out:json][timeout:10];(node["amenity"="place_of_worship"]["religion"="muslim"](around:4000,${pos.latitude},${pos.longitude});way["amenity"="place_of_worship"]["religion"="muslim"](around:4000,${pos.latitude},${pos.longitude}););out center 40;';
+      final res = await http
+          .post(
+            Uri.parse('https://overpass-api.de/api/interpreter'),
+            body: {'data': query},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final els = (data['elements'] as List? ?? []);
+        final adlar = <String>[];
+        for (final el in els) {
+          final tags = (el['tags'] as Map?) ?? {};
+          final ad = (tags['name'] ?? '').toString().trim();
+          if (ad.isNotEmpty && !adlar.contains(ad)) adlar.add(ad);
+        }
+        if (adlar.isNotEmpty) {
+          await prefs.setStringList('gps_camiler_v1', adlar);
+          if (mounted) {
+            setState(() {
+              _gpsCamiler = adlar;
+              if (widget.baslangicCami == null && !adlar.contains(_seciliCami)) {
+                _seciliCami = adlar.first;
+              }
+            });
+            _bulutDinle();
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _gpsCamilerYukleniyor = false);
+    }
   }
 
   void _bulutDinle() {
@@ -262,15 +336,24 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           final ms = (m['istemciMs'] as num?)?.toInt();
           final dt = ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : DateTime.now();
           final saat = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+          final hamTepki = m['tepkiler'];
+          final tepkiMap = <String, int>{};
+          if (hamTepki is Map) {
+            hamTepki.forEach((k, v) {
+              final sayi = (v is num) ? v.toInt() : 0;
+              if (sayi > 0) tepkiMap[k.toString()] = sayi;
+            });
+          }
           return _CamiMesaj(
             id: (m['id'] ?? '').toString(),
+            docYol: (m['yol'] ?? '').toString(),
             kanal: (m['kategori'] ?? 'Mahalle Sohbeti').toString(),
             gonderen: (m['yazarAd'] ?? 'Cemaat Üyesi').toString(),
             rol: 'Cemaat',
             metin: (m['metin'] ?? '').toString(),
             saat: saat,
             benden: false,
-            tepkiler: const {},
+            tepkiler: tepkiMap,
           );
         }).toList();
         setState(() {
@@ -285,9 +368,35 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final prefs = await SharedPreferences.getInstance();
     final dev = prefs.getBool(_devKey) ?? false;
     _kullaniciAdi = prefs.getString('cami_forum_kullanici_adi_v1') ?? '';
+    _kullaniciRol = prefs.getString('cami_forum_rol_v1') ?? 'cemaat';
+    _yazmaIzni = prefs.getBool('cami_forum_yazma_izni_v1') ?? false;
+    _susturuldu = prefs.getBool('cami_forum_susturuldu_v1') ?? false;
     _seciliBolum = prefs.getString('cami_forum_bolum_v1') ?? 'erkek';
     _ihlalSayisi = prefs.getInt('cami_forum_ihlal_v1') ?? 0;
     _yasakBitisMs = prefs.getInt('cami_forum_yasak_ms_v1') ?? 0;
+    final aktifUser = FirebaseAuth.instance.currentUser;
+    if (aktifUser != null && !aktifUser.isAnonymous) {
+      if (FirebaseCanliServisi.kurucuMu(aktifUser.email)) {
+        _kullaniciRol = 'bas_yonetici';
+        _yazmaIzni = true;
+      }
+      final canliProfil = await FirebaseCanliServisi.kullaniciProfiliGetir();
+      if (canliProfil != null) {
+        _kullaniciRol = (canliProfil['rol'] ?? _kullaniciRol).toString();
+        _yazmaIzni = canliProfil['yazmaIzni'] == true ||
+            _kullaniciRol == 'bas_yonetici' ||
+            _kullaniciRol == 'yonetici';
+        _susturuldu = canliProfil['susturuldu'] == true;
+        final pAd = (canliProfil['kullaniciAdi'] ?? '').toString();
+        if (pAd.isNotEmpty) _kullaniciAdi = pAd;
+        await prefs.setString('cami_forum_rol_v1', _kullaniciRol);
+        await prefs.setBool('cami_forum_yazma_izni_v1', _yazmaIzni);
+        await prefs.setBool('cami_forum_susturuldu_v1', _susturuldu);
+        if (_kullaniciAdi.isNotEmpty) {
+          await prefs.setString('cami_forum_kullanici_adi_v1', _kullaniciAdi);
+        }
+      }
+    }
     if (widget.baslangicCami != null && widget.baslangicCami!.trim().isNotEmpty) {
       await prefs.setString(_camiKey, widget.baslangicCami!.trim());
     }
@@ -368,12 +477,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   }
 
   Future<void> _camiDegistir() async {
-    final hazirCamiler = [
-      '${widget.sehirAdi} Merkez Camii',
-      '${widget.sehirAdi} Ulu Camii',
-      '${widget.sehirAdi} Yeni Camii',
-      '${widget.sehirAdi} Çarşı Camii',
-    ];
+    final hazirCamiler = _gpsCamiler.isNotEmpty
+        ? _gpsCamiler
+        : <String>[_seciliCami];
     final ozelCtrl = TextEditingController(text: _seciliCami);
     final secilen = await showModalBottomSheet<String>(
       context: context,
@@ -438,13 +544,16 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   }
 
   bool get _forumYazabilir {
-    if (!FirebaseCanliServisi.dogrulanmisKullanici) return false;
-    if (_kullaniciAdi.trim().length < 3) return false;
+    final u = FirebaseAuth.instance.currentUser;
+    final oturumAcik = u != null && !u.isAnonymous;
+    if (!oturumAcik) return false;
+    final kurucu = FirebaseCanliServisi.kurucuMu(u.email);
+    if (!kurucu && !u.emailVerified) return false;
     if (_susturuldu) return false;
-    if (!_yazmaIzni && _kullaniciRol != 'bas_yonetici' && _kullaniciRol != 'yonetici') {
-      return false;
-    }
-    if (_kilitliCinsiyet != null && _kilitliCinsiyet != _seciliBolum) {
+    if (!_yazmaIzni &&
+        !kurucu &&
+        _kullaniciRol != 'bas_yonetici' &&
+        _kullaniciRol != 'yonetici') {
       return false;
     }
     return true;
@@ -475,7 +584,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     bool sozlesmeOnay = _kvkkOnayli;
     bool kayitModu = true;
     bool islemde = false;
-    String secilenCinsiyet = _kilitliCinsiyet ?? _seciliBolum;
+    String secilenCinsiyet = _kilitliCinsiyet ?? 'belirtilmedi';
     String? durumMesaji;
 
     await showModalBottomSheet<void>(
@@ -605,20 +714,22 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                   const SizedBox(height: 12),
                   if (kayitModu && _kilitliCinsiyet == null) ...[
                     const Text(
-                      'Bölüm / Cinsiyet Seçimi (Kayıttan sonra kilitlenir):',
+                      'Cinsiyet (İsteğe Bağlı):',
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     SegmentedButton<String>(
                       segments: const [
                         ButtonSegment(
+                          value: 'belirtilmedi',
+                          label: Text('Belirtme'),
+                        ),
+                        ButtonSegment(
                           value: 'erkek',
-                          icon: Icon(Icons.man_rounded, size: 18),
                           label: Text('Erkek'),
                         ),
                         ButtonSegment(
                           value: 'hanim',
-                          icon: Icon(Icons.woman_rounded, size: 18),
                           label: Text('Hanım'),
                         ),
                       ],
@@ -888,7 +999,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final yeni = _CamiMesaj(
       id: now.millisecondsSinceEpoch.toString(),
       kanal: _seciliKanal,
-      gonderen: _kullaniciAdi,
+      gonderen: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
       rol: _seciliBolum == 'hanim' ? 'Hanımlar Bölümü' : 'Erkekler Bölümü',
       metin: txt,
       saat: saat,
@@ -908,7 +1019,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     await _kaydet();
     await FirebaseCanliServisi.camiMesajiGonder(
       camiAdi: _seciliCami,
-      yazarAd: _kullaniciAdi,
+      yazarAd: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
       metin: txt,
       kategori: _seciliKanal,
       bolum: _seciliBolum,
@@ -941,6 +1052,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       }
     });
     await _kaydet();
+    if (m.docYol.isNotEmpty) {
+      await FirebaseCanliServisi.mesajTepkiGuncelle(
+        docYol: m.docYol,
+        emoji: emoji,
+        ekle: m.benimTepkiler.contains(emoji),
+      );
+    }
   }
 
   void _mesajMenuAc(_CamiMesaj m) {
@@ -1213,8 +1331,14 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       );
     }
 
+    final q = _aramaSorgu.trim().toLowerCase();
     final kanalMesajlari = _mesajlar
-        .where((m) => m.kanal == _seciliKanal && !_engellenenler.contains(m.gonderen))
+        .where((m) =>
+            m.kanal == _seciliKanal &&
+            !_engellenenler.contains(m.gonderen) &&
+            (q.isEmpty ||
+                m.metin.toLowerCase().contains(q) ||
+                m.gonderen.toLowerCase().contains(q)))
         .toList();
 
     return Scaffold(
@@ -1282,6 +1406,14 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Mesajlarda Ara',
+            onPressed: () => setState(() {
+              _aramaAcik = !_aramaAcik;
+              if (!_aramaAcik) _aramaSorgu = '';
+            }),
+            icon: Icon(_aramaAcik ? Icons.close_rounded : Icons.search_rounded),
+          ),
+          IconButton(
             tooltip: 'Canlı Mesajları Yenile',
             onPressed: () {
               _bulutDinle();
@@ -1298,94 +1430,48 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       ),
       body: Column(
         children: [
-          // Erkekler / Hanımlar Tamamen Ayrı Bölümler Seçicisi
+          // Bölgesel Cami & Yetki Bilgi Bandı (Cinsiyet ayrımı kaldırıldı)
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
             color: cs.surfaceContainerLowest,
-            child: Column(
+            child: Row(
               children: [
-                if (_kilitliCinsiyet != null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                Icon(Icons.verified_user_outlined, size: 15, color: cs.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _gpsCamilerYukleniyor
+                        ? 'Konumunuzdaki camiler yükleniyor...'
+                        : 'Bölgenizde ${_gpsCamiler.isEmpty ? 1 : _gpsCamiler.length} cami bulundu • Her camide en fazla 3 yetkili yönetici bulunur.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
                     ),
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _kilitliCinsiyet == 'hanim'
-                              ? Icons.woman_rounded
-                              : Icons.man_rounded,
-                          size: 20,
-                          color: cs.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _kilitliCinsiyet == 'hanim'
-                                ? 'Hanımlar Bölümü (Kilitli) • ${_kullaniciRol == "bas_yonetici" ? "Baş Yönetici" : (_kullaniciRol == "yonetici" ? "Yetkili Yönetici" : (_yazmaIzni ? "Onaylı Üye" : "Sadece Görüntüleme"))}'
-                                : 'Erkekler Bölümü (Kilitli) • ${_kullaniciRol == "bas_yonetici" ? "Baş Yönetici" : (_kullaniciRol == "yonetici" ? "Yetkili Yönetici" : (_yazmaIzni ? "Onaylı Üye" : "Sadece Görüntüleme"))}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: cs.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(
-                        value: 'erkek',
-                        icon: Icon(Icons.man_rounded, size: 18),
-                        label: Text('Erkekler Bölümü'),
-                      ),
-                      ButtonSegment(
-                        value: 'hanim',
-                        icon: Icon(Icons.woman_rounded, size: 18),
-                        label: Text('Hanımlar Bölümü'),
-                      ),
-                    ],
-                    selected: {_seciliBolum},
-                    onSelectionChanged: (v) async {
-                      final yeniBolum = v.first;
-                      setState(() {
-                        _seciliBolum = yeniBolum;
-                        _mesajlar = [];
-                      });
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setString('cami_forum_bolum_v1', yeniBolum);
-                      _bulutDinle();
-                    },
                   ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(Icons.shield_outlined, size: 14, color: cs.primary),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Bölümler tamamen ayrıdır • Her camide en fazla 3 yetkili yönetici bulunur.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
           ),
+          if (_aramaAcik)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              child: TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => _aramaSorgu = v),
+                decoration: InputDecoration(
+                  hintText: 'Mesaj veya yazar ara...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                  isDense: true,
+                  filled: true,
+                  fillColor: cs.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
           // Kanal çubuğu
           SizedBox(
             height: 46,
@@ -1773,12 +1859,85 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         ],
                       ),
                     ),
-                    if (m.tepkiler.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Wrap(
-                          spacing: 4,
-                          children: m.tepkiler.entries.map((e) {
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _tepkiToggle(m, '❤️'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: m.benimTepkiler.contains('❤️')
+                                    ? Colors.red.withValues(alpha: 0.16)
+                                    : cs.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    m.benimTepkiler.contains('❤️')
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    size: 13,
+                                    color: m.benimTepkiler.contains('❤️')
+                                        ? Colors.red
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                  if ((m.tepkiler['❤️'] ?? 0) > 0) ...[
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      '${m.tepkiler['❤️']}',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => setState(() => _yanitlanan = m),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.reply_rounded,
+                                    size: 13,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Yanıtla',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ...m.tepkiler.entries
+                              .where((e) => e.key != '❤️')
+                              .map((e) {
                             final secili = m.benimTepkiler.contains(e.key);
                             return InkWell(
                               borderRadius: BorderRadius.circular(12),
@@ -1806,9 +1965,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                 ),
                               ),
                             );
-                          }).toList(),
-                        ),
+                          }),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),

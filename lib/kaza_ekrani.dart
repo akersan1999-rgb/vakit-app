@@ -88,7 +88,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     setState(() {
       _borclar[anahtar] = yeni;
       if (fark > 0) {
-        _arsiveEkle('+$fark $ad kaza kazası eklendi');
+        _arsiveEkle('+$fark $ad kaza namazı eklendi');
       } else {
         _arsiveEkle('$ad kazası düzeltildi ($fark)');
       }
@@ -168,7 +168,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
       builder: (ctx) => AlertDialog(
         title: const Text('Kazaları Sıfırla'),
         content: const Text(
-          'Tüm kaza namazı kazaları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtlarınız korunur.)',
+          'Tüm kaza namazı kayıtları ve bugünkü sayaç sıfırlansın mı? (Arşiv kayıtlarınız korunur.)',
         ),
         actions: [
           TextButton(
@@ -182,7 +182,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                   _borclar[anahtar] = 0;
                 }
                 _bugunKilinan = 0;
-                _arsiveEkle('Kaza namazı kazaları sıfırlandı');
+                _arsiveEkle('Kaza namazı kayıtları sıfırlandı');
               });
               await _kaydet();
               if (ctx.mounted) Navigator.pop(ctx);
@@ -199,7 +199,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Toplu Kaza Namazı Kazası'),
+        title: const Text('Toplu Kaza Namazı Ekle'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,7 +247,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kaza Orucu Kazası Ekle'),
+        title: const Text('Kaza Orucu Ekle'),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
@@ -267,7 +267,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
               if (gun > 0) {
                 setState(() {
                   _orucBorc += gun;
-                  _arsiveEkle('+$gun gün kaza orucu kazası eklendi');
+                  _arsiveEkle('+$gun gün kaza orucu eklendi');
                 });
                 await _kaydet();
               }
@@ -286,7 +286,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
     final tahminiGun = (_toplamKalan / 6).ceil();
     final bitisTarihi = DateTime.now().add(Duration(days: tahminiGun));
     final bitisMetni = tahminiGun == 0
-        ? 'Kaza namazı kazasınız görünmüyor.'
+        ? 'Kaza namazınız bulunmuyor.'
         : 'Günde 1 gün kaza ile tahmini bitiş: ${DateFormat('dd.MM.yyyy').format(bitisTarihi)} ($tahminiGun gün)';
 
     return DefaultTabController(
@@ -634,7 +634,7 @@ class _KazaEkraniState extends State<KazaEkrani> {
                     onPressed: () async {
                       setState(() {
                         _orucBorc = 0;
-                        _arsiveEkle('Kaza orucu kazası sıfırlandı');
+                        _arsiveEkle('Kaza orucu kayıtları sıfırlandı');
                       });
                       await _kaydet();
                     },

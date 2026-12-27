@@ -131,11 +131,10 @@ class FirebaseCanliServisi {
   /// Seçili cami odasının canlı mesaj akışını döndürür.
   static Stream<List<Map<String, dynamic>>> camiMesajlariAkisi(
     String camiAdi, {
-    String bolum = 'erkek',
+    String bolum = 'genel',
   }) {
     if (!hazir) return const Stream.empty();
-    final temizBolum = bolum == 'hanim' ? 'hanim' : 'erkek';
-    final camiId = '${_slug(camiAdi)}_$temizBolum';
+    final camiId = _slug(camiAdi);
     return FirebaseFirestore.instance
         .collection('camiler')
         .doc(camiId)
@@ -172,14 +171,14 @@ class FirebaseCanliServisi {
     required String yazarAd,
     required String metin,
     String kategori = 'Sohbet',
-    String bolum = 'erkek',
+    String bolum = 'genel',
   }) async {
     try {
       if (!hazir) await baslat();
       if (!hazir) return false;
       final uid = FirebaseAuth.instance.currentUser?.uid ?? 'anonim';
-      final temizBolum = bolum == 'hanim' ? 'hanim' : 'erkek';
-      final camiId = '${_slug(camiAdi)}_$temizBolum';
+      final temizBolum = bolum;
+      final camiId = _slug(camiAdi);
       await FirebaseFirestore.instance
           .collection('camiler')
           .doc(camiId)
@@ -294,6 +293,7 @@ class FirebaseCanliServisi {
   static Future<Map<String, dynamic>?> kullaniciProfiliKaydet({
     required String kullaniciAdi,
     required String cinsiyet,
+    bool cinsiyetGuncelle = false,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -302,17 +302,19 @@ class FirebaseCanliServisi {
       final ref =
           FirebaseFirestore.instance.collection('kullanicilar').doc(u.uid);
       final snap = await ref.get();
-      final temizCinsiyet = cinsiyet == 'hanim' ? 'hanim' : 'erkek';
+      final temizCinsiyet = (cinsiyet == 'hanim' || cinsiyet == 'erkek')
+          ? cinsiyet
+          : 'belirtilmedi';
       final eposta = (u.email ?? '').trim().toLowerCase();
 
       if (snap.exists && snap.data() != null) {
         final mevcut = snap.data()!;
-        // Sadece kullanıcı adı boşsa veya güncellenmişse adını yaz, cinsiyet/rol/yetki kilitli kalır.
         await ref.update({
           if (kullaniciAdi.trim().isNotEmpty) 'kullaniciAdi': kullaniciAdi.trim(),
+          if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet,
           'sonGirisMs': DateTime.now().millisecondsSinceEpoch,
         });
-        return {'uid': u.uid, ...mevcut};
+        return {'uid': u.uid, ...mevcut, if (cinsiyetGuncelle) 'cinsiyet': temizCinsiyet};
       }
 
       final kurucu = kurucuMu(eposta);
@@ -429,6 +431,51 @@ class FirebaseCanliServisi {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Cami Forumu mesajına canlı kalp/tepki (❤️, 🤲, 👍, 🕌) ekler veya kaldırır.
+  static Future<bool> mesajTepkiGuncelle({
+    required String docYol,
+    required String emoji,
+    required bool ekle,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir || docYol.isEmpty) return false;
+      await FirebaseFirestore.instance.doc(docYol).set(
+        {
+          'tepkiler': {emoji: FieldValue.increment(ekle ? 1 : -1)},
+        },
+        SetOptions(merge: true),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Kullanıcının Firestore profilini ve Firebase Auth hesabını kalıcı olarak siler.
+  static Future<String?> hesabiKaliciSil() async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (u == null || u.isAnonymous) return 'Aktif bir üyelik hesabı bulunamadı.';
+      try {
+        await FirebaseFirestore.instance
+            .collection('kullanicilar')
+            .doc(u.uid)
+            .delete();
+      } catch (_) {}
+      await u.delete();
+      return null; // null = başarıyla silindi
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        return 'Güvenlik gereği hesabı silmeden önce oturumu kapatıp yeniden giriş yapmanız gerekiyor.';
+      }
+      return e.message ?? 'Hesap silinirken hata oluştu.';
+    } catch (e) {
+      return 'Hesap silinemedi: $e';
     }
   }
 }

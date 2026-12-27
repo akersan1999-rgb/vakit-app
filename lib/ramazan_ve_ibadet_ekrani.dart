@@ -200,6 +200,58 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox(
+            height: 142,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset('assets/medine_banner.jpg', fit: BoxFit.cover),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x26061C16), Color(0xD6061C16)],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ramazanIcinde ? 'MÜBAREK RAMAZAN AYI' : 'RAMAZAN-I ŞERİF HAZIRLIĞI',
+                        style: const TextStyle(
+                          color: Color(0xFFE5C158),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        ramazanIcinde
+                            ? 'İmsakiye, İftar & Sahur Takibi'
+                            : 'Ramazan 2027\'ye $kalanGun Gün Kaldı',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (!ramazanIcinde) ...[
           HuzurKart(
             vurgulu: true,
