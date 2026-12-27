@@ -53,18 +53,36 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
 
   static const _temalar = [
     (
+      'Kâbe Gecesi',
+      [Color(0xFF07211A), Color(0xFF041410)],
+      Color(0xFFE5C158),
+      Colors.white,
+      Color(0xFFF3DF9E),
+      'assets/kabe_banner.jpg',
+    ),
+    (
+      'Mescid-i Nebevî',
+      [Color(0xFF08261E), Color(0xFF041511)],
+      Color(0xFFE5C158),
+      Colors.white,
+      Color(0xFFF3DF9E),
+      'assets/medine_banner.jpg',
+    ),
+    (
+      'Osmanlı Camii',
+      [Color(0xFF0B2E24), Color(0xFF041611)],
+      Color(0xFFE5C158),
+      Colors.white,
+      Color(0xFFF3DF9E),
+      'assets/cami_banner.jpg',
+    ),
+    (
       'Zümrüt & Altın',
       [Color(0xFF0B5D4B), Color(0xFF04221B)],
       Color(0xFFF0C75E),
       Colors.white,
       Color(0xFFE8D5A3),
-    ),
-    (
-      'Gece Laciverti',
-      [Color(0xFF14284B), Color(0xFF071124)],
-      Color(0xFFE6C068),
-      Colors.white,
-      Color(0xFFC8D6F0),
+      '',
     ),
     (
       'Sıcak Parşömen',
@@ -72,13 +90,7 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
       Color(0xFF0B5D4B),
       Color(0xFF1E2A26),
       Color(0xFF5A4E3C),
-    ),
-    (
-      'Bordo & Altın',
-      [Color(0xFF4A1525), Color(0xFF210710)],
-      Color(0xFFF3CF7A),
-      Colors.white,
-      Color(0xFFE7C8CF),
+      '',
     ),
   ];
 
@@ -101,7 +113,6 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          text: '"${widget.metin}" (${widget.kaynak}) — Huzur Vakti',
         ),
       );
     } catch (_) {
@@ -117,7 +128,7 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final (_, renkler, vurgu, yaziRenk, altRenk) = _temalar[_temaIndex];
+    final (_, renkler, vurgu, yaziRenk, altRenk, gorselYol) = _temalar[_temaIndex];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -165,6 +176,20 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: renkler,
+                  ),
+                  image: gorselYol.isNotEmpty
+                      ? DecorationImage(
+                          image: AssetImage(gorselYol),
+                          fit: BoxFit.cover,
+                          colorFilter: const ColorFilter.mode(
+                            Color(0xAD041410),
+                            BlendMode.darken,
+                          ),
+                        )
+                      : null,
+                  border: Border.all(
+                    color: vurgu.withValues(alpha: 0.6),
+                    width: 1.5,
                   ),
                 ),
                 child: CustomPaint(

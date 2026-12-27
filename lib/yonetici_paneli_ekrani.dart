@@ -163,15 +163,91 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
               ? _baglantiYokKarti(cs)
               : !_yetkili
                   ? _yoneticiGirisEkrani(cs, isDark)
-                  : TabBarView(
-                  controller: _tabCtrl,
-                  children: [
-                    _geriBildirimlerSekmesi(cs, isDark),
-                    _forumMesajlariSekmesi(cs, isDark),
-                    _sikayetlerSekmesi(cs, isDark),
-                    _uyelerVeYetkilerSekmesi(cs, isDark),
-                  ],
-                ),
+                  : Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: _benimRol == 'bas_yonetici'
+                                  ? [const Color(0xFF0E3D30), const Color(0xFF195846)]
+                                  : [const Color(0xFF122C26), const Color(0xFF183A31)],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: (_benimRol == 'bas_yonetici'
+                                      ? const Color(0xFFE5C158)
+                                      : const Color(0xFF34D399))
+                                  .withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: (_benimRol == 'bas_yonetici'
+                                          ? const Color(0xFFE5C158)
+                                          : const Color(0xFF34D399))
+                                      .withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  _benimRol == 'bas_yonetici'
+                                      ? Icons.workspace_premium_rounded
+                                      : Icons.shield_rounded,
+                                  color: _benimRol == 'bas_yonetici'
+                                      ? const Color(0xFFE5C158)
+                                      : const Color(0xFF34D399),
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _benimRol == 'bas_yonetici'
+                                          ? 'Baş Yönetici • Tam Sistem Yetkisi'
+                                          : 'Alt Yönetici • Yalnızca Forum Yetkisi',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _benimRol == 'bas_yonetici'
+                                          ? 'Tüm sistem bildirimleri, forum ve yönetici atamaları kontrolünüzdedir.'
+                                          : 'Yalnızca forum mesajları, şikayetler ve üye yazma izinlerini yönetebilirsiniz.',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(alpha: 0.78),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: TabBarView(
+                            controller: _tabCtrl,
+                            children: [
+                              _geriBildirimlerSekmesi(cs, isDark),
+                              _forumMesajlariSekmesi(cs, isDark),
+                              _sikayetlerSekmesi(cs, isDark),
+                              _uyelerVeYetkilerSekmesi(cs, isDark),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
     );
   }
 
@@ -300,6 +376,49 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   }
 
   Widget _geriBildirimlerSekmesi(ColorScheme cs, bool isDark) {
+    if (_benimRol != 'bas_yonetici') {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF132621) : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.lock_person_rounded,
+                  size: 46,
+                  color: Color(0xFFE5C158),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Yalnızca Baş Yöneticiye Açık',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Sistem geri bildirimleri ve genel uygulama yönetimi yalnızca Baş Yönetici tarafından kontrol edilir. Alt Yöneticiler sadece Forum, Şikayet ve Üye yazma izinleri sekmelerinde yetkilidir.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: FirebaseCanliServisi.tumGeriBildirimlerAkisi(),
       builder: (context, snapshot) {
@@ -937,7 +1056,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      if (!hedefBas && !kendim)
+                      if (!hedefBas && !kendim && (basYonetici || rol != 'yonetici'))
                         ActionChip(
                           avatar: Icon(
                             yazma ? Icons.check_circle_rounded : Icons.edit_off_rounded,
@@ -955,7 +1074,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                             );
                           },
                         ),
-                      if (!hedefBas && !kendim)
+                      if (!hedefBas && !kendim && (basYonetici || rol != 'yonetici'))
                         ActionChip(
                           avatar: Icon(
                             susturuldu

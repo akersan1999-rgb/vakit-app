@@ -26,6 +26,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   final TextEditingController _bioCtrl = TextEditingController();
   String _cinsiyet = 'belirtilmedi'; // 'belirtilmedi' | 'erkek' | 'hanim'
   int _avatarRenkIndex = 0;
+  int _kapakIndex = 0;
+  String _avatarGorsel = '';
+  static const _kapaklar = ['assets/kabe_banner.jpg', 'assets/medine_banner.jpg', 'assets/cami_banner.jpg'];
   String _rol = 'cemaat';
   bool _yazmaIzni = false;
   bool _otomatikAksamKoyu = false;
@@ -165,23 +168,161 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Üst Profil Başlık Kartı
+          // Üst Profil Başlık Kartı (Kapak Görseli + Özelleştirilebilir Profil Fotoğrafı)
           HuzurKart(
             vurgulu: true,
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: _avatarRenkleri[_avatarRenkIndex],
-                  child: Text(
-                    basHarf,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                      child: SizedBox(
+                        height: 108,
+                        width: double.infinity,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(_kapaklar[_kapakIndex], fit: BoxFit.cover),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0x22061C16), Color(0xBB061C16)],
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: IconButton.filledTonal(
+                                tooltip: 'Kapak Görselini Değiştir',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: const Color(0xAA061C16),
+                                  foregroundColor: const Color(0xFFE5C158),
+                                ),
+                                onPressed: () async {
+                                  setState(() => _kapakIndex = (_kapakIndex + 1) % _kapaklar.length);
+                                  final p = await SharedPreferences.getInstance();
+                                  await p.setInt('profil_kapak_index', _kapakIndex);
+                                },
+                                icon: const Icon(Icons.photo_library_rounded, size: 18),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      bottom: -34,
+                      child: GestureDetector(
+                        onTap: () async {
+                          final urlCtrl = TextEditingController(
+                            text: _avatarGorsel.startsWith('https://') ? _avatarGorsel : '',
+                          );
+                          final sec = await showModalBottomSheet<String>(
+                            context: context,
+                            isScrollControlled: true,
+                            showDragHandle: true,
+                            builder: (ctx) => Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                18,
+                                6,
+                                18,
+                                MediaQuery.of(ctx).viewInsets.bottom + 18,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Text(
+                                    'Profil Görseli Seç',
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      ActionChip(
+                                        label: const Text('Harf Avatar'),
+                                        onPressed: () => Navigator.pop(ctx, ''),
+                                      ),
+                                      ActionChip(
+                                        label: const Text('Kâbe'),
+                                        onPressed: () => Navigator.pop(ctx, 'assets/kabe_banner.jpg'),
+                                      ),
+                                      ActionChip(
+                                        label: const Text('Medine'),
+                                        onPressed: () => Navigator.pop(ctx, 'assets/medine_banner.jpg'),
+                                      ),
+                                      ActionChip(
+                                        label: const Text('Camii'),
+                                        onPressed: () => Navigator.pop(ctx, 'assets/cami_banner.jpg'),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextField(
+                                    controller: urlCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Özel Profil Fotoğrafı URL (https://...)',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(ctx, urlCtrl.text.trim()),
+                                    child: const Text('Kaydet'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (sec != null) {
+                            setState(() => _avatarGorsel = sec);
+                            final p = await SharedPreferences.getInstance();
+                            await p.setString('profil_avatar_gorsel', sec);
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFFE5C158),
+                          ),
+                          child: CircleAvatar(
+                            radius: 36,
+                            backgroundColor: _avatarRenkleri[_avatarRenkIndex],
+                            backgroundImage: _avatarGorsel.startsWith('assets/')
+                                ? AssetImage(_avatarGorsel) as ImageProvider
+                                : (_avatarGorsel.startsWith('https://')
+                                    ? NetworkImage(_avatarGorsel)
+                                    : null),
+                            child: _avatarGorsel.isEmpty
+                                ? Text(
+                                    basHarf,
+                                    style: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 42),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    children: [
                 const SizedBox(height: 10),
                 const Text(
                   'السَّلَامُ عَلَيْكُمْ',
@@ -247,6 +388,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       ),
                     );
                   }),
+                ),
+                    ],
+                  ),
                 ),
               ],
             ),

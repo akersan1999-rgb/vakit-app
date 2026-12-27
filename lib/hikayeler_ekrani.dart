@@ -299,6 +299,78 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Kimsenin görmediği yerde bile dürüst kalmak gerçek takvadır.',
       kaynak: 'Beyhakî, Şuabü\'l-İmân',
     ),
+    _HikayeKaydi(
+      id: 'veysel_karani_v7',
+      kategori: 'İbretlik',
+      baslik: 'Veysel Karânî ve Anne Duası',
+      altBaslik: 'Anne Hürmeti • Gönül Sultanı',
+      arapcaHat: 'وَبِالْوَالِدَيْنِ إِحْسَانًا',
+      metin:
+          'Yemenli Veysel Karânî, Peygamber Efendimizi (s.a.v.) görmeyi her şeyden çok arzuluyordu. Fakat yaşlı ve hasta annesine bakacak kimsesi yoktu. Annesinden izin alıp Medine\'ye geldiğinde Efendimizi evde bulamadı; annesine verdiği söz gereği güneş batmadan geri döndü.\n\nPeygamber Efendimiz (s.a.v.) onun sadakatini ve anne hürmetini övdü, vefatından sonra mübarek hırkasının kendisine ulaştırılmasını vasiyet etti. Anneye yapılan samimi hizmet, onu gök ehlinin tanıdığı bir gönül sultanı kıldı.',
+      ders: 'Anne ve babaya hürmet, dünya ve ahiret bereketinin en büyük kapısıdır.',
+      kaynak: 'Müslim, Fedâilü\'s-Sahâbe 225',
+      sahne: _SahneTuru.colHilal,
+    ),
+    _HikayeKaydi(
+      id: 'selahaddin_merhamet_v7',
+      kategori: 'İbretlik',
+      baslik: "Selahaddin Eyyûbî'nin Merhameti",
+      altBaslik: 'Kudüs Fethi • Adalet ve Şefkat',
+      arapcaHat: 'وَأَحْسِنُوا إِنَّ اللَّهَ يُحِبُّ الْمُحْسِنِينَ',
+      metin:
+          'Kudüs fethedildiğinde şehir halkı büyük bir korku içindeydi. Ancak Selahaddin Eyyûbî, İslam ahlakının gereği olarak kimseye zulmedilmemesini emretti. Fidye ödeyemeyen yaşlıları ve fakirleri kendi hazinesinden karşılayarak serbest bıraktı.\n\nHatta savaş sırasında kaybolan bir annenin çocuğunu bizzat aratıp buldurarak gözyaşları içindeki annesine teslim etti. Bu yüce merhamet, düşmanlarının dahi saygısını kazandı.',
+      ders: 'Güçlü iken affetmek ve merhamet göstermek, gerçek zaferin nişanesidir.',
+      kaynak: 'İbn Şeddâd, Sîretü Salâhiddîn',
+      sahne: _SahneTuru.colHilal,
+    ),
+    _HikayeKaydi(
+      id: 'imam_azam_emanet_v7',
+      kategori: 'İbretlik',
+      baslik: "İmam-ı Âzam'ın Emanet Hassasiyeti",
+      altBaslik: 'Helal Kazanç • Ticarette Dürüstlük',
+      arapcaHat: 'إِنَّ اللَّهَ يَأْمُرُكُمْ أَنْ تُؤَدُّوا الْأَمَانَاتِ',
+      metin:
+          'Büyük müçtehid İmam-ı Âzam Ebû Hanîfe aynı zamanda dürüst bir kumaş tüccarıydı. Bir gün ortağına kusurlu bir top kumaşı gösterip, "Bunu satarken ayıbını müşteriye mutlaka söyle" diye tembihledi. Ortağı ise dalgınlıkla kusuru söylemeden sattı.\n\nDurumu öğrenen İmam-ı Âzam müşteriyi arattı; bulamayınca o günkü tüm satış gelirini fakirlere tasadduk etti ve "Kazancıma şüphe karıştıramam" buyurdu.',
+      ders: 'Helal kazanç ve ticarette dürüstlük, ibadetin ve bereketin temelidir.',
+      kaynak: 'Menâkıb-ı İmâm-ı Âzam',
+      sahne: _SahneTuru.colHilal,
+    ),
+    _HikayeKaydi(
+      id: 'suffe_isar_v7',
+      kategori: 'Sahabe Hayatları',
+      baslik: 'Karanlıkta Misafirini Doyuran Ensâr Ailesi',
+      altBaslik: 'Îsâr Ahlakı • Kardeşlik Zirvesi',
+      arapcaHat: 'وَيُؤْثِرُونَ عَلَى أَنْفُسِهِمْ',
+      metin:
+          'Medine\'de bir sahabe, Peygamber Efendimizin (s.a.v.) misafirini evine davet etti. Evde yalnızca çocukların yiyeceği kadar az bir yemek vardı. Hanımıyla istişare edip çocukları uyuttular, sofrayı kurup kandili düzeltir gibi yaparak ışığı söndürdüler.\n\nKaranlıkta kendileri yiyormuş gibi kaşık sallayıp misafirlerinin doymasını sağladılar. Sabah olunca bu fedakârlık Haşr Suresi 9. ayetle övülerek kıyamete kadar tüm insanlığa örnek gösterildi.',
+      ders: 'Kendi ihtiyacı varken kardeşini tercih etmek (îsâr), kardeşliğin zirvesidir.',
+      kaynak: 'Haşr Suresi, 9 • Buhârî, Menâkıbü\'l-Ensâr 10',
+      sahne: _SahneTuru.colHilal,
+    ),
+    _HikayeKaydi(
+      id: 'sadaka_tasi_v7',
+      kategori: 'İbretlik',
+      baslik: 'Osmanlı Zarafeti: Sadaka Taşı Geleneği',
+      altBaslik: 'Gizli İnfak • İnsan Onuru',
+      arapcaHat: 'تُؤْتُوهَا الْفُقَرَاءَ فَهُوَ خَيْرٌ لَكُمْ',
+      metin:
+          'Eski İstanbul ve Anadolu mahallelerinde cami avlularının sessiz köşelerinde oyuklu mermer sütunlar bulunurdu. İmkânı olanlar gece vakti bu taşın oyuğuna para bırakır, ihtiyacı olanlar ise yalnızca ihtiyacı kadarını alıp kalanını başka bir muhtaca bırakırdı.\n\nNe veren kibirlenir ne de alan mahcup olurdu. Bu zarif gelenek yüzyıllarca mahalle dayanışmasını yaşattı.',
+      ders: 'En makbul iyilik, insan onurunu koruyarak gizlice yapılandır.',
+      kaynak: 'Osmanlı Vakıf ve Medeniyet Tarihi',
+      sahne: _SahneTuru.colHilal,
+    ),
+    _HikayeKaydi(
+      id: 'kus_evleri_v7',
+      kategori: 'Çocuk Hikayeleri',
+      baslik: 'Taş Duvarlardaki Kuş Sarayları',
+      altBaslik: 'Merhamet Mimarisi • Hayvan Sevgisi',
+      arapcaHat: 'الرَّاحِمُونَ يَرْحَمُهُمُ الرَّحْمَنُ',
+      metin:
+          'Küçük Kerem dedesiyle eski bir caminin avlusunda yürürken güneş gören taş duvarda küçücük pencereli bir ev fark etti. Dedesi gülümseyerek anlattı: "Ecdadımız kışın rüzgârdan ve yağmurdan korunsunlar diye serçeler ve kumrular için duvarlara minik saraylar yapmış evladım."\n\nKerem o gün merhametin sadece insanlara değil, gökyüzündeki küçücük kuşlara bile uzandığını öğrendi.',
+      ders: 'Yaratılana şefkat göstermek, kalbi güzelleştiren en büyük erdemdir.',
+      kaynak: 'Tirmizî, Birr 16',
+      sahne: _SahneTuru.colHilal,
+    ),
   ];
 
   @override
@@ -643,7 +715,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final h = widget.hikaye;
-    const sesHazir = true;
+    const sesHazir = false;
 
     return Scaffold(
       appBar: AppBar(title: Text(h.kategori), centerTitle: true),
@@ -676,7 +748,8 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
           ),
           const SizedBox(height: 14),
 
-          // Sesli Anlatıcı Paneli (Hız, Uyku Zamanlayıcısı, Çevrimdışı İndirme)
+          // Robotik TTS kapatıldı — yalnızca gerçek ses kaydı varsa gösterilir
+          if (h.sesUrl.isNotEmpty)
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
