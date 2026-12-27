@@ -97,6 +97,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'İnsanların değeri soyu veya rengiyle değil, yalnızca takvası ve sabrıyla ölçülür.',
       kaynak: 'Buhârî, Ezân 1 • İbn Hişâm, es-Sîre',
       sahne: _SahneTuru.camiKubbe,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/sahabe_bilal.mp3',
     ),
     _HikayeKaydi(
       id: 'sahabe_hatice',
@@ -109,6 +110,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Zor zamanda hikmetli ve şefkatli bir söz, bir ömre bedel güç verir.',
       kaynak: 'Buhârî, Bed\'ü\'l-Vahy 3 • Müslim, Îmân 252',
       sahne: _SahneTuru.zeytinBahcesi,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/sahabe_hatice.mp3',
     ),
     _HikayeKaydi(
       id: 'ibret_susuz_kopek',
@@ -121,6 +123,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       ders: 'Küçük görülen bir merhamet, Allah katında çok büyük rahmete vesile olabilir.',
       kaynak: 'Buhârî, Müsâkât 9 • Müslim, Selâm 153',
       sahne: _SahneTuru.colHilal,
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/ibret_susuz_kopek.mp3',
     ),
     _HikayeKaydi(
       id: 'ibret_komsu_hakki',
@@ -172,6 +175,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Artık zengin de fakir de, yolcu da yerleşik de o serin sudan dilediğince içebiliyordu. Hz. Osman\'ın bu cömertliği yüzyıllar boyunca bir sadaka-i câriye olarak anıldı ve iyilik yapanın adının asla unutulmayacağını gösterdi.',
       ders: 'İnsanların ihtiyacını gideren hayır işleri, sahibine ömür boyu bereket kazandırır.',
       kaynak: 'Tirmizî, Menâkıb 18',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/hz_osman_comertlik.mp3',
     ),
     _HikayeKaydi(
       id: 'hz_ali_emanet',
@@ -186,6 +190,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Ertesi gün büyük bir cesaret ve sorumlulukla emanet sahiplerini tek tek buldu, her birinin hakkını eksiksiz şekilde teslim etti. Ancak bu görevi tamamladıktan sonra Mekke\'den ayrılıp Medine yoluna düştü.',
       ders: 'Zor zamanlarda bile emanete sahip çıkmak, gerçek mümin olmanın nişanesidir.',
       kaynak: 'İbn Hişâm, es-Sîre',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/hz_ali_emanet.mp3',
     ),
     _HikayeKaydi(
       id: 'hz_salman_hakikat',
@@ -228,6 +233,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Yıllar geçti ve Üveys Peygamberimizi dünya gözüyle göremedi. Fakat anne duası öylesine yüce bir kapı açmıştı ki, Peygamber Efendimiz onun adını anarak sahabelerine "Onu bulduğunuzda kendisinden sizin için dua isteyin" buyurdu. Hakiki büyüklük, uzaklara gitmekte değil, yanı başındaki emanete gönülden sahip çıkmaktaydı.',
       ders: 'Anneye ve babaya yapılan samimi hizmet, Allah katında en yüce ibadetlerdendir.',
       kaynak: 'Müslim, Fezâilü\'s-Sahâbe 225',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/veysel_karani_anne.mp3',
     ),
     _HikayeKaydi(
       id: 'yunus_emre_dogru_odun',
@@ -242,6 +248,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
           'Yunus yüzünde dingin bir tebessümle toprağa bakıp cevap verdi: "Doğrudur kardeşlerim... Dağda eğri odun çoktur. Lâkin ben bildim ki bu kapıya, bu gönül ocağına eğri olan hiçbir şey yakışmaz."',
       ders: 'İşini dürüstçe ve özenle yapmak, insanın gönlünü de doğrultur.',
       kaynak: 'Anadolu İrfan Geleneği',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/yunus_emre_dogru_odun.mp3',
     ),
     _HikayeKaydi(
       id: 'paylasilan_ekmek',

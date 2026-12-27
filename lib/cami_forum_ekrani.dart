@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
@@ -442,6 +443,40 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             const Text(
               'Mesaja Görsel Ekle',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE5C158),
+                foregroundColor: const Color(0xFF071A15),
+              ),
+              onPressed: () async {
+                try {
+                  final picked = await ImagePicker().pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 480,
+                    imageQuality: 55,
+                  );
+                  if (picked != null) {
+                    final bytes = await picked.readAsBytes();
+                    if (bytes.length <= 180000) {
+                      final b64 = base64Encode(bytes);
+                      if (ctx.mounted) Navigator.pop(ctx, 'b64:$b64');
+                    } else if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Fotoğraf boyutu çok büyük, daha küçük bir görsel seçin.'),
+                        ),
+                      );
+                    }
+                  }
+                } catch (_) {}
+              },
+              icon: const Icon(Icons.photo_library_rounded, size: 18),
+              label: const Text(
+                'Telefon Galerisinden Fotoğraf Seç',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -2207,7 +2242,15 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     Widget? gorsel;
     if (match != null) {
       final tag = match.group(1)!.trim();
-      if (tag == 'kabe' || tag == 'medine' || tag == 'cami') {
+      if (tag.startsWith('b64:')) {
+        try {
+          final bytes = base64Decode(tag.substring(4));
+          gorsel = ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, height: 170, width: double.infinity, fit: BoxFit.cover),
+          );
+        } catch (_) {}
+      } else if (tag == 'kabe' || tag == 'medine' || tag == 'cami') {
         final asset = tag == 'kabe'
             ? 'assets/kabe_banner.jpg'
             : (tag == 'medine' ? 'assets/medine_banner.jpg' : 'assets/cami_banner.jpg');

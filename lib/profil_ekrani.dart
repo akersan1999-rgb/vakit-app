@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_canli_servisi.dart';
 import 'hata_rapor_servisi.dart';
@@ -254,6 +257,25 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                     spacing: 8,
                                     children: [
                                       ActionChip(
+                                        avatar: const Icon(Icons.photo_library_rounded, size: 16),
+                                        label: const Text('Galeriden Seç'),
+                                        onPressed: () async {
+                                          try {
+                                            final picked = await ImagePicker().pickImage(
+                                              source: ImageSource.gallery,
+                                              maxWidth: 512,
+                                              imageQuality: 78,
+                                            );
+                                            if (picked != null) {
+                                              final dir = await getApplicationDocumentsDirectory();
+                                              final hedef = File('${dir.path}/profil_avatar.jpg');
+                                              await File(picked.path).copy(hedef.path);
+                                              if (ctx.mounted) Navigator.pop(ctx, 'file:${hedef.path}');
+                                            }
+                                          } catch (_) {}
+                                        },
+                                      ),
+                                      ActionChip(
                                         label: const Text('Harf Avatar'),
                                         onPressed: () => Navigator.pop(ctx, ''),
                                       ),
@@ -429,7 +451,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   ),
                 ),
                 subtitle: const Text(
-                  'Bildirimler, Cami Forumu, Şikayetler ve Üye Yetkileri',
+                  _rol == 'bas_yonetici' ? 'Tüm Sistem, Bildirimler, Forum & Yetkiler' : 'Cemaat Üye Onayı & Forum Moderasyonu',
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 trailing: const Icon(
