@@ -184,7 +184,7 @@ class HataRaporServisi {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'Sürüm: v${GuncellemeServisi.mevcutSurum} (Build ${GuncellemeServisi.mevcutBuild}) • Teknik kayıt: ${loglar.length} adet',
+                    'Sürüm: v${GuncellemeServisi.mevcutSurum} (Build ${GuncellemeServisi.mevcutBuild}) • Teknik kayıt: ${loglar.length} adet\nResmi İletişim: aspardeveloper@gmail.com',
                     style: Theme.of(ctx).textTheme.labelSmall,
                   ),
                 ),

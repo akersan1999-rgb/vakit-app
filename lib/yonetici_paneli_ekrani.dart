@@ -19,6 +19,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   String _bildirimFiltre = 'Tümü';
   bool _baglaniyor = true;
   bool _yetkili = false;
+  String _benimRol = 'cemaat';
   bool _girisYapiliyor = false;
   String? _girisHatasi;
   final TextEditingController _epostaCtrl = TextEditingController();
@@ -27,16 +28,24 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
     _hazirla();
   }
 
   Future<void> _hazirla() async {
     await FirebaseCanliServisi.baslat();
     final user = FirebaseAuth.instance.currentUser;
+    bool izinli = false;
+    String rol = 'cemaat';
+    if (user != null && !user.isAnonymous && (user.email?.isNotEmpty ?? false)) {
+      final profil = await FirebaseCanliServisi.kullaniciProfiliGetir();
+      rol = (profil?['rol'] ?? (FirebaseCanliServisi.kurucuMu(user.email) ? 'bas_yonetici' : 'cemaat')).toString();
+      izinli = rol == 'bas_yonetici' || rol == 'yonetici';
+    }
     if (mounted) {
       setState(() {
-        _yetkili = user != null && !user.isAnonymous && (user.email?.isNotEmpty ?? false);
+        _yetkili = izinli;
+        _benimRol = rol;
         _baglaniyor = false;
       });
     }
@@ -58,10 +67,20 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         email: eposta,
         password: sifre,
       );
+      final profil = await FirebaseCanliServisi.kullaniciProfiliGetir();
+      final rol = (profil?['rol'] ??
+              (FirebaseCanliServisi.kurucuMu(eposta) ? 'bas_yonetici' : 'cemaat'))
+          .toString();
+      final izinli = rol == 'bas_yonetici' || rol == 'yonetici';
       if (mounted) {
         setState(() {
-          _yetkili = true;
+          _yetkili = izinli;
+          _benimRol = rol;
           _girisYapiliyor = false;
+          if (!izinli) {
+            _girisHatasi =
+                'Bu hesap yönetici yetkisine sahip değil. Yalnızca Baş Yönetici ve yetkilendirdiği alt yöneticiler girebilir.';
+          }
         });
       }
     } catch (_) {
@@ -131,9 +150,10 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         bottom: !_yetkili ? null : TabBar(
           controller: _tabCtrl,
           tabs: const [
-            Tab(icon: Icon(Icons.bug_report_rounded, size: 19), text: 'Bildirimler'),
-            Tab(icon: Icon(Icons.forum_rounded, size: 19), text: 'Cami Forumu'),
-            Tab(icon: Icon(Icons.flag_rounded, size: 19), text: 'Şikayetler'),
+            Tab(icon: Icon(Icons.bug_report_rounded, size: 18), text: 'Bildirim'),
+            Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
+            Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
+            Tab(icon: Icon(Icons.admin_panel_settings_rounded, size: 18), text: 'Üyeler'),
           ],
         ),
       ),
@@ -149,6 +169,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                     _geriBildirimlerSekmesi(cs, isDark),
                     _forumMesajlariSekmesi(cs, isDark),
                     _sikayetlerSekmesi(cs, isDark),
+                    _uyelerVeYetkilerSekmesi(cs, isDark),
                   ],
                 ),
     );
@@ -777,6 +798,253 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _uyelerVeYetkilerSekmesi(ColorScheme cs, bool isDark) {
+    final basYonetici = _benimRol == 'bas_yonetici';
+    final benimUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: FirebaseCanliServisi.tumKullanicilarAkisi(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final uyeler = snap.data ?? [];
+        if (uyeler.isEmpty) {
+          return _bosDurum(
+            Icons.people_outline_rounded,
+            'Henüz kayıtlı forum üyesi yok',
+            'Kullanıcılar Cami Forumu üzerinden üye oldukça burada listelenir; yazma izni, susturma ve yönetici yetkisini buradan verebilirsiniz.',
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(14),
+          itemCount: uyeler.length + 1,
+          itemBuilder: (context, idx) {
+            if (idx == 0) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  basYonetici
+                      ? 'Baş Yönetici olarak giriş yaptınız. Tüm üyeleri görebilir, yazma izni verebilir, susturabilir, Alt Yönetici atayabilir veya Baş Yöneticiliği devredebilirsiniz.'
+                      : 'Alt Yönetici olarak giriş yaptınız. Cemaat üyelerine yazma izni verebilir ve kural ihlallerinde susturma uygulayabilirsiniz.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+              );
+            }
+            final u = uyeler[idx - 1];
+            final uid = (u['uid'] ?? '').toString();
+            final ad = (u['kullaniciAdi'] ?? 'Üye').toString();
+            final eposta = (u['eposta'] ?? '').toString();
+            final cinsiyet = (u['cinsiyet'] ?? 'erkek').toString();
+            final rol = (u['rol'] ?? 'cemaat').toString();
+            final yazma = u['yazmaIzni'] == true;
+            final susturuldu = u['susturuldu'] == true;
+            final kendim = uid == benimUid;
+            final hedefBas = rol == 'bas_yonetici';
+
+            final rolEtiketi = rol == 'bas_yonetici'
+                ? 'BAŞ YÖNETİCİ'
+                : (rol == 'yonetici' ? 'ALT YÖNETİCİ' : 'CEMAAT');
+            final rolRenk = rol == 'bas_yonetici'
+                ? const Color(0xFFB45309)
+                : (rol == 'yonetici'
+                    ? const Color(0xFF047857)
+                    : cs.onSurfaceVariant);
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF152420) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: susturuldu
+                      ? Colors.red.withValues(alpha: 0.45)
+                      : cs.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: rolRenk.withValues(alpha: 0.16),
+                        child: Icon(
+                          cinsiyet == 'hanim'
+                              ? Icons.woman_rounded
+                              : Icons.man_rounded,
+                          color: rolRenk,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$ad${kendim ? " (Siz)" : ""}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            Text(
+                              '$eposta • ${cinsiyet == "hanim" ? "Hanımlar Bölümü" : "Erkekler Bölümü"}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: rolRenk.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          rolEtiketi,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: rolRenk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (!hedefBas && !kendim)
+                        ActionChip(
+                          avatar: Icon(
+                            yazma ? Icons.check_circle_rounded : Icons.edit_off_rounded,
+                            size: 16,
+                            color: yazma ? const Color(0xFF16A34A) : Colors.orange,
+                          ),
+                          label: Text(
+                            yazma ? 'Yazma İzni: AÇIK' : 'Yazma İzni Ver',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () async {
+                            await FirebaseCanliServisi.kullaniciYetkiGuncelle(
+                              uid: uid,
+                              yazmaIzni: !yazma,
+                            );
+                          },
+                        ),
+                      if (!hedefBas && !kendim)
+                        ActionChip(
+                          avatar: Icon(
+                            susturuldu
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            size: 16,
+                            color: susturuldu ? Colors.red : cs.primary,
+                          ),
+                          label: Text(
+                            susturuldu ? 'Susturmayı Kaldır' : 'Sustur',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () async {
+                            await FirebaseCanliServisi.kullaniciYetkiGuncelle(
+                              uid: uid,
+                              susturuldu: !susturuldu,
+                            );
+                          },
+                        ),
+                      if (basYonetici && !hedefBas && !kendim)
+                        ActionChip(
+                          avatar: Icon(
+                            rol == 'yonetici'
+                                ? Icons.remove_moderator_rounded
+                                : Icons.add_moderator_rounded,
+                            size: 16,
+                            color: cs.primary,
+                          ),
+                          label: Text(
+                            rol == 'yonetici' ? 'Yetkiyi Al' : 'Alt Yönetici Yap',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () async {
+                            final yeniRol =
+                                rol == 'yonetici' ? 'cemaat' : 'yonetici';
+                            await FirebaseCanliServisi.kullaniciYetkiGuncelle(
+                              uid: uid,
+                              rol: yeniRol,
+                              yazmaIzni: yeniRol == 'yonetici' ? true : yazma,
+                            );
+                          },
+                        ),
+                      if (basYonetici && !hedefBas && !kendim)
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 16,
+                            color: Color(0xFFB45309),
+                          ),
+                          label: const Text(
+                            'Baş Yöneticiliği Devret',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () async {
+                            final onay = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                title: const Text('Baş Yöneticilik Devri'),
+                                content: Text(
+                                  '$ad ($eposta) kullanıcısını yeni Baş Yönetici yapmak istediğinize emin misiniz? Sizin rolünüz Alt Yönetici olacaktır.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dCtx, false),
+                                    child: const Text('Vazgeç'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(dCtx, true),
+                                    child: const Text('Devret'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (onay == true) {
+                              await FirebaseCanliServisi.basYoneticilikDevret(
+                                hedefUid: uid,
+                              );
+                              await _hazirla();
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

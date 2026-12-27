@@ -670,7 +670,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
     final cs = Theme.of(context).colorScheme;
     final kategoriler = [
       'Tümü',
-      'Favoriler',
+      'Sesli Dualar', 'Favoriler',
       'Namaz',
       'Sabah-Akşam',
       'Şifa & Huzur',
@@ -704,17 +704,44 @@ class _DualarEkraniState extends State<DualarEkrani> {
     ];
     final q = _arama.trim().toLowerCase();
     final filtreliDualar = tumDualar.where((d) {
+      final sesliMi = DuaSesServisi.gercekHocaSesiVarMi(
+        id: d.id,
+        baslik: d.baslik,
+        arapca: d.arapca,
+        sesUrl: d.sesUrl,
+      );
       final katUygun = _seciliKategori == 'Tümü'
           ? true
-          : (_seciliKategori == 'Favoriler'
-              ? _favoriler.contains(d.id)
-              : d.kategori == _seciliKategori);
+          : (_seciliKategori == 'Sesli Dualar'
+              ? sesliMi
+              : (_seciliKategori == 'Favoriler'
+                  ? _favoriler.contains(d.id)
+                  : d.kategori == _seciliKategori));
       if (!katUygun) return false;
       if (q.isEmpty) return true;
       return d.baslik.toLowerCase().contains(q) ||
           d.anlam.toLowerCase().contains(q) ||
           d.okunus.toLowerCase().contains(q);
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final sa = DuaSesServisi.gercekHocaSesiVarMi(
+          id: a.id,
+          baslik: a.baslik,
+          arapca: a.arapca,
+          sesUrl: a.sesUrl,
+        )
+            ? 0
+            : 1;
+        final sb = DuaSesServisi.gercekHocaSesiVarMi(
+          id: b.id,
+          baslik: b.baslik,
+          arapca: b.arapca,
+          sesUrl: b.sesUrl,
+        )
+            ? 0
+            : 1;
+        return sa.compareTo(sb);
+      });
 
     final (zAd, hedef) = _zikirler[_seciliZikir.clamp(0, _zikirler.length - 1)];
     final ilerleme = ((_sayac % hedef) / hedef).clamp(0.0, 1.0);

@@ -1740,18 +1740,18 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                     )
                   : _mod == OkumaModu.sadeceArapca
                       ? AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 340),
+                          duration: const Duration(milliseconds: 240),
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeInCubic,
                           transitionBuilder: (child, animation) {
-                            final angle = (1.0 - animation.value) * 0.42;
-                            return Transform(
-                              alignment: Alignment.centerRight,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0012)
-                                ..rotateY(angle),
-                              child: FadeTransition(
-                                opacity: animation,
+                            final slide = Tween<Offset>(
+                              begin: const Offset(0.06, 0),
+                              end: Offset.zero,
+                            ).animate(animation);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: slide,
                                 child: child,
                               ),
                             );

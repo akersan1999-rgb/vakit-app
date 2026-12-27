@@ -830,7 +830,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 ),
                 SizedBox(height: 10),
                 Text(
-                  'Kurucu ve Düzenleyen: Aspar',
+                  'Kurucu ve Düzenleyen: Aspar • İletişim: aspardeveloper@gmail.com',
                   style: TextStyle(
                     color: Color(0xFFE8D5A3),
                     fontWeight: FontWeight.w600,

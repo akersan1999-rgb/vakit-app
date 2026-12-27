@@ -111,6 +111,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   String _seciliKanal = 'Mahalle Sohbeti';
   String _seciliBolum = 'erkek'; // 'erkek' | 'hanim' (tamamen ayrı odalar)
   String _kullaniciAdi = '';
+  String? _kilitliCinsiyet; // Kayıtta seçilen cinsiyet — sonradan değiştirilemez!
+  String _kullaniciRol = 'cemaat'; // 'bas_yonetici' | 'yonetici' | 'cemaat'
+  bool _yazmaIzni = false; // Cemaat varsayılan olarak sadece görüntüleyebilir!
+  bool _susturuldu = false;
+  StreamSubscription<Map<String, dynamic>?>? _profilSub;
   int _ihlalSayisi = 0;
   int _yasakBitisMs = 0;
   late String _seciliCami;
@@ -136,6 +141,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   @override
   void dispose() {
     _bulutSub?.cancel();
+    _profilSub?.cancel();
     _mesajCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -223,6 +229,29 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         ),
       ];
 
+
+  void _profilDinle() {
+    _profilSub?.cancel();
+    _profilSub = FirebaseCanliServisi.kullaniciProfiliAkisi().listen((p) {
+      if (!mounted || p == null) return;
+      final cinsiyet = (p['cinsiyet'] ?? 'erkek').toString();
+      final rol = (p['rol'] ?? 'cemaat').toString();
+      final yazma = p['yazmaIzni'] == true || rol == 'bas_yonetici' || rol == 'yonetici';
+      final sustur = p['susturuldu'] == true;
+      final ad = (p['kullaniciAdi'] ?? '').toString();
+      final bolumDegisti = _seciliBolum != cinsiyet;
+      setState(() {
+        _kilitliCinsiyet = cinsiyet;
+        _kullaniciRol = rol;
+        _yazmaIzni = yazma;
+        _susturuldu = sustur;
+        if (ad.isNotEmpty) _kullaniciAdi = ad;
+        _seciliBolum = cinsiyet;
+        if (bolumDegisti) _mesajlar = [];
+      });
+      if (bolumDegisti) _bulutDinle();
+    });
+  }
 
   void _bulutDinle() {
     _bulutSub?.cancel();
@@ -408,9 +437,34 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
   }
 
-  bool get _forumYazabilir =>
-      FirebaseCanliServisi.dogrulanmisKullanici &&
-      _kullaniciAdi.trim().length >= 3;
+  bool get _forumYazabilir {
+    if (!FirebaseCanliServisi.dogrulanmisKullanici) return false;
+    if (_kullaniciAdi.trim().length < 3) return false;
+    if (_susturuldu) return false;
+    if (!_yazmaIzni && _kullaniciRol != 'bas_yonetici' && _kullaniciRol != 'yonetici') {
+      return false;
+    }
+    if (_kilitliCinsiyet != null && _kilitliCinsiyet != _seciliBolum) {
+      return false;
+    }
+    return true;
+  }
+
+  String get _kilitAciklamasi {
+    if (!FirebaseCanliServisi.dogrulanmisKullanici || _kullaniciAdi.trim().length < 3) {
+      return 'Yalnızca Görüntüleme Modu • Üye olup e-postanızı doğrulayın.';
+    }
+    if (_susturuldu) {
+      return 'Yönetici tarafından susturuldunuz (Yalnızca Görüntüleme).';
+    }
+    if (!_yazmaIzni && _kullaniciRol == 'cemaat') {
+      return 'Üyeliğiniz doğrulandı • Yönetici yazma izni verene kadar yalnızca görüntüleyebilirsiniz.';
+    }
+    if (_kilitliCinsiyet != null && _kilitliCinsiyet != _seciliBolum) {
+      return 'Kayıtlı bölümünüz dışındaki odalara mesaj yazılamaz.';
+    }
+    return '';
+  }
 
   Future<void> _uyelikDogrulamaSheetAc() async {
     final adCtrl = TextEditingController(text: _kullaniciAdi);
@@ -421,6 +475,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     bool sozlesmeOnay = _kvkkOnayli;
     bool kayitModu = true;
     bool islemde = false;
+    String secilenCinsiyet = _kilitliCinsiyet ?? _seciliBolum;
     String? durumMesaji;
 
     await showModalBottomSheet<void>(
@@ -548,6 +603,31 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         setModalState(() => kayitModu = v.first),
                   ),
                   const SizedBox(height: 12),
+                  if (kayitModu && _kilitliCinsiyet == null) ...[
+                    const Text(
+                      'Bölüm / Cinsiyet Seçimi (Kayıttan sonra kilitlenir):',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(
+                          value: 'erkek',
+                          icon: Icon(Icons.man_rounded, size: 18),
+                          label: Text('Erkek'),
+                        ),
+                        ButtonSegment(
+                          value: 'hanim',
+                          icon: Icon(Icons.woman_rounded, size: 18),
+                          label: Text('Hanım'),
+                        ),
+                      ],
+                      selected: {secilenCinsiyet},
+                      onSelectionChanged: (v) =>
+                          setModalState(() => secilenCinsiyet = v.first),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   TextField(
                     controller: adCtrl,
                     decoration: const InputDecoration(
@@ -663,12 +743,36 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                   password: sifre,
                                 );
                               }
+                              final profil = await FirebaseCanliServisi
+                                  .kullaniciProfiliKaydet(
+                                kullaniciAdi: ad,
+                                cinsiyet: secilenCinsiyet,
+                              );
                               final prefs =
                                   await SharedPreferences.getInstance();
                               await prefs.setString(
                                   'cami_forum_kullanici_adi_v1', ad);
                               await prefs.setBool(
                                   'cami_forum_kvkk_v1', true);
+                              if (profil != null) {
+                                final kCinsiyet =
+                                    (profil['cinsiyet'] ?? secilenCinsiyet)
+                                        .toString();
+                                await prefs.setString(
+                                    'cami_forum_bolum_v1', kCinsiyet);
+                                if (mounted) {
+                                  setState(() {
+                                    _kilitliCinsiyet = kCinsiyet;
+                                    _seciliBolum = kCinsiyet;
+                                    _kullaniciRol =
+                                        (profil['rol'] ?? 'cemaat').toString();
+                                    _yazmaIzni = profil['yazmaIzni'] == true;
+                                    _susturuldu = profil['susturuldu'] == true;
+                                  });
+                                  _profilDinle();
+                                  _bulutDinle();
+                                }
+                              }
                               if (mounted) {
                                 setState(() {
                                   _kullaniciAdi = ad;
@@ -1200,31 +1304,68 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             color: cs.surfaceContainerLowest,
             child: Column(
               children: [
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 'erkek',
-                      icon: Icon(Icons.man_rounded, size: 18),
-                      label: Text('Erkekler Bölümü'),
+                if (_kilitliCinsiyet != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                    ButtonSegment(
-                      value: 'hanim',
-                      icon: Icon(Icons.woman_rounded, size: 18),
-                      label: Text('Hanımlar Bölümü'),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ],
-                  selected: {_seciliBolum},
-                  onSelectionChanged: (v) async {
-                    final yeniBolum = v.first;
-                    setState(() {
-                      _seciliBolum = yeniBolum;
-                      _mesajlar = [];
-                    });
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setString('cami_forum_bolum_v1', yeniBolum);
-                    _bulutDinle();
-                  },
-                ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _kilitliCinsiyet == 'hanim'
+                              ? Icons.woman_rounded
+                              : Icons.man_rounded,
+                          size: 20,
+                          color: cs.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _kilitliCinsiyet == 'hanim'
+                                ? 'Hanımlar Bölümü (Kilitli) • ${_kullaniciRol == "bas_yonetici" ? "Baş Yönetici" : (_kullaniciRol == "yonetici" ? "Yetkili Yönetici" : (_yazmaIzni ? "Onaylı Üye" : "Sadece Görüntüleme"))}'
+                                : 'Erkekler Bölümü (Kilitli) • ${_kullaniciRol == "bas_yonetici" ? "Baş Yönetici" : (_kullaniciRol == "yonetici" ? "Yetkili Yönetici" : (_yazmaIzni ? "Onaylı Üye" : "Sadece Görüntüleme"))}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 'erkek',
+                        icon: Icon(Icons.man_rounded, size: 18),
+                        label: Text('Erkekler Bölümü'),
+                      ),
+                      ButtonSegment(
+                        value: 'hanim',
+                        icon: Icon(Icons.woman_rounded, size: 18),
+                        label: Text('Hanımlar Bölümü'),
+                      ),
+                    ],
+                    selected: {_seciliBolum},
+                    onSelectionChanged: (v) async {
+                      final yeniBolum = v.first;
+                      setState(() {
+                        _seciliBolum = yeniBolum;
+                        _mesajlar = [];
+                      });
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('cami_forum_bolum_v1', yeniBolum);
+                      _bulutDinle();
+                    },
+                  ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -1402,7 +1543,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Yalnızca Okuma Modu • Mesaj yazmak için e-posta doğrulaması gerekir.',
+                            _kilitAciklamasi,
                             style: TextStyle(
                               fontSize: 12,
                               color: cs.onSurfaceVariant,

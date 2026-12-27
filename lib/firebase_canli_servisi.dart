@@ -277,4 +277,158 @@ class FirebaseCanliServisi {
       return false;
     }
   }
+
+  /// Kurucu / Baş Yönetici e-postaları (ilk yetkilendirme ve devir desteği)
+  static const Set<String> _kurucuEpostalar = {
+    'akersan1999@gmail.com',
+    'aspardeveloper@gmail.com',
+  };
+
+  static bool kurucuMu(String? eposta) {
+    if (eposta == null) return false;
+    return _kurucuEpostalar.contains(eposta.trim().toLowerCase());
+  }
+
+  /// Yeni kayıt veya giriş sonrası kullanıcının Firestore `kullanicilar/{uid}` profilini oluşturur.
+  /// Mevcut bir kayıtta kilitli `cinsiyet`, `rol`, `yazmaIzni` ve `susturuldu` alanlarını ASLA ezmez!
+  static Future<Map<String, dynamic>?> kullaniciProfiliKaydet({
+    required String kullaniciAdi,
+    required String cinsiyet,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return null;
+      final ref =
+          FirebaseFirestore.instance.collection('kullanicilar').doc(u.uid);
+      final snap = await ref.get();
+      final temizCinsiyet = cinsiyet == 'hanim' ? 'hanim' : 'erkek';
+      final eposta = (u.email ?? '').trim().toLowerCase();
+
+      if (snap.exists && snap.data() != null) {
+        final mevcut = snap.data()!;
+        // Sadece kullanıcı adı boşsa veya güncellenmişse adını yaz, cinsiyet/rol/yetki kilitli kalır.
+        await ref.update({
+          if (kullaniciAdi.trim().isNotEmpty) 'kullaniciAdi': kullaniciAdi.trim(),
+          'sonGirisMs': DateTime.now().millisecondsSinceEpoch,
+        });
+        return {'uid': u.uid, ...mevcut};
+      }
+
+      final kurucu = kurucuMu(eposta);
+      final yeni = <String, dynamic>{
+        'uid': u.uid,
+        'kullaniciAdi': kullaniciAdi.trim().isEmpty ? 'Üye' : kullaniciAdi.trim(),
+        'eposta': eposta,
+        'cinsiyet': temizCinsiyet,
+        'rol': kurucu ? 'bas_yonetici' : 'cemaat',
+        'yazmaIzni': kurucu, // Cemaat üyeleri yönetici onayı olmadan ASLA yazamaz!
+        'susturuldu': false,
+        'kayitMs': DateTime.now().millisecondsSinceEpoch,
+        'sonGirisMs': DateTime.now().millisecondsSinceEpoch,
+      };
+      await ref.set(yeni);
+      return yeni;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Mevcut kullanıcının profilini tek seferlik okur (kurucu ise otomatik oluşturur).
+  static Future<Map<String, dynamic>?> kullaniciProfiliGetir() async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return null;
+      final ref =
+          FirebaseFirestore.instance.collection('kullanicilar').doc(u.uid);
+      final snap = await ref.get();
+      if (snap.exists && snap.data() != null) {
+        return {'uid': u.uid, ...snap.data()!};
+      }
+      final eposta = (u.email ?? '').trim().toLowerCase();
+      if (kurucuMu(eposta)) {
+        return await kullaniciProfiliKaydet(
+          kullaniciAdi: 'Aspar',
+          cinsiyet: 'erkek',
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Mevcut kullanıcının canlı profil & yetki akışı.
+  static Stream<Map<String, dynamic>?> kullaniciProfiliAkisi() {
+    if (!hazir) return const Stream.empty();
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('kullanicilar')
+        .doc(u.uid)
+        .snapshots()
+        .map((d) => d.exists && d.data() != null ? {'uid': d.id, ...d.data()!} : null);
+  }
+
+  /// Yönetici Paneli için tüm kayıtlı üyelerin canlı listesi.
+  static Stream<List<Map<String, dynamic>>> tumKullanicilarAkisi() {
+    if (!hazir) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('kullanicilar')
+        .orderBy('kayitMs', descending: true)
+        .limit(200)
+        .snapshots()
+        .map(
+          (snap) => snap.docs.map((d) => {'uid': d.id, ...d.data()}).toList(),
+        );
+  }
+
+  /// Baş Yönetici veya Alt Yönetici tarafından üyenin yazma izni, susturma veya rolünü günceller.
+  static Future<bool> kullaniciYetkiGuncelle({
+    required String uid,
+    String? rol,
+    bool? yazmaIzni,
+    bool? susturuldu,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return false;
+      final data = <String, dynamic>{};
+      if (rol != null) data['rol'] = rol;
+      if (yazmaIzni != null) data['yazmaIzni'] = yazmaIzni;
+      if (susturuldu != null) data['susturuldu'] = susturuldu;
+      if (data.isEmpty) return true;
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(uid)
+          .update(data);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Baş Yöneticilik yetkisini seçilen kullanıcıya devreder (eski Baş Yönetici Alt Yönetici olur).
+  static Future<bool> basYoneticilikDevret({required String hedefUid}) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.uid == hedefUid) return false;
+      final batch = FirebaseFirestore.instance.batch();
+      final col = FirebaseFirestore.instance.collection('kullanicilar');
+      batch.update(col.doc(hedefUid), {
+        'rol': 'bas_yonetici',
+        'yazmaIzni': true,
+        'susturuldu': false,
+      });
+      batch.update(col.doc(u.uid), {
+        'rol': 'yonetici',
+      });
+      await batch.commit();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
