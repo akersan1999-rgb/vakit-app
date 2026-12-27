@@ -19,6 +19,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   bool _baglaniyor = true;
   bool _yetkili = false;
   String _benimRol = 'cemaat';
+  String _yetkiliCami = '';
   bool _girisYapiliyor = false;
   String? _girisHatasi;
   final TextEditingController _epostaCtrl = TextEditingController();
@@ -38,6 +39,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     if (user != null && !user.isAnonymous && (user.email?.isNotEmpty ?? false)) {
       final profil = await FirebaseCanliServisi.kullaniciProfiliGetir();
       rol = (profil?['rol'] ?? (FirebaseCanliServisi.kurucuMu(user.email) ? 'bas_yonetici' : 'cemaat')).toString();
+      _yetkiliCami = (profil?['yetkiliCami'] ?? '').toString().trim();
       izinli = rol == 'bas_yonetici' || rol == 'yonetici';
     }
     if (mounted) {
@@ -84,7 +86,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     } catch (_) {
       if (mounted) {
         setState(() {
-          _girisHatasi = 'Giriş başarısız. Firebase Console Authentication bölümündeki yönetici bilgilerini kontrol edin.';
+          _girisHatasi = FirebaseCanliServisi.turkceHata(e);
           _girisYapiliyor = false;
         });
       }
@@ -948,9 +950,14 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         final tumUyeler = snap.data ?? [];
         final uyeler = basYonetici
             ? tumUyeler
-            : tumUyeler
-                .where((k) => (k['rol'] ?? 'cemaat').toString() == 'cemaat')
-                .toList();
+            : tumUyeler.where((k) {
+                if ((k['rol'] ?? 'cemaat').toString() != 'cemaat') return false;
+                if (_yetkiliCami.isEmpty) return false;
+                final camiler = (k['katilinanCamiler'] is List)
+                    ? (k['katilinanCamiler'] as List).map((e) => e.toString().toLowerCase()).toList()
+                    : <String>[];
+                return camiler.contains(_yetkiliCami.toLowerCase());
+              }).toList();
         if (uyeler.isEmpty) {
           return _bosDurum(
             Icons.people_outline_rounded,
@@ -973,7 +980,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 child: Text(
                   basYonetici
                       ? 'Baş Yönetici olarak giriş yaptınız. Tüm üyeleri görebilir, yazma izni verebilir, susturabilir, Alt Yönetici atayabilir veya Baş Yöneticiliği devredebilirsiniz.'
-                      : 'Alt Yönetici olarak giriş yaptınız. Üyelere yazma izni verebilir ve kural ihlallerinde susturma uygulayabilirsiniz.',
+                      : (_yetkiliCami.isEmpty ? 'Alt Yönetici olarak giriş yaptınız. Baş Yönetici size bir cami atadığında yalnızca o caminin üyelerini ve mesajlarını yönetebilirsiniz.' : 'Yetkili Cami: $_yetkiliCami • Yalnızca bu camiye başvuran üyeleri onaylayabilir ve mesajlarını yönetebilirsiniz.'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

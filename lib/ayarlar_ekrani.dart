@@ -214,7 +214,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             const SizedBox(height: 6),
             Text(
               'Şifreleriniz APK içinde değil, kendi Cloudflare Worker sunucunuzda saklanır. Boş bırakılırsa çevrimdışı Türkiye hesaplaması kullanılır.'
-              '\${sonGunc.isNotEmpty ? "\nSon güncelleme: \$sonGunc" : ""}',
+              '${sonGunc.isNotEmpty ? "\nSon güncelleme: $sonGunc" : ""}',
               style: Theme.of(ctx).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -384,7 +384,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ListTile(
             dense: true,
             leading: Icon(Icons.phone_android_rounded),
-            title: Text('Samsung (One UI)'),
+            title: Text('One UI / Android Pil Ayarları'),
             subtitle: Text('Ayarlar > Uygulamalar > Huzur Vakti > Pil > "Kısıtlanmamış" seçin. Cihaz Bakımı > Uyuyan Uygulamalar listesinde olmadığından emin olun.'),
           ),
           ListTile(
@@ -675,7 +675,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.battery_saver),
-                  title: const Text('Pil Kısıtlaması Rehberi (Samsung, Xiaomi...)'),
+                  title: const Text('Pil Kısıtlaması Rehberi (Arka Plan İzni)'),
                   subtitle: const Text(
                     'Telefon yeniden başlatılınca ve arka planda bildirimlerin gecikmemesi için',
                   ),
@@ -733,7 +733,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             color: cs.surfaceContainerHighest,
             child: ListTile(
               leading: const Icon(Icons.watch_rounded),
-              title: const Text('Samsung Galaxy Watch & Saat Modu'),
+              title: const Text('Wear OS Akıllı Saat & Saat Modu'),
               subtitle: const Text(
                 'Wear OS saat APK indir, bildirim eşleme ve gece başucu AMOLED kadranı',
               ),

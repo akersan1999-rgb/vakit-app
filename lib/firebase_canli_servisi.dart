@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Huzur Vakti canlı Firebase servisi (Cami Forumu + Geri Bildirim / Hata Raporları + Yönetici Paneli).
 /// Tüm veriler Firebase Console -> Firestore Database üzerinden ve uygulama içi Yönetici Paneli'nden canlı izlenir:
@@ -165,13 +166,16 @@ class FirebaseCanliServisi {
         );
   }
 
-  /// Cami Forumu mesajını doğrudan Firestore'a yazar.
+  /// Cami Forumu mesajını doğrudan Firestore'a yazar (yanıt ve rol bilgisi dahil).
   static Future<bool> camiMesajiGonder({
     required String camiAdi,
     required String yazarAd,
     required String metin,
     String kategori = 'Sohbet',
     String bolum = 'genel',
+    String yazarRol = 'Üye',
+    String? yanitYazar,
+    String? yanitOzet,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -188,11 +192,52 @@ class FirebaseCanliServisi {
         'bolum': temizBolum,
         'yazarUid': uid,
         'yazarAd': yazarAd,
+        'yazarRol': yazarRol,
         'metin': metin,
         'kategori': kategori,
+        if (yanitYazar != null && yanitYazar.isNotEmpty) 'yanitYazar': yanitYazar,
+        if (yanitOzet != null && yanitOzet.isNotEmpty) 'yanitOzet': yanitOzet,
+        'duzenlendi': false,
+        'sabitlendi': false,
         'durum': 'yayinda',
         'istemciMs': DateTime.now().millisecondsSinceEpoch,
         'tarih': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Kullanıcının kendi mesajını düzenler ve `duzenlendi: true` olarak işaretler.
+  static Future<bool> mesajDuzenle({
+    required String docYol,
+    required String yeniMetin,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir || docYol.isEmpty || yeniMetin.trim().isEmpty) return false;
+      await FirebaseFirestore.instance.doc(docYol).update({
+        'metin': yeniMetin.trim(),
+        'duzenlendi': true,
+        'duzenlenmeMs': DateTime.now().millisecondsSinceEpoch,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Yönetici tarafından önemli mesajı kanalın üstüne sabitler veya sabitlemeyi kaldırır.
+  static Future<bool> mesajSabitle({
+    required String docYol,
+    required bool sabitlendi,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir || docYol.isEmpty) return false;
+      await FirebaseFirestore.instance.doc(docYol).update({
+        'sabitlendi': sabitlendi,
       });
       return true;
     } catch (_) {
@@ -290,6 +335,64 @@ class FirebaseCanliServisi {
 
   /// Yeni kayıt veya giriş sonrası kullanıcının Firestore `kullanicilar/{uid}` profilini oluşturur.
   /// Mevcut bir kayıtta kilitli `cinsiyet`, `rol`, `yazmaIzni` ve `susturuldu` alanlarını ASLA ezmez!
+  /// Tüm Firebase ve ağ hatalarını kullanıcıya anlaşılır Türkçe mesaja çevirir.
+  static String turkceHata(Object e) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'invalid-email':
+          return 'E-posta adresi geçersiz görünüyor. Lütfen kontrol edin.';
+        case 'user-not-found':
+          return 'Bu e-posta adresiyle kayıtlı bir hesap bulunamadı.';
+        case 'wrong-password':
+        case 'invalid-credential':
+        case 'INVALID_LOGIN_CREDENTIALS':
+          return 'E-posta adresi veya şifre hatalı. Lütfen tekrar deneyin.';
+        case 'email-already-in-use':
+          return 'Bu e-posta adresi zaten kayıtlı. Giriş Yap sekmesini kullanın.';
+        case 'weak-password':
+          return 'Şifre çok zayıf. En az 6 karakterli daha güçlü bir şifre belirleyin.';
+        case 'user-disabled':
+          return 'Bu hesap yönetici tarafından devre dışı bırakılmış.';
+        case 'too-many-requests':
+          return 'Çok fazla deneme yapıldı. Lütfen birkaç dakika bekleyip tekrar deneyin.';
+        case 'network-request-failed':
+          return 'İnternet bağlantısı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin.';
+        case 'requires-recent-login':
+          return 'Güvenlik gereği bu işlem için oturumu kapatıp yeniden giriş yapmanız gerekiyor.';
+        case 'operation-not-allowed':
+          return 'Bu giriş yöntemi şu an sunucuda aktif değil.';
+        default:
+          return 'Giriş veya doğrulama işlemi tamamlanamadı. Lütfen bilgilerinizi kontrol edin.';
+      }
+    }
+    if (e is FirebaseException) {
+      switch (e.code) {
+        case 'permission-denied':
+          return 'Bu işlem için yetkiniz bulunmuyor.';
+        case 'unavailable':
+          return 'Sunucuya şu an ulaşılamıyor. İnternet bağlantınızı kontrol edin.';
+        case 'not-found':
+          return 'İstenen kayıt bulunamadı.';
+        default:
+          return 'Sunucu bağlantısında bir sorun oluştu. Lütfen tekrar deneyin.';
+      }
+    }
+    return 'Bağlantı sırasında beklenmeyen bir sorun oluştu. Lütfen internetinizi kontrol edip tekrar deneyin.';
+  }
+
+  /// Kullanıcının katıldığı cami listesini kendi Firestore profiline kaydeder (hesaplar arası karışmaz).
+  static Future<void> kullaniciCamileriKaydet(List<String> camiler) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return;
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .set({'katilinanCamiler': camiler}, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
   /// Türkiye cep telefonu numarasını +905XXXXXXXXX (E.164) biçimine çevirir; geçersizse null döner.
   static String? turkiyeTelefonNormalize(String ham) {
     var rakam = ham.replaceAll(RegExp(r'[^0-9]'), '');
@@ -417,6 +520,7 @@ class FirebaseCanliServisi {
     String? rol,
     bool? yazmaIzni,
     bool? susturuldu,
+    String? yetkiliCami,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -425,6 +529,7 @@ class FirebaseCanliServisi {
       if (rol != null) data['rol'] = rol;
       if (yazmaIzni != null) data['yazmaIzni'] = yazmaIzni;
       if (susturuldu != null) data['susturuldu'] = susturuldu;
+      if (yetkiliCami != null) data['yetkiliCami'] = yetkiliCami.trim();
       if (data.isEmpty) return true;
       await FirebaseFirestore.instance
           .collection('kullanicilar')
@@ -480,6 +585,185 @@ class FirebaseCanliServisi {
     }
   }
 
+  /// Kullanıcının kişisel ilerleme ve ayarlarını (camiler, dua defteri, zikir, kaza, seri, mushaf, profil)
+  /// Firestore `kullanicilar/{uid}` belgesine bulut yedeği olarak kaydeder.
+  /// Böylece kullanıcı "Oturumu Kapat" dese bile tekrar giriş yaptığında tüm verileri geri gelir.
+  static bool _kisiselAnahtarMi(String k) {
+    const sabitler = {
+      'cami_forum_kullanici_adi_v1',
+      'cami_forum_secili_cami_v3',
+      'cami_forum_kvkk_v1',
+      'cami_forum_engellenenler_v1',
+      'profil_bio_v1',
+      'profil_cinsiyet_v1',
+      'profil_avatar_renk_v1',
+      'profil_kapak_index',
+      'profil_avatar_gorsel',
+      'kisisel_dua_defteri_v1',
+      'zikir_toplam',
+      'zikir_ozel_listesi_v1',
+      'zikir_hedef',
+      'zikir_sayac',
+      'zikir_secili_ad',
+      'zikir_tesbih_tema',
+      'mushaf_son_sayfa',
+      'tavaf_toplam_v1',
+      'namaz_seri_gun',
+      'namaz_seri_son_tarih',
+    };
+    if (sabitler.contains(k)) return true;
+    const onekler = [
+      'kaza_',
+      'namaz_takip_',
+      'kuran_yer_imi',
+      'hatim_',
+      'favori_dua',
+    ];
+    return onekler.any((o) => k.startsWith(o));
+  }
+
+  static Future<bool> bulutVerileriniYedekle() async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return false;
+      final prefs = await SharedPreferences.getInstance();
+      final bulutVeri = <String, dynamic>{};
+      for (final k in prefs.getKeys()) {
+        if (!_kisiselAnahtarMi(k)) continue;
+        final val = prefs.get(k);
+        if (val is bool || val is int || val is double || val is String) {
+          bulutVeri[k] = val;
+        } else if (val is List<String>) {
+          bulutVeri[k] = val;
+        }
+      }
+      final camiler = prefs.getStringList('cami_forum_katilinanlar_v2_${u.uid}');
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .set({
+        'bulutVeri': bulutVeri,
+        if (camiler != null) 'katilinanCamiler': camiler,
+        'bulutYedekMs': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Kullanıcının Firestore'daki profil ve kişisel verilerini (camiler, zikir, kaza, seri, dua defteri, mushaf)
+  /// cihaza geri yükler. Oturum kapatılıp tekrar açıldığında veriler kaybolmaz.
+  static Future<bool> bulutVerileriniGeriYukle() async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return false;
+      final snap = await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .get();
+      if (!snap.exists || snap.data() == null) return false;
+      final data = snap.data()!;
+      final prefs = await SharedPreferences.getInstance();
+
+      if (data['katilinanCamiler'] is List) {
+        final camiler = (data['katilinanCamiler'] as List)
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        await prefs.setStringList('cami_forum_katilinanlar_v2_${u.uid}', camiler);
+      }
+      final ad = (data['kullaniciAdi'] ?? '').toString().trim();
+      if (ad.isNotEmpty) {
+        await prefs.setString('cami_forum_kullanici_adi_v1', ad);
+      }
+      final cinsiyet = (data['cinsiyet'] ?? '').toString().trim();
+      if (cinsiyet.isNotEmpty) {
+        await prefs.setString('profil_cinsiyet_v1', cinsiyet);
+      }
+      final rol = (data['rol'] ?? 'cemaat').toString();
+      await prefs.setString('cami_forum_rol_v1', rol);
+      await prefs.setBool(
+        'cami_forum_yazma_izni_v1',
+        data['yazmaIzni'] == true || rol == 'bas_yonetici' || rol == 'yonetici',
+      );
+      await prefs.setBool('cami_forum_susturuldu_v1', data['susturuldu'] == true);
+
+      final rawBulut = data['bulutVeri'];
+      if (rawBulut is Map) {
+        for (final entry in rawBulut.entries) {
+          final k = entry.key.toString();
+          final v = entry.value;
+          if (v is bool) {
+            await prefs.setBool(k, v);
+          } else if (v is int) {
+            await prefs.setInt(k, v);
+          } else if (v is double) {
+            await prefs.setDouble(k, v);
+          } else if (v is String) {
+            await prefs.setString(k, v);
+          } else if (v is List) {
+            await prefs.setStringList(k, v.map((e) => e.toString()).toList());
+          }
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Oturum kapatılırken veya hesap silinirken cihazdaki eski hesaba ait önbelleği tamamen temizler.
+  /// Böylece başka bir hesapla giriş yapıldığında önceki hesabın verileri görünmez.
+  static Future<void> yerelHesapOnbelleginiTemizle({String? eskiUid}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final silinecekler = <String>{
+        'cami_forum_katilinanlar_v1',
+        'cami_forum_secili_cami_v3',
+        'cami_forum_kullanici_adi_v1',
+        'cami_forum_rol_v1',
+        'cami_forum_yazma_izni_v1',
+        'cami_forum_susturuldu_v1',
+        'cami_forum_bolum_v1',
+        'cami_forum_kvkk_v1',
+        'cami_forum_engellenenler_v1',
+        'profil_ad_v1',
+        'profil_not_v1',
+        'profil_bio_v1',
+        'profil_cinsiyet_v1',
+        'profil_telefon_v1',
+        'profil_avatar_renk_v1',
+        'profil_kapak_index',
+        'profil_avatar_gorsel',
+        'kisisel_dua_defteri_v1',
+        'zikir_toplam',
+        'zikir_ozel_listesi_v1',
+        'zikir_hedef',
+        'zikir_sayac',
+        'zikir_secili_ad',
+        'zikir_tesbih_tema',
+        'mushaf_son_sayfa',
+        'tavaf_toplam_v1',
+        'namaz_seri_gun',
+        'namaz_seri_son_tarih',
+      };
+      if (eskiUid != null && eskiUid.isNotEmpty) {
+        silinecekler.add('cami_forum_katilinanlar_v2_$eskiUid');
+      }
+      for (final k in prefs.getKeys()) {
+        if (_kisiselAnahtarMi(k) || k.startsWith('cami_forum_katilinanlar_v2_')) {
+          silinecekler.add(k);
+        }
+      }
+      for (final k in silinecekler) {
+        await prefs.remove(k);
+      }
+    } catch (_) {}
+  }
+
   /// Kullanıcının Firestore profilini ve Firebase Auth hesabını kalıcı olarak siler.
   static Future<String?> hesabiKaliciSil() async {
     try {
@@ -498,9 +782,9 @@ class FirebaseCanliServisi {
       if (e.code == 'requires-recent-login') {
         return 'Güvenlik gereği hesabı silmeden önce oturumu kapatıp yeniden giriş yapmanız gerekiyor.';
       }
-      return e.message ?? 'Hesap silinirken hata oluştu.';
+      return turkceHata(e);
     } catch (e) {
-      return 'Hesap silinemedi: $e';
+      return turkceHata(e);
     }
   }
 }

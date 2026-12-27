@@ -126,7 +126,7 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
   static const List<_MevlidBolum> _dualarVeMerasim = [
     _MevlidBolum(
       baslik: 'Mevlid Duası (Tam Metin)',
-      altBaslik: 'Gerçek Sesli Dinle • Hocalar ve Üyeler İçin',
+      altBaslik: 'Sesli Dinle • Hocalar ve Üyeler İçin',
       arapca:
           'اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ وَالصَّلَاةُ وَالسَّلَامُ عَلٰى رَسُولِنَا مُحَمَّدٍ وَعَلٰى اٰلِهٖ وَصَحْبِهٖ اَجْمَعِينَ',
       sesUrl: '$_sesTaban/mevlid_duasi.mp3',
@@ -379,7 +379,7 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
                     label: Text(
                       buCaliyor
                           ? 'Sesli Okumayı Duraklat'
-                          : 'Gerçek Sesli Dinle',
+                          : 'Dinle',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),

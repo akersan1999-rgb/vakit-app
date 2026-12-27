@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 class _PeygamberBilgi {
@@ -34,6 +35,50 @@ class PeygamberlerEkrani extends StatefulWidget {
 class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
   String _arama = '';
   String _filtre = 'Tümü';
+  final AudioPlayer _sesCalar = AudioPlayer();
+  String? _calanPeygamber;
+
+  static const Map<String, String> _peygamberSesleri = {
+    'Hz. Âdem (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_adem.mp3',
+    'Hz. Nûh (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_nuh.mp3',
+    'Hz. İbrâhîm (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_ibrahim.mp3',
+    'Hz. Yûsuf (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yusuf.mp3',
+    'Hz. Mûsâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_musa.mp3',
+    'Hz. Yûnus (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yunus.mp3',
+    'Hz. Îsâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_isa.mp3',
+    'Hz. Muhammed Mustafa (s.a.v.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_muhammed.mp3',
+  };
+
+  @override
+  void dispose() {
+    _sesCalar.dispose();
+    super.dispose();
+  }
+
+  Future<void> _peygamberSesToggle(String ad, String url) async {
+    try {
+      if (_calanPeygamber == ad) {
+        await _sesCalar.stop();
+        if (mounted) setState(() => _calanPeygamber = null);
+        return;
+      }
+      await _sesCalar.stop();
+      if (mounted) setState(() => _calanPeygamber = ad);
+      await _sesCalar.play(UrlSource(url));
+      _sesCalar.onPlayerComplete.first.then((_) {
+        if (mounted && _calanPeygamber == ad) {
+          setState(() => _calanPeygamber = null);
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _calanPeygamber = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesli anlatım yüklenemedi. İnternet bağlantınızı kontrol edin.')),
+        );
+      }
+    }
+  }
 
   static const _peygamberler = [
     _PeygamberBilgi(
@@ -372,7 +417,46 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: 92,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  image: DecorationImage(
+                    image: const AssetImage('assets/peygamber_banner.jpg'),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      const Color(0xFF061914).withValues(alpha: 0.55),
+                      BlendMode.darken,
+                    ),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kur\'an-ı Kerim\'de Adı Geçen 25 Peygamber',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      'Hayatları, ibretlik kıssaları, mucizeleri ve sesli anlatımlar',
+                      style: TextStyle(color: Color(0xFFDDEAE3), fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Peygamber, kıssa veya mucize ara...',
@@ -487,6 +571,39 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
                         ],
                       ),
                       children: [
+                        if (_peygamberSesleri.containsKey(p.ad))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _calanPeygamber == p.ad
+                                      ? const Color(0xFFB91C1C)
+                                      : const Color(0xFFE5C158),
+                                  foregroundColor: _calanPeygamber == p.ad
+                                      ? Colors.white
+                                      : const Color(0xFF071A15),
+                                ),
+                                onPressed: () => _peygamberSesToggle(
+                                  p.ad,
+                                  _peygamberSesleri[p.ad]!,
+                                ),
+                                icon: Icon(
+                                  _calanPeygamber == p.ad
+                                      ? Icons.stop_circle_rounded
+                                      : Icons.headphones_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  _calanPeygamber == p.ad
+                                      ? 'Sesli Anlatımı Durdur'
+                                      : 'Sesli Anlatımı Dinle',
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                          ),
                         _bolum(
                           context,
                           ikon: Icons.person_outline_rounded,

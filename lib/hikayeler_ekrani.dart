@@ -197,6 +197,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'hz_salman_hakikat',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/hz_salman_hakikat.mp3',
       baslik: 'Selmân-ı Fârisî (r.a.) ve Hakikati Arayış',
       altBaslik: 'Sahabe Kıssaları • Sabır ve Arayış',
       kategori: 'Sahabe Hayatları',
@@ -211,6 +212,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'hz_musab_fedakarlik',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/hz_musab_fedakarlik.mp3',
       baslik: 'Mus\'ab bin Umeyr (r.a.) ve İlk Öğretmen',
       altBaslik: 'Sahabe Kıssaları • İlim ve Tebliğ',
       kategori: 'Sahabe Hayatları',
@@ -255,6 +257,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'paylasilan_ekmek',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/paylasilan_ekmek.mp3',
       baslik: 'Küçük Yusuf\'un Paylaştığı Ekmek',
       altBaslik: 'Çocuklar İçin Güzel Ahlak',
       kategori: 'Çocuk Hikayeleri',
@@ -285,6 +288,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'emanet_fidan',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/emanet_fidan.mp3',
       baslik: 'Yarın Kıyamet Kopsa Bile',
       altBaslik: 'İbretlik Kıssalar • Umut ve Emek',
       kategori: 'İbretlik',
@@ -315,6 +319,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'veysel_karani_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/veysel_karani_anne.mp3',
       kategori: 'İbretlik',
       baslik: 'Veysel Karânî ve Anne Duası',
       altBaslik: 'Anne Hürmeti • Gönül Sultanı',
@@ -327,6 +332,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'selahaddin_merhamet_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/selahaddin_merhamet_v7.mp3',
       kategori: 'İbretlik',
       baslik: "Selahaddin Eyyûbî'nin Merhameti",
       altBaslik: 'Kudüs Fethi • Adalet ve Şefkat',
@@ -339,6 +345,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'imam_azam_emanet_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/imam_azam_emanet_v7.mp3',
       kategori: 'İbretlik',
       baslik: "İmam-ı Âzam'ın Emanet Hassasiyeti",
       altBaslik: 'Helal Kazanç • Ticarette Dürüstlük',
@@ -351,6 +358,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'suffe_isar_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/suffe_isar_v7.mp3',
       kategori: 'Sahabe Hayatları',
       baslik: 'Karanlıkta Misafirini Doyuran Ensâr Ailesi',
       altBaslik: 'Îsâr Ahlakı • Kardeşlik Zirvesi',
@@ -363,6 +371,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'sadaka_tasi_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/sadaka_tasi_v7.mp3',
       kategori: 'İbretlik',
       baslik: 'Osmanlı Zarafeti: Sadaka Taşı Geleneği',
       altBaslik: 'Gizli İnfak • İnsan Onuru',
@@ -375,6 +384,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
     ),
     _HikayeKaydi(
       id: 'kus_evleri_v7',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/kus_evleri_v7.mp3',
       kategori: 'Çocuk Hikayeleri',
       baslik: 'Taş Duvarlardaki Kuş Sarayları',
       altBaslik: 'Merhamet Mimarisi • Hayvan Sevgisi',
@@ -421,12 +431,17 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0D5C4A), Color(0xFF073127)],
+                  image: DecorationImage(
+                    image: const AssetImage('assets/hikaye_banner.jpg'),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      const Color(0xFF071E18).withValues(alpha: 0.66),
+                      BlendMode.darken,
+                    ),
                   ),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: const Color(0xFFF0C75E).withValues(alpha: 0.6),
+                    color: const Color(0xFFF0C75E).withValues(alpha: 0.65),
                   ),
                 ),
                 child: const Row(
@@ -762,7 +777,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        'Gerçek Sesli Anlatıcı',
+                        'Sesli Dinle',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -787,7 +802,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'Gerçek Sesli Anlatıcı',
+                          'Sesli Dinle',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,

@@ -76,6 +76,7 @@ class TecvidParser {
     }
   }
 
+  /// Yaşlı ve her yaştan okuyucu için yüksek kontrastlı, birbirinden net ayrılan tecvid renkleri.
   static Color _renkBul(String kod, bool koyuMod) {
     switch (kod) {
       case 'h':
@@ -83,30 +84,36 @@ class TecvidParser {
       case 'l':
       case 'd':
       case 'b':
-        return koyuMod ? const Color(0xFF94A3B8) : const Color(0xFF8A8175);
+        // Okunmayan / geçiş harfleri: belirgin açık gri-slate
+        return koyuMod ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
       case 'n':
-        return koyuMod ? const Color(0xFF60A5FA) : const Color(0xFF0055FF);
       case 'p':
-        return koyuMod ? const Color(0xFF818CF8) : const Color(0xFF4338CA);
+        // Med-i Tabii / Muttasıl (Uzatma): parlak canlı kırmızı
+        return koyuMod ? const Color(0xFFFF4D5A) : const Color(0xFFC81E1E);
       case 'o':
-        return koyuMod ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case 'm':
-        return koyuMod ? const Color(0xFFA78BFA) : const Color(0xFF5B21B6);
+        // Med-i Lazım / Munfasıl (Uzun Uzatma): canlı parlak mor-eflatun
+        return koyuMod ? const Color(0xFFE879F9) : const Color(0xFF7E22CE);
       case 'q':
-        return koyuMod ? const Color(0xFFFF5A5F) : const Color(0xFFDC2626);
+        // Kalkale (Yankılı Harfler): parlak camgöbeği / açık mavi
+        return koyuMod ? const Color(0xFF38E8FF) : const Color(0xFF0369A1);
       case 'f':
       case 'c':
-        return koyuMod ? const Color(0xFFF472B6) : const Color(0xFFC026D3);
+        // İhfa (Genizden Gizleme): parlak zümrüt yeşili
+        return koyuMod ? const Color(0xFF22E58B) : const Color(0xFF047857);
       case 'a':
       case 'w':
       case 'u':
-        return koyuMod ? const Color(0xFF34D399) : const Color(0xFF059669);
+        // İdğam (Birleştirme): canlı altın sarısı / koyu kehribar
+        return koyuMod ? const Color(0xFFFFD23F) : const Color(0xFFB45309);
       case 'i':
-        return koyuMod ? const Color(0xFF22D3EE) : const Color(0xFF0891B2);
+        // İklab (Mîm'e Çevirme): parlak turkuaz
+        return koyuMod ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
       case 'g':
-        return koyuMod ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
+        // Gunne (Geniz Sesi): canlı turuncu
+        return koyuMod ? const Color(0xFFFF8C2E) : const Color(0xFFC2410C);
       default:
-        return koyuMod ? const Color(0xFFF8F4EA) : const Color(0xFF141917);
+        return koyuMod ? const Color(0xFFFFFFFF) : const Color(0xFF0F1714);
     }
   }
 

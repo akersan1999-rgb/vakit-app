@@ -59,7 +59,7 @@ class BildirimServisi {
         _sistemKanalId,
         'Namaz Vakti (Sistem Sesi)',
         channelDescription:
-            'Telefon ve Samsung Watch için varsayılan sesli vakit bildirimleri',
+            'Telefon ve Wear OS akıllı saat için varsayılan sesli vakit bildirimleri',
         icon: 'ic_stat_huzur',
         color: Color(0xFF0B5D4B),
         importance: Importance.high,
@@ -79,7 +79,7 @@ class BildirimServisi {
       kanalId,
       kanalAd,
       channelDescription:
-          'Telefon ve Samsung Galaxy Watch (Wear OS) için sesli vakit bildirimleri',
+          'Telefon ve Wear OS akıllı saat için sesli vakit bildirimleri',
       icon: 'ic_stat_huzur',
       color: const Color(0xFF0B5D4B),
       importance: Importance.high,

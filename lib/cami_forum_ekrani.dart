@@ -18,12 +18,15 @@ const bool kHuzurTestMode = bool.fromEnvironment('TEST_MODE', defaultValue: fals
 class _CamiMesaj {
   final String id;
   final String docYol;
+  final String yazarUid;
   final String kanal;
   final String gonderen;
   final String rol;
   final String metin;
   final String saat;
   final bool benden;
+  final bool duzenlendi;
+  final bool sabitlendi;
   final String? yanitYazar;
   final String? yanitOzet;
   final Map<String, int> tepkiler;
@@ -32,12 +35,15 @@ class _CamiMesaj {
   _CamiMesaj({
     required this.id,
     this.docYol = '',
+    this.yazarUid = '',
     required this.kanal,
     required this.gonderen,
     required this.rol,
     required this.metin,
     required this.saat,
     required this.benden,
+    this.duzenlendi = false,
+    this.sabitlendi = false,
     this.yanitYazar,
     this.yanitOzet,
     Map<String, int>? tepkiler,
@@ -117,12 +123,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   String _seciliKanal = 'Duyurular';
   bool _aramaAcik = false;
   String _aramaSorgu = '';
-  String _seciliBolum = 'erkek'; // 'erkek' | 'hanim' (tamamen ayrı odalar)
+  String _seciliBolum = 'genel';
   String _kullaniciAdi = '';
   String? _kilitliCinsiyet; // Kayıtta seçilen cinsiyet — sonradan değiştirilemez!
   String _kullaniciRol = 'cemaat'; // 'bas_yonetici' | 'yonetici' | 'cemaat'
   bool _yazmaIzni = false; // Cemaat varsayılan olarak sadece görüntüleyebilir!
   bool _susturuldu = false;
+  bool _gonderiliyor = false;
   bool _telefonDogrulandi = false;
   static const MethodChannel _guvenlikKanali = MethodChannel('com.ersanak.huzurvakti/widget');
   StreamSubscription<Map<String, dynamic>?>? _profilSub;
@@ -134,7 +141,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   List<_CamiMesaj> _mesajlar = [];
   List<String> _katilinanCamiler = [];
   static const int _maxCamiKatilim = 5;
-  static const _katilinanlarKey = 'cami_forum_katilinanlar_v1';
+  String get _katilinanlarKey => 'cami_forum_katilinanlar_v2_${FirebaseAuth.instance.currentUser?.uid ?? "misafir"}';
   StreamSubscription<List<Map<String, dynamic>>>? _bulutSub;
   _CamiMesaj? _yanitlanan;
   bool _sabitDuyuruAcik = true;
@@ -265,7 +272,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           (FirebaseAuth.instance.currentUser?.phoneNumber?.isNotEmpty == true);
       final ad = (p['kullaniciAdi'] ?? '').toString();
       final oncekiKabul = _uyeKabulEdildi;
-      final bolumDegisti = _seciliBolum != cinsiyet;
+      const bolumDegisti = false;
       SharedPreferences.getInstance().then((prefs) {
         prefs.setString('cami_forum_rol_v1', rol);
         prefs.setBool('cami_forum_yazma_izni_v1', yazma);
@@ -279,6 +286,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         _susturuldu = sustur;
         _telefonDogrulandi = telOk;
         if (ad.isNotEmpty) _kullaniciAdi = ad;
+        if (p['katilinanCamiler'] is List) {
+          final bc = (p['katilinanCamiler'] as List).map((e) => e.toString()).where((e) => e.isNotEmpty).toList();
+          if (bc.isNotEmpty) _katilinanCamiler = bc;
+        }
       });
       if (bolumDegisti || oncekiKabul != _uyeKabulEdildi) _bulutDinle();
     });
@@ -366,21 +377,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         _uyelikDogrulamaSheetAc();
         return;
       }
-      if (!_telefonDogrulandi) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Başvuru için önce Profilim ekranından SMS ile telefon doğrulamasını tamamlayın.',
-            ),
-          ),
-        );
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ProfilEkrani()),
-        );
-        return;
-      }
+
     }
 
     if (_katilinanCamiler.length >= _maxCamiKatilim) {
@@ -398,6 +395,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     setState(() => _katilinanCamiler.add(camiAdi));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_katilinanlarKey, _katilinanCamiler);
+    await FirebaseCanliServisi.kullaniciCamileriKaydet(_katilinanCamiler);
     _bulutDinle();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -419,6 +417,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_katilinanlarKey, _katilinanCamiler);
+    await FirebaseCanliServisi.kullaniciCamileriKaydet(_katilinanCamiler);
     _bulutDinle();
   }
 
@@ -597,6 +596,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           setState(() => _mesajlar = []);
           return;
         }
+        final aktifUid = FirebaseAuth.instance.currentUser?.uid ?? '';
         final yeniMesajlar = bulutListesi.map((m) {
           final ms = (m['istemciMs'] as num?)?.toInt();
           final dt = ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : DateTime.now();
@@ -609,15 +609,21 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               if (sayi > 0) tepkiMap[k.toString()] = sayi;
             });
           }
+          final yUid = (m['yazarUid'] ?? '').toString();
           return _CamiMesaj(
             id: (m['id'] ?? '').toString(),
             docYol: (m['yol'] ?? '').toString(),
+            yazarUid: yUid,
             kanal: (m['kategori'] ?? 'Mahalle Sohbeti').toString(),
             gonderen: (m['yazarAd'] ?? 'Üye').toString(),
-            rol: 'Üye',
+            rol: (m['yazarRol'] ?? 'Üye').toString(),
             metin: (m['metin'] ?? '').toString(),
             saat: saat,
-            benden: false,
+            benden: aktifUid.isNotEmpty && yUid == aktifUid,
+            duzenlendi: m['duzenlendi'] == true,
+            sabitlendi: m['sabitlendi'] == true,
+            yanitYazar: m['yanitYazar']?.toString(),
+            yanitOzet: m['yanitOzet']?.toString(),
             tepkiler: tepkiMap,
           );
         }).toList();
@@ -636,9 +642,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     _kullaniciRol = prefs.getString('cami_forum_rol_v1') ?? 'cemaat';
     _yazmaIzni = prefs.getBool('cami_forum_yazma_izni_v1') ?? false;
     _susturuldu = prefs.getBool('cami_forum_susturuldu_v1') ?? false;
-    _seciliBolum = prefs.getString('cami_forum_bolum_v1') ?? 'erkek';
+    _seciliBolum = 'genel';
     _ihlalSayisi = prefs.getInt('cami_forum_ihlal_v1') ?? 0;
     _yasakBitisMs = prefs.getInt('cami_forum_yasak_ms_v1') ?? 0;
+    final engelliList = prefs.getStringList('cami_forum_engellenenler_v1') ?? [];
+    _engellenenler
+      ..clear()
+      ..addAll(engelliList);
     final aktifUser = FirebaseAuth.instance.currentUser;
     if (aktifUser != null && !aktifUser.isAnonymous) {
       if (FirebaseCanliServisi.kurucuMu(aktifUser.email)) {
@@ -831,8 +841,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (u == null || u.isAnonymous) return false;
     if (FirebaseCanliServisi.kurucuMu(u.email)) return true;
     if (_kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici') return true;
-    final telOk = _telefonDogrulandi || (u.phoneNumber?.isNotEmpty == true);
-    return u.emailVerified && telOk && _yazmaIzni && !_susturuldu;
+    return u.emailVerified && _yazmaIzni && !_susturuldu;
   }
 
   bool get _duyuruKilitli {
@@ -854,394 +863,28 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (!_yazmaIzni && _kullaniciRol == 'cemaat') {
       return 'Üyeliğiniz doğrulandı • Yönetici yazma izni verene kadar yalnızca görüntüleyebilirsiniz.';
     }
-    if (_kilitliCinsiyet != null && _kilitliCinsiyet != _seciliBolum) {
+    if (false) {
       return 'Kayıtlı bölümünüz dışındaki odalara mesaj yazılamaz.';
     }
     return '';
   }
 
   Future<void> _uyelikDogrulamaSheetAc() async {
-    final adCtrl = TextEditingController(text: _kullaniciAdi);
-    final epostaCtrl = TextEditingController(
-      text: FirebaseCanliServisi.kullaniciEposta ?? '',
-    );
-    final telefonCtrl = TextEditingController();
-    final sifreCtrl = TextEditingController();
-    bool sozlesmeOnay = _kvkkOnayli;
-    bool kayitModu = true;
-    bool islemde = false;
-    String secilenCinsiyet = _kilitliCinsiyet ?? 'belirtilmedi';
-    String? durumMesaji;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final u = FirebaseAuth.instance.currentUser;
-          final bekleyenMail =
-              u != null && !u.isAnonymous && !u.emailVerified ? u.email : null;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              6,
-              18,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Cami Üyeliği • E-posta & Telefon Doğrulama',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Üyeliğiniz Alt Yönetici tarafından kabul edilene kadar GPS bölgenizdeki camilerin yalnızca Duyurular kanalını görebilirsiniz. E-posta ve telefon numaranız gizli tutulur; forumda sadece Kullanıcı Adınız görünür.',
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (bekleyenMail != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.amber.shade700),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Doğrulama bekleniyor: $bekleyenMail',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'E-posta kutunuza (ve Spam klasörüne) gelen bağlantıya tıkladıktan sonra aşağıdaki düğmeye basın.',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              FilledButton.icon(
-                                onPressed: islemde
-                                    ? null
-                                    : () async {
-                                        setModalState(() => islemde = true);
-                                        try {
-                                          await FirebaseAuth.instance.currentUser
-                                              ?.reload();
-                                          final guncel = FirebaseAuth
-                                              .instance.currentUser;
-                                          if (guncel != null &&
-                                              guncel.emailVerified) {
-                                            if (ctx.mounted) Navigator.pop(ctx);
-                                            if (mounted) {
-                                              setState(() {});
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'E-postanız doğrulandı! Artık foruma yazabilirsiniz.',
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          } else {
-                                            setModalState(() {
-                                              durumMesaji =
-                                                  'Henüz doğrulanmadı. E-postadaki bağlantıya tıklayıp tekrar deneyin.';
-                                            });
-                                          }
-                                        } finally {
-                                          if (ctx.mounted) {
-                                            setModalState(() => islemde = false);
-                                          }
-                                        }
-                                      },
-                                icon: const Icon(Icons.verified_user_rounded,
-                                    size: 16),
-                                label: const Text('Doğrulamayı Kontrol Et'),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: islemde
-                                    ? null
-                                    : () async {
-                                        await FirebaseAuth.instance.currentUser
-                                            ?.sendEmailVerification();
-                                        setModalState(() {
-                                          durumMesaji =
-                                              'Doğrulama e-postası yeniden gönderildi.';
-                                        });
-                                      },
-                                child: const Text('Tekrar Gönder'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('Yeni Üyelik')),
-                      ButtonSegment(value: false, label: Text('Giriş Yap')),
-                    ],
-                    selected: {kayitModu},
-                    onSelectionChanged: (v) =>
-                        setModalState(() => kayitModu = v.first),
-                  ),
-                  const SizedBox(height: 12),
-                  if (kayitModu && _kilitliCinsiyet == null) ...[
-                    const Text(
-                      'Cinsiyet (İsteğe Bağlı):',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'belirtilmedi',
-                          label: Text('Belirtme'),
-                        ),
-                        ButtonSegment(
-                          value: 'erkek',
-                          label: Text('Erkek'),
-                        ),
-                        ButtonSegment(
-                          value: 'hanim',
-                          label: Text('Hanım'),
-                        ),
-                      ],
-                      selected: {secilenCinsiyet},
-                      onSelectionChanged: (v) =>
-                          setModalState(() => secilenCinsiyet = v.first),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  TextField(
-                    controller: adCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Kullanıcı Adı (Forumda görünecek ad)',
-                      hintText: 'örn. Ahmet_B, ZeynepHanim',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: epostaCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Gerçek E-posta Adresi (Gizli tutulur)',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (kayitModu)
-                    TextField(
-                      controller: telefonCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Telefon Numarası (Gizli • Doğrulama için)',
-                        hintText: '05XX XXX XX XX',
-                        prefixIcon: Icon(Icons.phone_android_rounded),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: sifreCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Şifre (en az 6 karakter)',
-                      prefixIcon: Icon(Icons.lock_outline_rounded),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: sozlesmeOnay,
-                    onChanged: (v) =>
-                        setModalState(() => sozlesmeOnay = v ?? false),
-                    title: const Text(
-                      'Topluluk, Ahlak ve Mahremiyet Sözleşmesini kabul ediyorum',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: const Text(
-                      'Küfür, argo, siyaset, kavga, saygısızlık, telefon paylaşımı ve yasa dışı/şifreli ifadeler kesinlikle yasaktır. Erkekler ve Hanımlar bölümleri ayrıdır; ihlalde derhal yasaklama uygulanır.',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
-                  ),
-                  if (durumMesaji != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      durumMesaji!,
-                      style: TextStyle(
-                        color: Theme.of(ctx).colorScheme.error,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: islemde
-                        ? null
-                        : () async {
-                            final ad = adCtrl.text.trim();
-                            final mail = epostaCtrl.text.trim();
-                            final sifre = sifreCtrl.text.trim();
-                            if (ad.length < 3) {
-                              setModalState(() => durumMesaji =
-                                  'Kullanıcı adı en az 3 karakter olmalıdır.');
-                              return;
-                            }
-                            if (!ModerasyonServisi.kontrolEt(ad,
-                                    hizKontrolu: false)
-                                .izinli) {
-                              setModalState(() => durumMesaji =
-                                  'Kullanıcı adı topluluk kurallarına uygun olmalıdır.');
-                              return;
-                            }
-                            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                .hasMatch(mail)) {
-                              setModalState(() => durumMesaji =
-                                  'Lütfen geçerli ve gerçek bir e-posta adresi girin.');
-                              return;
-                            }
-                            final telRakam = telefonCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-                            if (kayitModu && telRakam.length < 10) {
-                              setModalState(() => durumMesaji =
-                                  'Lütfen doğrulama için geçerli bir telefon numarası girin (örn. 05XX...).');
-                              return;
-                            }
-                            if (sifre.length < 6) {
-                              setModalState(() => durumMesaji =
-                                  'Şifre en az 6 karakter olmalıdır.');
-                              return;
-                            }
-                            if (!sozlesmeOnay) {
-                              setModalState(() => durumMesaji =
-                                  'Devam etmek için Topluluk Sözleşmesini onaylamalısınız.');
-                              return;
-                            }
-                            setModalState(() {
-                              islemde = true;
-                              durumMesaji = null;
-                            });
-                            try {
-                              if (!FirebaseCanliServisi.hazir) {
-                                await FirebaseCanliServisi.baslat();
-                              }
-                              UserCredential cred;
-                              if (kayitModu) {
-                                cred = await FirebaseAuth.instance
-                                    .createUserWithEmailAndPassword(
-                                  email: mail,
-                                  password: sifre,
-                                );
-                                await cred.user?.sendEmailVerification();
-                              } else {
-                                cred = await FirebaseAuth.instance
-                                    .signInWithEmailAndPassword(
-                                  email: mail,
-                                  password: sifre,
-                                );
-                              }
-                              final profil = await FirebaseCanliServisi
-                                  .kullaniciProfiliKaydet(
-                                kullaniciAdi: ad,
-                                cinsiyet: secilenCinsiyet,
-                                telefon: telefonCtrl.text.trim(),
-                              );
-                              final prefs =
-                                  await SharedPreferences.getInstance();
-                              await prefs.setString(
-                                  'cami_forum_kullanici_adi_v1', ad);
-                              await prefs.setBool(
-                                  'cami_forum_kvkk_v1', true);
-                              if (profil != null) {
-                                final kCinsiyet =
-                                    (profil['cinsiyet'] ?? secilenCinsiyet)
-                                        .toString();
-                                await prefs.setString(
-                                    'cami_forum_bolum_v1', kCinsiyet);
-                                if (mounted) {
-                                  setState(() {
-                                    _kilitliCinsiyet = kCinsiyet;
-                                    _seciliBolum = kCinsiyet;
-                                    _kullaniciRol =
-                                        (profil['rol'] ?? 'cemaat').toString();
-                                    _yazmaIzni = profil['yazmaIzni'] == true;
-                                    _susturuldu = profil['susturuldu'] == true;
-                                  });
-                                  _profilDinle();
-                                  _bulutDinle();
-                                }
-                              }
-                              if (mounted) {
-                                setState(() {
-                                  _kullaniciAdi = ad;
-                                  _kvkkOnayli = true;
-                                });
-                              }
-                              if (cred.user?.emailVerified == true) {
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Hoş geldiniz $ad! Doğrulanmış hesabınızla foruma yazabilirsiniz.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              } else {
-                                setModalState(() {
-                                  durumMesaji =
-                                      'Doğrulama bağlantısı $mail adresine gönderildi. Bağlantıya tıkladıktan sonra "Doğrulamayı Kontrol Et" düğmesine basın.';
-                                });
-                              }
-                            } on FirebaseAuthException catch (e) {
-                              setModalState(() {
-                                durumMesaji = e.code == 'email-already-in-use'
-                                    ? 'Bu e-posta zaten kayıtlı. Yukarıdan "Giriş Yap" sekmesini seçin.'
-                                    : (e.message ?? 'Giriş/kayıt başarısız.');
-                              });
-                            } catch (e) {
-                              setModalState(
-                                  () => durumMesaji = 'Bağlantı hatası: $e');
-                            } finally {
-                              if (ctx.mounted) {
-                                setModalState(() => islemde = false);
-                              }
-                            }
-                          },
-                    icon: const Icon(Icons.verified_rounded),
-                    label: Text(kayitModu
-                        ? 'Kaydol & Doğrulama E-postası Gönder'
-                        : 'Giriş Yap'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const UyelikEkrani(baslangicKayitModu: true),
       ),
     );
+    if (ok == true && mounted) {
+      await _yukle();
+      _profilDinle();
+      _bulutDinle();
+    }
   }
 
   Future<void> _mesajGonder() async {
+    if (_gonderiliyor) return;
     final txt = _mesajCtrl.text.trim();
     if (txt.isEmpty) return;
 
@@ -1313,34 +956,48 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final saat =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
+    final rolEtiket = _kullaniciRol == 'bas_yonetici'
+        ? 'Baş Yönetici'
+        : (_kullaniciRol == 'yonetici' ? 'Yönetici' : 'Üye');
+    final yYazar = _yanitlanan?.gonderen;
+    final yOzet = _yanitlanan == null
+        ? null
+        : (_yanitlanan!.metin.length > 56
+            ? '${_yanitlanan!.metin.substring(0, 56)}...'
+            : _yanitlanan!.metin);
     final yeni = _CamiMesaj(
       id: now.millisecondsSinceEpoch.toString(),
+      yazarUid: FirebaseAuth.instance.currentUser?.uid ?? '',
       kanal: _seciliKanal,
       gonderen: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
-      rol: _seciliBolum == 'hanim' ? 'Hanımlar Bölümü' : 'Erkekler Bölümü',
+      rol: rolEtiket,
       metin: txt,
       saat: saat,
       benden: true,
-      yanitYazar: _yanitlanan?.gonderen,
-      yanitOzet: _yanitlanan == null
-          ? null
-          : (_yanitlanan!.metin.length > 56
-              ? '${_yanitlanan!.metin.substring(0, 56)}...'
-              : _yanitlanan!.metin),
+      yanitYazar: yYazar,
+      yanitOzet: yOzet,
     );
     setState(() {
+      _gonderiliyor = true;
       _mesajlar.add(yeni);
       _mesajCtrl.clear();
       _yanitlanan = null;
     });
-    await _kaydet();
-    await FirebaseCanliServisi.camiMesajiGonder(
-      camiAdi: _seciliCami,
-      yazarAd: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
-      metin: txt,
-      kategori: _seciliKanal,
-      bolum: _seciliBolum,
-    );
+    try {
+      await _kaydet();
+      await FirebaseCanliServisi.camiMesajiGonder(
+        camiAdi: _seciliCami,
+        yazarAd: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
+        metin: txt,
+        kategori: _seciliKanal,
+        bolum: _seciliBolum,
+        yazarRol: rolEtiket,
+        yanitYazar: yYazar,
+        yanitOzet: yOzet,
+      );
+    } finally {
+      if (mounted) setState(() => _gonderiliyor = false);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
@@ -1378,96 +1035,293 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
   }
 
+  Future<void> _mesajDuzenleDialog(_CamiMesaj m) async {
+    final ctrl = TextEditingController(text: m.metin);
+    final yeniMetin = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.edit_rounded, color: Color(0xFF0E7A61), size: 22),
+            SizedBox(width: 8),
+            Text('Mesajı Düzenle'),
+          ],
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            hintText: 'Mesajınızı güncelleyin...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dCtx, ctrl.text.trim()),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (yeniMetin == null || yeniMetin.isEmpty || yeniMetin == m.metin) return;
+
+    final kontrol = ModerasyonServisi.kontrolEt(yeniMetin);
+    if (!kontrol.izinli) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFB91C1C),
+            content: Text(
+              kontrol.sebep ?? 'Düzenlenen mesaj topluluk kurallarına aykırı.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (m.docYol.isNotEmpty) {
+      final ok = await FirebaseCanliServisi.mesajDuzenle(
+        docYol: m.docYol,
+        yeniMetin: yeniMetin,
+      );
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mesaj güncellenemedi. Bağlantınızı kontrol edin.')),
+        );
+        return;
+      }
+    }
+    if (mounted) {
+      setState(() {
+        final idx = _mesajlar.indexWhere((x) => x.id == m.id);
+        if (idx >= 0) {
+          _mesajlar[idx] = _CamiMesaj(
+            id: m.id,
+            docYol: m.docYol,
+            yazarUid: m.yazarUid,
+            kanal: m.kanal,
+            gonderen: m.gonderen,
+            rol: m.rol,
+            metin: yeniMetin,
+            saat: m.saat,
+            benden: m.benden,
+            duzenlendi: true,
+            sabitlendi: m.sabitlendi,
+            yanitYazar: m.yanitYazar,
+            yanitOzet: m.yanitOzet,
+            tepkiler: m.tepkiler,
+            benimTepkiler: m.benimTepkiler,
+          );
+        }
+      });
+      await _kaydet();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mesajınız güncellendi.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _mesajSilOnay(_CamiMesaj m) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('Mesajı Sil'),
+        content: Text(
+          m.benden
+              ? 'Bu mesajı herkesten kalıcı olarak silmek istiyor musunuz?'
+              : '${m.gonderen} kullanıcısının mesajını kanaldan kalıcı olarak silmek istiyor musunuz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB91C1C),
+            ),
+            onPressed: () => Navigator.pop(dCtx, true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (onay != true) return;
+    if (m.docYol.isNotEmpty) {
+      await FirebaseCanliServisi.mesajSil(m.docYol);
+    }
+    if (mounted) {
+      setState(() {
+        _mesajlar.removeWhere((x) => x.id == m.id);
+      });
+      await _kaydet();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mesaj silindi.')),
+        );
+      }
+    }
+  }
+
   void _mesajMenuAc(_CamiMesaj m) {
+    final yonetici = _kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici';
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: _hizliTepkiler.map((e) {
-                final secili = m.benimTepkiler.contains(e);
-                return InkWell(
-                  borderRadius: BorderRadius.circular(24),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: _hizliTepkiler.map((e) {
+                  final secili = m.benimTepkiler.contains(e);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _tepkiToggle(m, e);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: secili
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.2)
+                            : Theme.of(context).colorScheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(e, style: const TextStyle(fontSize: 22)),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.reply_rounded),
+                title: const Text('Bu Mesajı Yanıtla'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _yanitlanan = m);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Metni Kopyala'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Clipboard.setData(ClipboardData(text: m.metin));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Mesaj kopyalandı.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              if (m.benden && !m.metin.startsWith('[IMG:'))
+                ListTile(
+                  leading: const Icon(Icons.edit_rounded, color: Color(0xFF0E7A61)),
+                  title: const Text('Mesajı Düzenle'),
                   onTap: () {
                     Navigator.pop(ctx);
-                    _tepkiToggle(m, e);
+                    _mesajDuzenleDialog(m);
                   },
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: secili
-                          ? Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.2)
-                          : Theme.of(context).colorScheme.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(e, style: const TextStyle(fontSize: 22)),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: const Icon(Icons.reply_rounded),
-              title: const Text('Bu Mesajı Yanıtla'),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _yanitlanan = m);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy_rounded),
-              title: const Text('Metni Kopyala'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Clipboard.setData(ClipboardData(text: m.metin));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Mesaj kopyalandı.'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            if (!m.benden) ...[
-              ListTile(
-                leading: const Icon(Icons.flag_outlined, color: Color(0xFFD97706)),
-                title: const Text('Mesajı Şikayet Et'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '\${m.gonderen} kullanıcısının mesajı moderasyon incelemesine alındı.',
-                      ),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
-                title: Text('\${m.gonderen} Kullanıcısını Engelle'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _engellenenler.add(m.gonderen));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '\${m.gonderen} engellendi. Mesajları artık gösterilmeyecek.',
-                      ),
-                    ),
-                  );
-                },
-              ),
+                ),
+              if (yonetici && m.docYol.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.push_pin_rounded, color: Color(0xFFD97706)),
+                  title: Text(m.sabitlendi ? 'Sabitlemeyi Kaldır' : 'Mesajı Kanala Sabitle'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final yeniDurum = !m.sabitlendi;
+                    await FirebaseCanliServisi.mesajSabitle(
+                      docYol: m.docYol,
+                      sabitlendi: yeniDurum,
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            yeniDurum ? 'Mesaj kanalın üstüne sabitlendi.' : 'Sabitleme kaldırıldı.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              if (m.benden || yonetici)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
+                  title: const Text('Mesajı Sil', style: TextStyle(color: Color(0xFFDC2626))),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _mesajSilOnay(m);
+                  },
+                ),
+              if (!m.benden) ...[
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined, color: Color(0xFFD97706)),
+                  title: const Text('Mesajı Şikayet Et'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await FirebaseCanliServisi.sikayetGonder(
+                      camiAdi: _seciliCami,
+                      mesajMetni: '${m.gonderen}: ${m.metin}',
+                      sebep: 'Kullanıcı şikayeti',
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${m.gonderen} kullanıcısının mesajı yönetici incelemesine iletildi.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
+                  title: Text('${m.gonderen} Kullanıcısını Engelle'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    setState(() => _engellenenler.add(m.gonderen));
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setStringList(
+                      'cami_forum_engellenenler_v1',
+                      _engellenenler.toList(),
+                    );
+                    await FirebaseCanliServisi.bulutVerileriniYedekle();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${m.gonderen} engellendi. Mesajları artık gösterilmeyecek.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1827,11 +1681,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                 _gpsCamilerYukleniyor
                                     ? 'GPS bölgenizdeki camiler taranıyor...'
                                     : 'Bölgenizde ${_gpsCamiler.isEmpty ? 1 : _gpsCamiler.length} cami • Duyurular yalnızca yöneticilere açıktır',
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.82),
-                                  fontSize: 11,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -1889,7 +1743,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             ),
           // Kanal çubuğu
           SizedBox(
-            height: 46,
+            height: 54,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1996,7 +1850,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Güvenlik gereği hemen katılım kapalıdır. E-posta ve SMS telefon doğrulamanızı tamamlayıp başvuru gönderebilirsiniz; tüm kanallar Yönetici onayından sonra açılır. Bu ekranda ekran görüntüsü koruması aktiftir.',
+                              'Güvenlik gereği hemen katılım kapalıdır. E-posta doğrulamanızı tamamlayıp üyelik başvurusu gönderebilirsiniz; tüm kanallar Yönetici onayından sonra açılır. Bu ekranda ekran görüntüsü koruması aktiftir.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -2070,7 +1924,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Topluluk güvenliği için tüm kanallar yalnızca E-posta + SMS doğrulaması tamamlanan ve Yönetici tarafından onaylanan üyelere açıktır. Ekran görüntüsü alma ve kayıt koruması aktiftir.',
+                                  'Topluluk güvenliği için tüm kanallar yalnızca E-posta doğrulaması tamamlanan ve Yönetici tarafından onaylanan üyelere açıktır. Ekran görüntüsü alma ve kayıt koruması aktiftir.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -2092,7 +1946,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                       onPressed: _uyelikDogrulamaSheetAc,
                                       icon: const Icon(Icons.mark_email_read_rounded, size: 17),
                                       label: const Text(
-                                        'E-posta & Telefon Doğrula',
+                                        'E-posta Doğrula',
                                         style: TextStyle(fontWeight: FontWeight.w800),
                                       ),
                                     ),
@@ -2101,8 +1955,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                         context,
                                         MaterialPageRoute(builder: (_) => const ProfilEkrani()),
                                       ),
-                                      icon: const Icon(Icons.sms_rounded, size: 17),
-                                      label: const Text('SMS Doğrula'),
+                                      icon: const Icon(Icons.person_rounded, size: 17),
+                                      label: const Text('Profilim'),
                                     ),
                                   ],
                                 ),
@@ -2119,12 +1973,70 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           style: TextStyle(color: cs.onSurfaceVariant),
                         ),
                       )
-                    : ListView.builder(
-                        controller: _scrollCtrl,
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                        itemCount: kanalMesajlari.length,
-                        itemBuilder: (_, idx) =>
-                            _mesajBalonu(kanalMesajlari[idx], cs, isDark),
+                    : Column(
+                        children: [
+                          if (kanalMesajlari.any((x) => x.sabitlendi))
+                            Builder(
+                              builder: (_) {
+                                final sabit = kanalMesajlari.lastWhere((x) => x.sabitlendi);
+                                return Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0E4D3B).withValues(alpha: isDark ? 0.55 : 0.12),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.push_pin_rounded,
+                                        size: 16,
+                                        color: Color(0xFFE5C158),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'Sabitlenen Mesaj',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFFE5C158),
+                                              ),
+                                            ),
+                                            Text(
+                                              sabit.metin,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          Expanded(
+                            child: ListView.builder(
+                              controller: _scrollCtrl,
+                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                              itemCount: kanalMesajlari.length,
+                              itemBuilder: (_, idx) =>
+                                  _mesajBalonu(kanalMesajlari[idx], cs, isDark),
+                            ),
+                          ),
+                        ],
                       ),
           ),
 
@@ -2258,7 +2170,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             onSubmitted: (_) => _mesajGonder(),
                             decoration: InputDecoration(
                               hintText:
-                                  '${_seciliBolum == "hanim" ? "Hanımlar" : "Erkekler"} • $_seciliKanal...',
+                                  '$_seciliKanal kanalına mesaj yazın...',
                               filled: true,
                               fillColor: cs.surfaceContainerHighest,
                               contentPadding: const EdgeInsets.symmetric(
@@ -2501,9 +2413,21 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (m.sabitlendi) ...[
+                                const Icon(
+                                  Icons.push_pin_rounded,
+                                  size: 12,
+                                  color: Color(0xFFE5C158),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
                               Text(
-                                m.saat,
-                                style: TextStyle(fontSize: 10.5, color: altRenk),
+                                m.duzenlendi ? '${m.saat} • düzenlendi' : m.saat,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontStyle: m.duzenlendi ? FontStyle.italic : FontStyle.normal,
+                                  color: altRenk,
+                                ),
                               ),
                               if (m.benden) ...[
                                 const SizedBox(width: 4),

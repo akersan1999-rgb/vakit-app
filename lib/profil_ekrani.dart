@@ -66,6 +66,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   }
 
   Future<void> _yukle() async {
+    final aktifU = FirebaseAuth.instance.currentUser;
+    if (aktifU != null && !aktifU.isAnonymous) {
+      await FirebaseCanliServisi.bulutVerileriniGeriYukle();
+    }
     final p = await SharedPreferences.getInstance();
     final profil = await FirebaseCanliServisi.kullaniciProfiliGetir();
     final rawDefter = p.getString('kisisel_dua_defteri_v1');
@@ -99,7 +103,15 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       _telefon = _telefonDogrulandi
           ? (authTel.isNotEmpty ? authTel : (profil?['telefon'] ?? '').toString())
           : '';
-      _katilinanCamiler = p.getStringList('cami_forum_katilinanlar_v1') ?? [];
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final bulutCamiler = (profil?['katilinanCamiler'] is List)
+          ? (profil!['katilinanCamiler'] as List).map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+          : <String>[];
+      _katilinanCamiler = uid.isEmpty
+          ? []
+          : (bulutCamiler.isNotEmpty
+              ? bulutCamiler
+              : (p.getStringList('cami_forum_katilinanlar_v2_$uid') ?? []));
       _kapakIndex = (p.getInt('profil_kapak_index') ?? 0).clamp(0, _kapaklar.length - 1);
       _avatarGorsel = p.getString('profil_avatar_gorsel') ?? '';
       _duaDefteri = defter;
@@ -121,9 +133,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       cinsiyet: _cinsiyet,
       cinsiyetGuncelle: true,
     );
+    await FirebaseCanliServisi.bulutVerileriniYedekle();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profil bilgileriniz kaydedildi.')),
+      const SnackBar(content: Text('Profil bilgileriniz kaydedildi ve buluta yedeklendi.')),
     );
   }
 
@@ -517,6 +530,86 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (user == null || user.isAnonymous) ...[
+            HuzurKart(
+              vurgulu: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E7A61).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          color: Color(0xFF0E7A61),
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Huzur Vakti Üyeliği',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Camilerinizi, zikirlerinizi ve dua notlarınızı bulutta güvenle saklamak için ücretsiz üye olun.',
+                              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.35),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            final ok = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const UyelikEkrani(baslangicKayitModu: true),
+                              ),
+                            );
+                            if (ok == true && mounted) await _yukle();
+                          },
+                          icon: const Icon(Icons.how_to_reg_rounded, size: 18),
+                          label: const Text('Üyelik Oluştur'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final ok = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const UyelikEkrani(baslangicKayitModu: false),
+                              ),
+                            );
+                            if (ok == true && mounted) await _yukle();
+                          },
+                          icon: const Icon(Icons.login_rounded, size: 18),
+                          label: const Text('Giriş Yap'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           // Üst Profil Başlık Kartı (Kapak Görseli + Özelleştirilebilir Profil Fotoğrafı)
           HuzurKart(
             vurgulu: true,
@@ -957,30 +1050,45 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                         ? 'Henüz giriş yapılmadı'
                         : (user?.emailVerified == true
                             ? 'Doğrulandı (Forumda gizli tutulur)'
-                            : 'Doğrulama bekleniyor'),
+                            : 'Gelen kutunuzdaki doğrulama linkine tıklayın'),
                   ),
+                  trailing: (user != null && !user.isAnonymous && !user.emailVerified)
+                      ? TextButton(
+                          onPressed: () async {
+                            try {
+                              await user.sendEmailVerification();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Doğrulama bağlantısı e-posta adresinize gönderildi.'),
+                                  ),
+                                );
+                              }
+                            } catch (_) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Lütfen biraz bekleyip tekrar deneyin.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Link Gönder'),
+                        )
+                      : null,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                const ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(
-                    _telefonDogrulandi
-                        ? Icons.verified_rounded
-                        : Icons.phone_disabled_rounded,
-                    color: _telefonDogrulandi
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFFD97706),
+                    Icons.security_rounded,
+                    color: Color(0xFF16A34A),
                   ),
-                  title: const Text('Telefon Doğrulaması (SMS)'),
+                  title: Text('Ekran Görüntüsü (SS) Koruması'),
                   subtitle: Text(
-                    _telefonDogrulandi
-                        ? 'SMS ile doğrulandı (Forumda gizli tutulur)'
-                        : 'SMS onayı olmadan kaydedilmez • Cami Forumu için zorunlu',
-                  ),
-                  trailing: TextButton(
-                    onPressed: _telefonSmsDogrulamaSheetAc,
-                    child: Text(_telefonDogrulandi ? 'Değiştir' : 'Doğrula'),
+                    'Cami Forumu içinde ekran görüntüsü ve kayıt otomatik engellenir',
                   ),
                 ),
                 const Divider(height: 1),
@@ -1014,7 +1122,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    'Gizlilik Garantisi: E-posta ve telefon bilgileriniz yalnızca doğrulama amaçlıdır; Cami Forumu\'nda yalnızca Kullanıcı Adınız görünür.',
+                    'Gizlilik Garantisi: E-posta bilginiz yalnızca doğrulama amaçlıdır; Cami Forumu\'nda yalnızca Kullanıcı Adınız görünür.',
                     style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
                   ),
                 ),
@@ -1057,7 +1165,11 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                         onDeleted: () async {
                           setState(() => _katilinanCamiler.remove(c));
                           final p = await SharedPreferences.getInstance();
-                          await p.setStringList('cami_forum_katilinanlar_v1', _katilinanCamiler);
+                          final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                          if (uid.isNotEmpty) {
+                            await p.setStringList('cami_forum_katilinanlar_v2_$uid', _katilinanCamiler);
+                          }
+                          await FirebaseCanliServisi.kullaniciCamileriKaydet(_katilinanCamiler);
                         },
                       );
                     }).toList(),
@@ -1108,6 +1220,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                             'kisisel_dua_defteri_v1',
                             jsonEncode(_duaDefteri),
                           );
+                          await FirebaseCanliServisi.bulutVerileriniYedekle();
                         },
                       ),
                     );
@@ -1149,6 +1262,14 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => HataRaporServisi.hataBildirDialogGoster(context),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.gavel_rounded, color: cs.primary),
+                  title: const Text('Kullanım Koşulları & KVKK Metni'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => UyelikEkrani.sozlesmeDialogGoster(context),
+                ),
               ],
             ),
           ),
@@ -1164,27 +1285,49 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Oturumunuz cihazınızda sabit kalır; dilediğiniz zaman çıkış yapabilir veya hesabınızı kalıcı olarak silebilirsiniz.',
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    'Oturumu kapattığınızda verileriniz buluta yedeklenir; tekrar giriş yaptığınızda tüm camileriniz, zikirleriniz, kaza ve dua notlarınız geri gelir. Yalnızca "Hesabı Sil" derseniz tüm kayıtlar kalıcı olarak silinir.',
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.4),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await FirebaseCanliServisi.bulutVerileriniYedekle();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Tüm camileriniz, zikirleriniz ve kayıtlarınız buluta yedeklendi.'
+                                  : 'Yedekleme yapılamadı. İnternet bağlantınızı kontrol edin.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                    label: const Text('Verilerimi Şimdi Buluta Yedekle'),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
+                            final eskiUid = FirebaseAuth.instance.currentUser?.uid;
+                            await FirebaseCanliServisi.bulutVerileriniYedekle();
                             await FirebaseAuth.instance.signOut();
-                            final p = await SharedPreferences.getInstance();
-                            await p.remove('cami_forum_rol_v1');
-                            await p.remove('cami_forum_yazma_izni_v1');
-                            await p.remove('cami_forum_susturuldu_v1');
+                            await FirebaseCanliServisi.yerelHesapOnbelleginiTemizle(
+                              eskiUid: eskiUid,
+                            );
                             await FirebaseCanliServisi.baslat();
                             if (!mounted) return;
                             await _yukle();
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Oturum kapatıldı.'),
+                                  content: Text(
+                                    'Verileriniz buluta yedeklendi ve oturum kapatıldı. Tekrar giriş yaptığınızda tüm kayıtlarınız geri gelecektir.',
+                                  ),
                                 ),
                               );
                             }
@@ -1206,7 +1349,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                               builder: (dCtx) => AlertDialog(
                                 title: const Text('Hesabı Kalıcı Sil'),
                                 content: const Text(
-                                  'Üyelik hesabınız ve profil kaydınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?',
+                                  'Üyelik hesabınız, bulut yedeğiniz ve tüm profil kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?',
                                 ),
                                 actions: [
                                   TextButton(
@@ -1224,23 +1367,20 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                               ),
                             );
                             if (onay != true) return;
+                            final eskiUid = FirebaseAuth.instance.currentUser?.uid;
                             final hata =
                                 await FirebaseCanliServisi.hesabiKaliciSil();
                             if (hata == null) {
-                              final p = await SharedPreferences.getInstance();
-                              await p.remove('cami_forum_kullanici_adi_v1');
-                              await p.remove('cami_forum_rol_v1');
-                              await p.remove('cami_forum_yazma_izni_v1');
-                              await p.remove('cami_forum_susturuldu_v1');
-                              await p.remove('profil_bio_v1');
-                              await p.remove('profil_cinsiyet_v1');
+                              await FirebaseCanliServisi.yerelHesapOnbelleginiTemizle(
+                                eskiUid: eskiUid,
+                              );
                               await FirebaseCanliServisi.baslat();
                               if (!mounted) return;
                               await _yukle();
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Hesabınız kalıcı olarak silindi.'),
+                                    content: Text('Hesabınız ve tüm bulut kayıtlarınız kalıcı olarak silindi.'),
                                   ),
                                 );
                               }
@@ -1285,6 +1425,612 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             Text(
               etiket,
               style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+/// Tam ekran, sade ve güvenli Huzur Vakti Üyelik Kaydı & Giriş Sayfası.
+/// Kullanım Koşulları + 6698 sayılı KVKK Aydınlatma Metni + Şifre Sıfırlama + E-posta Doğrulama + Bulut Geri Yükleme içerir.
+class UyelikEkrani extends StatefulWidget {
+  final bool baslangicKayitModu;
+  const UyelikEkrani({super.key, this.baslangicKayitModu = true});
+
+  static const String kullanimKosullariMetni = '''
+HUZUR VAKTİ KULLANIM KOŞULLARI VE TOPLULUK SÖZLEŞMESİ
+
+1. Hizmetin Niteliği
+Huzur Vakti (Geliştirici: Aspar — aspardeveloper@gmail.com), tamamen ücretsiz ve reklamsız bir İslami yaşam, namaz vakitleri, Kur'an-ı Kerim ve mahalle cami topluluğu uygulamasıdır.
+
+2. Üyelik ve Hesap Güvenliği
+• Üyelik yalnızca geçerli bir e-posta adresi ile oluşturulur ve e-posta doğrulaması gerektirir.
+• Kullanıcı, hesabının ve şifresinin güvenliğinden kendisi sorumludur.
+• Oturumu kapattığınızda kişisel verileriniz (üye olduğunuz camiler, zikirler, kaza namazları ve dua notları) bulutta güvenle saklanır; aynı hesapla tekrar giriş yaptığınızda verileriniz otomatik olarak geri yüklenir.
+• Hesabınızı ve tüm bulut kayıtlarınızı istediğiniz zaman Profilim > Hesabı Sil bölümünden kalıcı olarak silebilirsiniz.
+
+3. Cami Forumu Topluluk Kuralları
+• Forum kanallarında saygı, edep ve mahalle dayanışması esastır.
+• Küfür, hakaret, argo, nefret söylemi, siyasi/ticari propaganda, izinsiz reklam ve kişisel veri (telefon, adres, kimlik) paylaşımı kesinlikle yasaktır.
+• Cami yöneticileri ve baş yönetici, topluluk düzenini korumak amacıyla uygunsuz mesajları silebilir, önemli duyuruları sabitleyebilir veya kural ihlali yapan hesapları kısıtlayabilir.
+• Cami Forumu ekranında gizlilik amacıyla ekran görüntüsü ve ekran kaydı koruması aktiftir.
+
+4. 6698 SAYILI KVKK AYDINLATMA METNİ VE GİZLİLİK POLİTİKASI
+• Veri Sorumlusu: Aspar (İletişim: aspardeveloper@gmail.com)
+• İşlenen Veriler: Yalnızca gönüllü olarak paylaştığınız e-posta adresi, görünen ad, katıldığınız cami listesi, forum mesajları ve bulut yedekleme kapsamındaki ibadet takip kayıtları işlenir.
+• İşleme Amacı: Üyelik doğrulama, cami topluluğu iletişimi, güvenlik moderasyonu ve cihaz değişiminde kişisel ilerlemenizin korunması.
+• Veri Aktarımı: Verileriniz hiçbir koşulda reklam şirketlerine satılmaz veya ticari amaçla üçüncü taraflarla paylaşılmaz.
+• Haklarınız: 6698 sayılı Kanun'un 11. maddesi uyarınca verilerinize erişme, düzeltme ve kalıcı olarak sildirme hakkına sahipsiniz. Uygulama içinden "Hesabı Sil" seçeneğiyle veya aspardeveloper@gmail.com adresine yazarak tüm verilerinizi sildirebilirsiniz.
+''';
+
+  static Future<void> sozlesmeDialogGoster(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.gavel_rounded, color: Color(0xFF0E7A61), size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Kullanım Koşulları & KVKK',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: const SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Text(
+              kullanimKosullariMetni,
+              style: TextStyle(fontSize: 13, height: 1.5),
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Okudum, Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  State<UyelikEkrani> createState() => _UyelikEkraniState();
+}
+
+class _UyelikEkraniState extends State<UyelikEkrani> {
+  late bool _kayitModu;
+  final _adCtrl = TextEditingController();
+  final _epostaCtrl = TextEditingController();
+  final _sifreCtrl = TextEditingController();
+  final _sifreTekrarCtrl = TextEditingController();
+
+  bool _sifreGizli = true;
+  bool _sozlesmeOnay = false;
+  bool _islemde = false;
+  bool _dogrulamaBekliyor = false;
+  String? _hataMesaji;
+  String? _bilgiMesaji;
+
+  @override
+  void initState() {
+    super.initState();
+    _kayitModu = widget.baslangicKayitModu;
+    final u = FirebaseAuth.instance.currentUser;
+    if (u != null && !u.isAnonymous && !u.emailVerified) {
+      _epostaCtrl.text = u.email ?? '';
+      _dogrulamaBekliyor = true;
+      _bilgiMesaji =
+          'Doğrulama bağlantısı ${u.email ?? "e-posta"} adresine gönderildi. Gelen kutunuzu (veya spam/gereksiz klasörünü) kontrol edip bağlantıya tıkladıktan sonra aşağıdan onaylayın.';
+    }
+  }
+
+  @override
+  void dispose() {
+    _adCtrl.dispose();
+    _epostaCtrl.dispose();
+    _sifreCtrl.dispose();
+    _sifreTekrarCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _gonder() async {
+    final ad = _adCtrl.text.trim();
+    final mail = _epostaCtrl.text.trim();
+    final sifre = _sifreCtrl.text.trim();
+    final sifreTekrar = _sifreTekrarCtrl.text.trim();
+
+    if (_kayitModu && ad.length < 3) {
+      setState(() => _hataMesaji = 'Lütfen en az 3 harfli bir ad soyad veya görünen isim girin.');
+      return;
+    }
+    if (!mail.contains('@') || !mail.contains('.')) {
+      setState(() => _hataMesaji = 'Lütfen geçerli bir e-posta adresi girin.');
+      return;
+    }
+    if (sifre.length < 6) {
+      setState(() => _hataMesaji = 'Şifreniz en az 6 karakter olmalıdır.');
+      return;
+    }
+    if (_kayitModu && sifre != sifreTekrar) {
+      setState(() => _hataMesaji = 'Girdiğiniz şifreler birbiriyle eşleşmiyor.');
+      return;
+    }
+    if (_kayitModu && !_sozlesmeOnay) {
+      setState(() => _hataMesaji = 'Üyelik oluşturmak için Kullanım Koşulları ve KVKK metnini onaylamalısınız.');
+      return;
+    }
+
+    setState(() {
+      _islemde = true;
+      _hataMesaji = null;
+      _bilgiMesaji = null;
+    });
+
+    try {
+      if (!FirebaseCanliServisi.hazir) {
+        await FirebaseCanliServisi.baslat();
+      }
+      UserCredential cred;
+      if (_kayitModu) {
+        cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: mail,
+          password: sifre,
+        );
+        await cred.user?.sendEmailVerification();
+        await FirebaseCanliServisi.kullaniciProfiliKaydet(
+          kullaniciAdi: ad,
+          cinsiyet: 'belirtilmedi',
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('cami_forum_kullanici_adi_v1', ad);
+        await prefs.setBool('cami_forum_kvkk_v1', true);
+        await FirebaseCanliServisi.bulutVerileriniYedekle();
+        if (mounted) {
+          setState(() {
+            _dogrulamaBekliyor = true;
+            _bilgiMesaji =
+                'Üyeliğiniz oluşturuldu! Doğrulama bağlantısı $mail adresine gönderildi. Bağlantıya tıkladıktan sonra "Doğrulamayı Kontrol Et" düğmesine basın.';
+          });
+        }
+      } else {
+        cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: mail,
+          password: sifre,
+        );
+        await FirebaseCanliServisi.bulutVerileriniGeriYukle();
+        if (cred.user?.emailVerified == true) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Hoş geldiniz! Hesabınız ve bulut kayıtlarınız geri yüklendi.'),
+              ),
+            );
+            Navigator.pop(context, true);
+          }
+        } else {
+          if (mounted) {
+            setState(() {
+              _dogrulamaBekliyor = true;
+              _bilgiMesaji =
+                  'Giriş yapıldı ancak e-posta adresiniz henüz doğrulanmamış. $mail gelen kutusundaki doğrulama bağlantısına tıklayıp aşağıdan kontrol edin.';
+            });
+          }
+        }
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() => _hataMesaji = FirebaseCanliServisi.turkceHata(e));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _hataMesaji = FirebaseCanliServisi.turkceHata(e));
+      }
+    } finally {
+      if (mounted) setState(() => _islemde = false);
+    }
+  }
+
+  Future<void> _dogrulamaKontrolEt() async {
+    setState(() {
+      _islemde = true;
+      _hataMesaji = null;
+    });
+    try {
+      await FirebaseAuth.instance.currentUser?.reload();
+      final u = FirebaseAuth.instance.currentUser;
+      if (u != null && u.emailVerified) {
+        await FirebaseCanliServisi.bulutVerileriniGeriYukle();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('E-posta doğrulandı! Hesabınız kullanıma hazır.'),
+            ),
+          );
+          Navigator.pop(context, true);
+        }
+      } else if (mounted) {
+        setState(() {
+          _hataMesaji =
+              'E-posta henüz doğrulanmamış görünüyor. Gelen kutunuzdaki bağlantıya tıkladıktan birkaç saniye sonra tekrar deneyin.';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _hataMesaji = FirebaseCanliServisi.turkceHata(e));
+    } finally {
+      if (mounted) setState(() => _islemde = false);
+    }
+  }
+
+  Future<void> _sifremiUnuttum() async {
+    final mail = _epostaCtrl.text.trim();
+    if (!mail.contains('@') || !mail.contains('.')) {
+      setState(() => _hataMesaji = 'Şifre sıfırlama bağlantısı için önce e-posta adresinizi yazın.');
+      return;
+    }
+    setState(() {
+      _islemde = true;
+      _hataMesaji = null;
+    });
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: mail);
+      if (mounted) {
+        setState(() {
+          _bilgiMesaji =
+              'Şifre sıfırlama bağlantısı $mail adresine gönderildi. Gelen kutunuzu kontrol edin.';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _hataMesaji = FirebaseCanliServisi.turkceHata(e));
+    } finally {
+      if (mounted) setState(() => _islemde = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _kayitModu ? 'Üyelik Oluştur' : 'Giriş Yap',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: [
+            // Üst Karşılama Kartı
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF0B3B2E), Color(0xFF134E3D)]
+                      : const [Color(0xFF0E6B53), Color(0xFF14876A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                ),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.mosque_rounded, color: Color(0xFFE5C158), size: 28),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Huzur Vakti Üyelik',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Tamamen ücretsiz ve reklamsız. Üye olduğunuz camiler, zikirleriniz, kaza namazlarınız ve dua notlarınız bulutta güvenle saklanır.',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12.5,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Giriş / Yeni Hesap Seçici
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _kayitModu = true;
+                        _hataMesaji = null;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          color: _kayitModu ? cs.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Yeni Hesap Oluştur',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: _kayitModu ? cs.onPrimary : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _kayitModu = false;
+                        _hataMesaji = null;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          color: !_kayitModu ? cs.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Giriş Yap',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: !_kayitModu ? cs.onPrimary : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            if (_hataMesaji != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB91C1C).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFB91C1C).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _hataMesaji!,
+                        style: const TextStyle(fontSize: 12.5, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            if (_bilgiMesaji != null) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E7A61).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF0E7A61).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.mark_email_read_rounded, color: Color(0xFF0E7A61), size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _bilgiMesaji!,
+                            style: const TextStyle(fontSize: 12.5, height: 1.4),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_dogrulamaBekliyor) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _islemde ? null : _dogrulamaKontrolEt,
+                              icon: const Icon(Icons.verified_rounded, size: 18),
+                              label: const Text('Doğrulamayı Kontrol Et'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _islemde
+                                ? null
+                                : () async {
+                                    try {
+                                      await FirebaseAuth.instance.currentUser
+                                          ?.sendEmailVerification();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Doğrulama bağlantısı tekrar gönderildi.'),
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        setState(() => _hataMesaji =
+                                            FirebaseCanliServisi.turkceHata(e));
+                                      }
+                                    }
+                                  },
+                            child: const Text('Tekrar Gönder'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+
+            if (_kayitModu) ...[
+              TextField(
+                controller: _adCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: 'Ad Soyad / Görünen İsim',
+                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            TextField(
+              controller: _epostaCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: 'E-posta Adresi',
+                prefixIcon: const Icon(Icons.email_outlined),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            TextField(
+              controller: _sifreCtrl,
+              obscureText: _sifreGizli,
+              decoration: InputDecoration(
+                labelText: 'Şifre (en az 6 karakter)',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _sifreGizli
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _sifreGizli = !_sifreGizli),
+                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+
+            if (_kayitModu) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _sifreTekrarCtrl,
+                obscureText: _sifreGizli,
+                decoration: InputDecoration(
+                  labelText: 'Şifre Tekrar',
+                  prefixIcon: const Icon(Icons.lock_reset_rounded),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _sozlesmeOnay
+                        ? cs.primary.withValues(alpha: 0.6)
+                        : cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CheckboxListTile(
+                      value: _sozlesmeOnay,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text(
+                        'Kullanım Koşulları, Topluluk Kuralları ve 6698 sayılı KVKK Aydınlatma Metnini okudum, onaylıyorum.',
+                        style: TextStyle(fontSize: 12.5, height: 1.35),
+                      ),
+                      onChanged: (v) => setState(() => _sozlesmeOnay = v ?? false),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => UyelikEkrani.sozlesmeDialogGoster(context),
+                        icon: const Icon(Icons.article_outlined, size: 17),
+                        label: const Text('Sözleşme & KVKK Metnini Oku'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _islemde ? null : _sifremiUnuttum,
+                  child: const Text('Şifremi Unuttum'),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 50,
+              child: FilledButton.icon(
+                onPressed: _islemde ? null : _gonder,
+                icon: _islemde
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Icon(_kayitModu ? Icons.how_to_reg_rounded : Icons.login_rounded),
+                label: Text(
+                  _kayitModu ? 'Üyelik Oluştur & E-posta Doğrula' : 'Giriş Yap',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
           ],
         ),

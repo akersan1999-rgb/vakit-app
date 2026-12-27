@@ -35,6 +35,7 @@ import 'widget_servisi.dart';
 import 'otuz_iki_farz_ekrani.dart';
 import 'mevlid_ekrani.dart';
 import 'hutbeler_ekrani.dart';
+import 'cami_forum_ekrani.dart';
 import 'peygamberler_ekrani.dart';
 import 'tecvid_rehberi_ekrani.dart';
 import 'zekat_ekrani.dart';
@@ -292,15 +293,158 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     await prefs.setBool('namaz_mazeret_modu', yeni);
   }
 
+  DateTime? _vakitZamaniAnahtardan(String anahtar) {
+    switch (anahtar) {
+      case 'imsak':
+      case 'sabah':
+        return _bugunVakitleri.fajr;
+      case 'ogle':
+        return _bugunVakitleri.dhuhr;
+      case 'ikindi':
+        return _bugunVakitleri.asr;
+      case 'aksam':
+        return _bugunVakitleri.maghrib;
+      case 'yatsi':
+        return _bugunVakitleri.isha;
+      default:
+        return null;
+    }
+  }
+
+  void _besVakitTebrikGoster(int seri) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dCtx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.72, end: 1.0),
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.elasticOut,
+          builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0E3A2D), Color(0xFF071D17)],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.7),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.25),
+                  blurRadius: 28,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFE5C158).withValues(alpha: 0.18),
+                    border: Border.all(
+                      color: const Color(0xFFE5C158),
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.nights_stay_rounded,
+                    color: Color(0xFFE5C158),
+                    size: 38,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Elhamdülillah!',
+                  style: TextStyle(
+                    color: Color(0xFFE5C158),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Bugünün 5 vakit namazını eksiksiz tamamladınız. Yüce Rabbimiz kabul ve makbul eylesin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5C158).withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$seri Günlük Namaz Serisi',
+                    style: const TextStyle(
+                      color: Color(0xFFFFE599),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFE5C158),
+                      foregroundColor: const Color(0xFF071A15),
+                    ),
+                    onPressed: () => Navigator.pop(dCtx),
+                    child: const Text(
+                      'Âmin',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _vakitKilindiDegistir(String anahtar) async {
     final prefs = await SharedPreferences.getInstance();
     final bugunKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final dunKey = DateFormat('yyyy-MM-dd')
         .format(DateTime.now().subtract(const Duration(days: 1)));
 
+    final isaretli = _bugunKilinanlar.contains(anahtar);
+    if (!isaretli) {
+      final vZaman = _vakitZamaniAnahtardan(anahtar);
+      if (vZaman != null && DateTime.now().isBefore(vZaman)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Bu vakit henüz girmedi; vakti girdiğinde işaretleyebilirsiniz.'),
+            ),
+          );
+        }
+        return;
+      }
+    }
+
     if (!mounted) return;
     setState(() {
-      if (_bugunKilinanlar.contains(anahtar)) {
+      if (isaretli) {
         _bugunKilinanlar.remove(anahtar);
       } else {
         _bugunKilinanlar.add(anahtar);
@@ -311,10 +455,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
     final sonTamGun = prefs.getString('namaz_seri_son_tam_gun') ?? '';
     if (_bugunKilinanlar.length == 5 && sonTamGun != bugunKey) {
+      // Önceki seriyi yedekle ki yanlışlıkla tıklandıysa geri alınabilsin
+      await prefs.setInt('namaz_seri_onceki_gun', _seriGun);
+      await prefs.setString('namaz_seri_onceki_tam_gun', sonTamGun);
       final yeniSeri = (sonTamGun == dunKey) ? _seriGun + 1 : 1;
       await prefs.setInt('namaz_seri_gun', yeniSeri);
       await prefs.setString('namaz_seri_son_tam_gun', bugunKey);
-      if (mounted) setState(() => _seriGun = yeniSeri);
+      if (mounted) {
+        setState(() => _seriGun = yeniSeri);
+        _besVakitTebrikGoster(yeniSeri);
+      }
+    } else if (_bugunKilinanlar.length < 5 && sonTamGun == bugunKey) {
+      // Yanlışlıkla doldurulup geri alındıysa bugünün serisini temizce geri al
+      final oncekiSeri = prefs.getInt('namaz_seri_onceki_gun') ?? 0;
+      final oncekiTamGun = prefs.getString('namaz_seri_onceki_tam_gun') ?? '';
+      await prefs.setInt('namaz_seri_gun', oncekiSeri);
+      await prefs.setString('namaz_seri_son_tam_gun', oncekiTamGun);
+      if (mounted) setState(() => _seriGun = oncekiSeri);
     }
   }
 
@@ -677,6 +834,16 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   )
                 : const Icon(Icons.my_location),
             tooltip: 'GPS konumunu güncelle',
+          ),
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+              ),
+            ),
+            icon: const Icon(Icons.forum_rounded),
+            tooltip: 'Cami Forumu',
           ),
           IconButton(
             tooltip: 'Profilim & Hesabım',

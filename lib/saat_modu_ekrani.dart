@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Samsung Galaxy Watch (Wear OS) uyumlu AMOLED Saat Modu &
+/// Wear OS Akıllı Saat uyumlu AMOLED Saat Modu &
 /// Akıllı Saat Kurulum / Senkronizasyon Ekranı (Ayarlar içinden erişilir).
 class SaatModuEkrani extends StatefulWidget {
   final double lat;
@@ -238,7 +238,7 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
                 onPressed: _saatApkIndir,
                 icon: const Icon(Icons.download_rounded),
                 label: const Text(
-                  'Samsung Galaxy Watch (Wear OS) APK İndir',
+                  'Wear OS Akıllı Saat APK İndir',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -267,7 +267,7 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Samsung Galaxy Watch & Wear OS Bağlantısı',
+                          'Wear OS Akıllı Saat Bağlantısı',
                           style: TextStyle(
                             color: Color(0xFFF6D97A),
                             fontWeight: FontWeight.bold,
@@ -279,7 +279,7 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
                   ),
                   SizedBox(height: 10),
                   Text(
-                    '1. Bildirim Eşleme: Galaxy Wearable uygulamasından Bildirimler > Uygulama Bildirimleri bölümüne girip "Huzur Vakti"ni açın.\n'
+                    '1. Bildirim Eşleme: Akıllı saat (Wear OS) uygulamasından Bildirimler > Uygulama Bildirimleri bölümüne girip "Huzur Vakti"ni açın.\n'
                     '2. Bağımsız Saat Uygulaması: Yukarıdan Wear OS APK dosyasını telefonunuza indirip Wear Installer 2 ile Wi-Fi üzerinden saatinize kurabilirsiniz.\n'
                     '3. Bu ekranı ayrıca telefonunuzda gece başucu AMOLED saat modu olarak da kullanabilirsiniz.',
                     style: TextStyle(

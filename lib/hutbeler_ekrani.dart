@@ -515,10 +515,24 @@ Gençlerimize yalnızca nasihat etmekle yetinmeyelim; onlara güzel örnek olal�
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
-                      child: const CustomPaint(
-                        painter: GeometrikDesenPainter(
-                          renk: Color(0x16E5C158),
-                          boyut: 52,
+                      child: Image.asset(
+                        'assets/hutbe_banner.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            const Color(0xFF071A15).withValues(alpha: 0.72),
+                            const Color(0xFF0B2E24).withValues(alpha: 0.90),
+                          ],
                         ),
                       ),
                     ),

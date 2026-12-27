@@ -957,111 +957,184 @@ class _DualarEkraniState extends State<DualarEkrani> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               child: Column(
                 children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  // Sade ve estetik tek satırlık üst kontrol çubuğu
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.30),
+                      ),
+                    ),
                     child: Row(
                       children: [
-                        ...List.generate(_zikirler.length, (i) {
-                          final (ad, h) = _zikirler[i];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text('$ad ($h)'),
-                              selected: _seciliZikir == i,
-                              onSelected: (_) {
-                                setState(() {
-                                  _seciliZikir = i;
-                                  _sayac = 0;
-                                });
-                                _zikirKaydet();
-                              },
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              showModalBottomSheet<void>(
+                                context: context,
+                                showDragHandle: true,
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                                ),
+                                builder: (sCtx) => StatefulBuilder(
+                                  builder: (sCtx, setSheet) => SafeArea(
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text(
+                                            'Zikir Seçimi',
+                                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: [
+                                              ...List.generate(_zikirler.length, (i) {
+                                                final (ad, h) = _zikirler[i];
+                                                return ChoiceChip(
+                                                  label: Text('$ad ($h)'),
+                                                  selected: _seciliZikir == i,
+                                                  onSelected: (_) {
+                                                    setState(() {
+                                                      _seciliZikir = i;
+                                                      _sayac = 0;
+                                                    });
+                                                    _zikirKaydet();
+                                                    Navigator.pop(sCtx);
+                                                  },
+                                                );
+                                              }),
+                                              ActionChip(
+                                                avatar: const Icon(Icons.add_rounded, size: 18),
+                                                label: const Text('Özel Zikir'),
+                                                onPressed: () {
+                                                  Navigator.pop(sCtx);
+                                                  _ozelZikirEkle();
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 18),
+                                          const Text(
+                                            'Tesbih Taşı & Rengi',
+                                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: List.generate(_tesbihTemalari.length, (ti) {
+                                              final (tAd, tAna, _, _) = _tesbihTemalari[ti];
+                                              return ChoiceChip(
+                                                avatar: CircleAvatar(backgroundColor: tAna, radius: 8),
+                                                label: Text(tAd),
+                                                selected: _tesbihTema == ti,
+                                                onSelected: (_) {
+                                                  setState(() => _tesbihTema = ti);
+                                                  setSheet(() {});
+                                                },
+                                              );
+                                            }),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: _tesbihTemalari[_tesbihTema].$2.withValues(alpha: 0.25),
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    size: 18,
+                                    color: _tesbihTemalari[_tesbihTema].$4,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        zAd,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Hedef: $hedef • Tur: $tur • Değiştir',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          );
-                        }),
-                        ActionChip(
-                          avatar: const Icon(Icons.add, size: 18),
-                          label: const Text('Özel Zikir'),
-                          onPressed: _ozelZikirEkle,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _sesAcik ? 'Sesi Kapat' : 'Sesi Aç',
+                          onPressed: () {
+                            setState(() => _sesAcik = !_sesAcik);
+                            _zikirKaydet();
+                          },
+                          icon: Icon(
+                            _sesAcik ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                            color: _sesAcik ? const Color(0xFFE5C158) : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _titresimAcik ? 'Titreşimi Kapat' : 'Titreşimi Aç',
+                          onPressed: () {
+                            setState(() => _titresimAcik = !_titresimAcik);
+                            _zikirKaydet();
+                          },
+                          icon: Icon(
+                            Icons.vibration_rounded,
+                            color: _titresimAcik ? const Color(0xFFE5C158) : cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      FilterChip(
-                        avatar: Icon(
-                          _sesAcik ? Icons.volume_up : Icons.volume_off,
-                          size: 18,
-                        ),
-                        label: const Text('Ses'),
-                        selected: _sesAcik,
-                        onSelected: (v) {
-                          setState(() => _sesAcik = v);
-                          _zikirKaydet();
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        avatar: const Icon(Icons.vibration, size: 18),
-                        label: const Text('Titreşim'),
-                        selected: _titresimAcik,
-                        onSelected: (v) {
-                          setState(() => _titresimAcik = v);
-                          _zikirKaydet();
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      ActionChip(
-                        avatar: const Icon(Icons.undo, size: 18),
-                        label: const Text('-1'),
-                        onPressed: _sayac > 0 ? _zikirGeriAl : null,
-                      ),
-                      const SizedBox(width: 6),
-                      ActionChip(
-                        avatar: const Icon(Icons.refresh, size: 18),
-                        label: const Text('Sıfırla'),
-                        onPressed: () {
-                          setState(() => _sayac = 0);
-                          _zikirKaydet();
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(_tesbihTemalari.length, (ti) {
-                        final (tAd, tAna, _, _) = _tesbihTemalari[ti];
-                        final secili = _tesbihTema == ti;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: ChoiceChip(
-                            avatar: CircleAvatar(backgroundColor: tAna, radius: 7),
-                            label: Text(tAd, style: const TextStyle(fontSize: 12)),
-                            selected: secili,
-                            onSelected: (_) => setState(() => _tesbihTema = ti),
-                          ),
-                        );
-                      }),
                     ),
                   ),
                   const Spacer(),
                   Text(
                     zAd,
+                    textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
                         .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                        ?.copyWith(fontWeight: FontWeight.w900),
                   ),
-                  Text('Hedef: $hedef  •  Tur: $tur'),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hedef $hedef  •  $tur. Tur',
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   GestureDetector(
                     onTap: _zikirArtir,
                     onVerticalDragEnd: (det) {
@@ -1144,9 +1217,61 @@ class _DualarEkraniState extends State<DualarEkrani> {
                     ),
                   ),
                   const Spacer(),
-                  Text(
-                    'Toplam zikir: $_toplam',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _sayac > 0 ? _zikirGeriAl : null,
+                          icon: const Icon(Icons.undo_rounded, size: 18),
+                          label: const Text('Geri Al'),
+                        ),
+                        Text(
+                          'Toplam: $_toplam',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _sayac == 0
+                              ? null
+                              : () async {
+                                  final onay = await showDialog<bool>(
+                                    context: context,
+                                    builder: (dCtx) => AlertDialog(
+                                      title: const Text('Sayacı Sıfırla'),
+                                      content: const Text('Mevcut zikir sayacını sıfırlamak istiyor musunuz?'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(dCtx, false),
+                                          child: const Text('İptal'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () => Navigator.pop(dCtx, true),
+                                          child: const Text('Sıfırla'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (onay == true) {
+                                    setState(() => _sayac = 0);
+                                    _zikirKaydet();
+                                  }
+                                },
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Sıfırla'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
