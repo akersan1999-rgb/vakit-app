@@ -695,12 +695,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             ),
           );
         }
-        final tumUyeler = snapshot.data ?? [];
-        final liste = basYonetici
-            ? tumUyeler
-            : tumUyeler
-                .where((k) => (k['rol'] ?? 'cemaat').toString() == 'cemaat')
-                .toList();
+        final liste = snapshot.data ?? [];
         if (liste.isEmpty) {
           return _bosDurum(
             Icons.forum_outlined,
@@ -950,7 +945,12 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        final uyeler = snap.data ?? [];
+        final tumUyeler = snap.data ?? [];
+        final uyeler = basYonetici
+            ? tumUyeler
+            : tumUyeler
+                .where((k) => (k['rol'] ?? 'cemaat').toString() == 'cemaat')
+                .toList();
         if (uyeler.isEmpty) {
           return _bosDurum(
             Icons.people_outline_rounded,
