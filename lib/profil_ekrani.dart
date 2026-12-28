@@ -885,12 +885,12 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 42),
+                const SizedBox(height: 44),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
                   child: Column(
                     children: [
-                const SizedBox(height: 44),
+                const SizedBox(height: 4),
                 const Text(
                   'السَّلَامُ عَلَيْكُمْ',
                   style: TextStyle(
@@ -933,29 +933,31 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                // Avatar renk seçici
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(_avatarRenkleri.length, (i) {
-                    final secili = _avatarRenkIndex == i;
-                    return GestureDetector(
-                      onTap: () => setState(() => _avatarRenkIndex = i),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 5),
-                        width: secili ? 28 : 22,
-                        height: secili ? 28 : 22,
-                        decoration: BoxDecoration(
-                          color: _avatarRenkleri[i],
-                          shape: BoxShape.circle,
-                          border: secili
-                              ? Border.all(color: HuzurTema.altinParlak, width: 2.5)
-                              : null,
+                if (_avatarGorsel.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  // Harf avatarı renk seçici (fotoğraf seçiliyse kalabalık yapmaz)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_avatarRenkleri.length, (i) {
+                      final secili = _avatarRenkIndex == i;
+                      return GestureDetector(
+                        onTap: () => setState(() => _avatarRenkIndex = i),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 5),
+                          width: secili ? 26 : 20,
+                          height: secili ? 26 : 20,
+                          decoration: BoxDecoration(
+                            color: _avatarRenkleri[i],
+                            shape: BoxShape.circle,
+                            border: secili
+                                ? Border.all(color: HuzurTema.altinParlak, width: 2.5)
+                                : null,
+                          ),
                         ),
-                      ),
-                    );
-                  }),
-                ),
+                      );
+                    }),
+                  ),
+                ],
                     ],
                   ),
                 ),

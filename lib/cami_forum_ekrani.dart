@@ -499,19 +499,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   }
 
   Future<void> _manuelCamiEkleDialog() async {
-    final u = FirebaseAuth.instance.currentUser;
     final ustYonetici = _ustYoneticiMi;
-    if (!ustYonetici && (u == null || u.isAnonymous || !u.emailVerified)) {
+    if (!ustYonetici) {
       _ustBildirimGoster(
-        'Cami eklemek için önce e-posta hesabınızla giriş yapıp doğrulayın.',
-        hata: true,
-      );
-      _uyelikDogrulamaSheetAc();
-      return;
-    }
-    if (!ustYonetici && _katilinanCamiler.length >= 5) {
-      _ustBildirimGoster(
-        'En fazla 5 camiye katılabilirsiniz. Yeni cami eklemek için birinden ayrılın.',
+        'Rastgele cami oluşturma kapalıdır. Üyeler yalnızca haritada doğrulanmış 5 km çevresindeki camilere katılabilir; yeni forum sayfasını yalnızca Üst Yönetici açabilir.',
         hata: true,
       );
       return;
@@ -2738,12 +2729,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             tooltip: 'Canlı Mesajları Yenile',
             onPressed: () {
               _bulutDinle();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Cami forumu canlı bağlantısı yenilendi'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
+              _ustBildirimGoster('Cami forumu canlı bağlantısı yenilendi.');
             },
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -2751,6 +2737,93 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       ),
       body: Column(
         children: [
+          // Aktif Kullanıcı Kimlik & Yetki Bilgi Şeridi
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF10221D)
+                  : const Color(0xFFF4EFE2),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: isDark ? 0.30 : 0.42),
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: _ustYoneticiMi
+                      ? const Color(0xFFD4A024)
+                      : cs.primary.withValues(alpha: 0.2),
+                  child: Icon(
+                    _ustYoneticiMi
+                        ? Icons.admin_panel_settings_rounded
+                        : (_kullaniciRol == 'yonetici'
+                            ? Icons.verified_user_rounded
+                            : Icons.person_rounded),
+                    size: 16,
+                    color: _ustYoneticiMi ? const Color(0xFF0A1412) : cs.primary,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _kullaniciAdi.trim().isEmpty ? 'Misafir Kullanıcı' : _kullaniciAdi.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.8,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        (aktifKullanici != null && !aktifKullanici.isAnonymous && (aktifKullanici.email ?? '').isNotEmpty)
+                            ? aktifKullanici.email!
+                            : 'Giriş yapılmadı • Sadece okuma',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _ustYoneticiMi
+                        ? const Color(0xFFD4A024).withValues(alpha: 0.2)
+                        : (_yazmaYetkisiVar
+                            ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                            : cs.surfaceContainerHighest),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    _ustYoneticiMi
+                        ? 'Üst Yönetici'
+                        : (_kullaniciRol == 'yonetici'
+                            ? 'Alt Yönetici'
+                            : (_yazmaYetkisiVar ? 'Onaylı Üye' : 'Üye')),
+                    style: TextStyle(
+                      fontSize: 10.8,
+                      fontWeight: FontWeight.w800,
+                      color: _ustYoneticiMi
+                          ? const Color(0xFFE5C158)
+                          : (_yazmaYetkisiVar ? const Color(0xFF10B981) : cs.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           // Osmanlı Camii Görsel Başlık Banner'ı
           Container(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -3004,8 +3077,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             const SizedBox(height: 6),
                             Text(
                               _ustYoneticiMi
-                                  ? 'Üst Yönetici olarak GPS zorunluluğundan muafsınız. Aşağıdan 5 km çevreyi tarayabilir veya dilediğiniz camiyi doğrudan ekleyip yönetebilirsiniz.'
-                                  : 'Bulunduğunuz konumun 5 km çevresindeki camiler taranır. Caminiz haritada yoksa "+ Cami Ekle" ile (5 cami sınırı içinde) ekleyebilirsiniz.',
+                                  ? 'Üst Yönetici olarak GPS zorunluluğundan muafsınız. Haritadaki 5 km camileri tarayabilir veya istisnai olarak yeni bir forum sayfası açabilirsiniz.'
+                                  : 'Güvenlik ve doğruluk için yalnızca haritada (Maps/OSM) doğrulanmış, 5 km çevrenizdeki gerçek camilere katılabilirsiniz. Yeni forum sayfası açma yetkisi yalnızca Üst Yöneticiye aittir.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12.8,
@@ -3019,25 +3092,20 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                FilledButton.icon(
-                                  onPressed: _manuelCamiEkleDialog,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: _ustYoneticiMi
-                                        ? const Color(0xFFD4A024)
-                                        : cs.primary,
-                                    foregroundColor: _ustYoneticiMi
-                                        ? const Color(0xFF0A1412)
-                                        : cs.onPrimary,
+                                if (_ustYoneticiMi)
+                                  FilledButton.icon(
+                                    onPressed: _manuelCamiEkleDialog,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFFD4A024),
+                                      foregroundColor: const Color(0xFF0A1412),
+                                    ),
+                                    icon: const Icon(Icons.add_business_rounded, size: 17),
+                                    label: const Text('Yeni Forum Sayfası Aç (Üst Yönetici)'),
                                   ),
-                                  icon: const Icon(Icons.add_location_alt_rounded, size: 17),
-                                  label: Text(
-                                    _ustYoneticiMi ? 'Cami Ekle / Aç (Üst Yönetici)' : 'Cami Ekle',
-                                  ),
-                                ),
-                                OutlinedButton.icon(
+                                FilledButton.tonalIcon(
                                   onPressed: () => _gpsCamileriYukle(kullaniciTetikledi: true),
                                   icon: const Icon(Icons.gps_fixed_rounded, size: 16),
-                                  label: const Text('5 km Tara (GPS)'),
+                                  label: const Text('5 km Doğrulanmış Camileri Tara'),
                                 ),
                                 if (_katilinanCamiler.isNotEmpty)
                                   TextButton.icon(
@@ -3066,7 +3134,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: const Text(
-                            '5 km çevrenizdeki camileri görmek için "5 km Tara (GPS)" butonuna dokunun veya "+ Cami Ekle" ile caminizi ekleyin.',
+                            'Haritada doğrulanmış 5 km çevrenizdeki camileri listelemek için "5 km Doğrulanmış Camileri Tara" butonuna dokunun.',
                             textAlign: TextAlign.center,
                           ),
                         )

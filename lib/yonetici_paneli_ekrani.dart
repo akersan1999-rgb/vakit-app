@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_canli_servisi.dart';
@@ -1301,12 +1304,73 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   }) async {
     final ilCtrl = TextEditingController(text: mevcutIl);
     final ilceCtrl = TextEditingController(text: mevcutIlce);
-    final camiCtrl = TextEditingController(text: mevcutCami);
+    String seciliCami = mevcutCami.trim();
     bool yUyeler = mevcutYetkiler['uyeler'] != false;
     bool yForum = mevcutYetkiler['forum'] != false;
     bool ySikayet = mevcutYetkiler['sikayetler'] != false;
     bool yFoto = mevcutYetkiler['duyuruFoto'] != false;
+    bool camiAraniyor = false;
+    String? camiAramaNotu;
+    final prefs = await SharedPreferences.getInstance();
+    List<String> dogrulanmisCamiler = List<String>.from(
+      prefs.getStringList('gps_camiler_v1') ?? const [],
+    );
+    if (seciliCami.isNotEmpty && !dogrulanmisCamiler.contains(seciliCami)) {
+      dogrulanmisCamiler.insert(0, seciliCami);
+    }
 
+    Future<void> haritadanCamileriGetir(void Function(void Function()) setD) async {
+      final il = ilCtrl.text.trim();
+      final ilce = ilceCtrl.text.trim();
+      if (il.isEmpty && ilce.isEmpty) {
+        setD(() => camiAramaNotu = 'Önce İl veya İlçe yazıp haritadan doğrulayın.');
+        return;
+      }
+      setD(() {
+        camiAraniyor = true;
+        camiAramaNotu = null;
+      });
+      try {
+        final sorgu = Uri.encodeComponent('cami $ilce $il Türkiye'.trim());
+        final res = await http
+            .get(
+              Uri.parse(
+                'https://nominatim.openstreetmap.org/search?format=json&q=$sorgu&limit=25',
+              ),
+              headers: const {
+                'User-Agent': 'HuzurVakti/10.17 (aspardeveloper@gmail.com)',
+              },
+            )
+            .timeout(const Duration(seconds: 10));
+        if (res.statusCode == 200) {
+          final liste = jsonDecode(utf8.decode(res.bodyBytes)) as List? ?? [];
+          final bulunan = <String>[];
+          for (final item in liste) {
+            final adParcasi = (item['display_name'] ?? '').toString().split(',').first.trim();
+            if (adParcasi.isNotEmpty && !bulunan.contains(adParcasi)) {
+              bulunan.add(adParcasi);
+            }
+          }
+          setD(() {
+            if (bulunan.isNotEmpty) {
+              dogrulanmisCamiler = bulunan;
+              if (seciliCami.isNotEmpty && !dogrulanmisCamiler.contains(seciliCami)) {
+                dogrulanmisCamiler.insert(0, seciliCami);
+              }
+              camiAramaNotu = 'Haritada doğrulanmış ${bulunan.length} cami listelendi.';
+            } else {
+              camiAramaNotu = 'Bu bölgede haritada kayıtlı cami dönmedi. İl/ilçe adını kontrol edin.';
+            }
+          });
+        }
+      } catch (_) {
+        setD(() => camiAramaNotu = 'Harita bağlantısı zaman aşımına uğradı. Tekrar deneyin.');
+      } finally {
+        setD(() => camiAraniyor = false);
+      }
+    }
+
+    if (!mounted) return;
     await showDialog(
       context: context,
       builder: (dCtx) => StatefulBuilder(
@@ -1315,12 +1379,14 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: ilCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Yetkili İl (örn. Balıkesir)',
                     border: OutlineInputBorder(),
+                    isDense: true,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1329,15 +1395,50 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                   decoration: const InputDecoration(
                     labelText: 'Yetkili İlçe (örn. Bandırma)',
                     border: OutlineInputBorder(),
+                    isDense: true,
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: camiCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Yetkili Cami (boş = ilçedeki tüm camiler)',
-                    border: OutlineInputBorder(),
+                OutlinedButton.icon(
+                  onPressed: camiAraniyor ? null : () => haritadanCamileriGetir(setD),
+                  icon: camiAraniyor
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.map_rounded, size: 17),
+                  label: const Text('Haritadan Doğrulanmış Camileri Getir'),
+                ),
+                if (camiAramaNotu != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    camiAramaNotu!,
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFFE5C158)),
                   ),
+                ],
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: seciliCami.isEmpty ? '' : (dogrulanmisCamiler.contains(seciliCami) ? seciliCami : ''),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Doğrulanmış Yetkili Cami Seçin',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: '',
+                      child: Text('İlçe Geneli (Tüm Doğrulanmış Camiler)'),
+                    ),
+                    ...dogrulanmisCamiler.map(
+                      (c) => DropdownMenuItem<String>(
+                        value: c,
+                        child: Text(c, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) => setD(() => seciliCami = v ?? ''),
                 ),
                 const Divider(height: 20),
                 CheckboxListTile(
@@ -1379,7 +1480,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                   hedefUid: uid,
                   yetkiliIl: ilCtrl.text.trim(),
                   yetkiliIlce: ilceCtrl.text.trim(),
-                  yetkiliCami: camiCtrl.text.trim(),
+                  yetkiliCami: seciliCami,
                   altYetkiler: {
                     'uyeler': yUyeler,
                     'forum': yForum,
@@ -1402,7 +1503,6 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     );
     ilCtrl.dispose();
     ilceCtrl.dispose();
-    camiCtrl.dispose();
   }
 
 }
