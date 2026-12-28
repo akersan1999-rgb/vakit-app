@@ -598,14 +598,39 @@ class FirebaseCanliServisi {
         .map((snap) => snap.data() ?? {'forumAktif': true, 'bakimMesaji': ''});
   }
 
+  static String? sonForumDurumHatasi;
+
+  static Future<Map<String, dynamic>> forumDurumGetir() async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return {'forumAktif': true, 'bakimMesaji': ''};
+      final snap = await FirebaseFirestore.instance
+          .collection('sistem_ayarlari')
+          .doc('forum')
+          .get()
+          .timeout(const Duration(seconds: 6));
+      return snap.data() ?? {'forumAktif': true, 'bakimMesaji': ''};
+    } catch (_) {
+      return {'forumAktif': true, 'bakimMesaji': ''};
+    }
+  }
+
   static Future<bool> forumDurumGuncelle({
     required bool forumAktif,
     required String bakimMesaji,
   }) async {
+    sonForumDurumHatasi = null;
     try {
       if (!hazir) await baslat();
       final u = FirebaseAuth.instance.currentUser;
-      if (!hazir || u == null || !kurucuMu(u.email)) return false;
+      if (!hazir) {
+        sonForumDurumHatasi = 'Firebase bağlantısı başlatılamadı.';
+        return false;
+      }
+      if (u == null || !kurucuMu(u.email)) {
+        sonForumDurumHatasi = 'Bu işlem yalnızca Üst Yönetici hesaplarına açıktır.';
+        return false;
+      }
       await FirebaseFirestore.instance
           .collection('sistem_ayarlari')
           .doc('forum')
@@ -614,9 +639,16 @@ class FirebaseCanliServisi {
         'bakimMesaji': bakimMesaji.trim(),
         'guncelleyen': u.email ?? '',
         'guncellemeMs': DateTime.now().millisecondsSinceEpoch,
-      }, SetOptions(merge: true));
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 8));
       return true;
-    } catch (_) {
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('permission-denied') || msg.contains('PERMISSION_DENIED')) {
+        sonForumDurumHatasi =
+            'Firestore yazma izni reddedildi. Firebase Console > Firestore > Rules bölümüne güncel firestore.rules dosyasını yapıştırıp Publish edin.';
+      } else {
+        sonForumDurumHatasi = 'Forum durumu kaydedilemedi: $msg';
+      }
       return false;
     }
   }

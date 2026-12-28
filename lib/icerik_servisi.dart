@@ -52,6 +52,7 @@ class UzakHikayeKaydi {
   final String kaynak;
   final String sahne; // 'colHilal' | 'camiKubbe' | 'yildizliGece' | 'zeytinBahcesi'
   final String sesUrl;
+  final String anlatici;
 
   const UzakHikayeKaydi({
     required this.id,
@@ -64,6 +65,7 @@ class UzakHikayeKaydi {
     required this.kaynak,
     this.sahne = 'camiKubbe',
     this.sesUrl = '',
+    this.anlatici = 'Huzur Vakti Hoca Anlatıcısı',
   });
 
   factory UzakHikayeKaydi.fromJson(Map<String, dynamic> m) => UzakHikayeKaydi(
@@ -77,6 +79,7 @@ class UzakHikayeKaydi {
         kaynak: (m['kaynak'] ?? 'Huzur Vakti Arşivi').toString(),
         sahne: (m['sahne'] ?? 'camiKubbe').toString(),
         sesUrl: (m['sesUrl'] ?? '').toString(),
+        anlatici: (m['anlatici'] ?? 'Huzur Vakti Hoca Anlatıcısı').toString(),
       );
 }
 
@@ -124,6 +127,8 @@ class IcerikServisi {
   static const String _cacheGunKey = 'uzak_icerik_gun_v1';
 
   static bool internettenGuncel = false;
+  static String aylikAnlaticiBandi =
+      'Aylık Yeni Anlatıcılar • Her ay yeni Hoca seslendirmeleri, kıssalar ve dualar otomatik eklenir.';
   static List<UzakDuaKaydi> ekDualar = [];
   static List<UzakHikayeKaydi> ekHikayeler = [];
   static List<UzakDuaKaydi> hisnDualar = [];
@@ -556,6 +561,9 @@ class IcerikServisi {
   static void _uygulaJson(String raw) {
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
+
+      final band = (map['aylikAnlaticiBandi'] ?? '').toString().trim();
+      if (band.isNotEmpty) aylikAnlaticiBandi = band;
 
       if (map['ekDualar'] is List) {
         ekDualar = (map['ekDualar'] as List)

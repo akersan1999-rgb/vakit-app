@@ -1273,9 +1273,13 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   Future<void> _forumDurumDialog() async {
     bool aktif = true;
     final msgCtrl = TextEditingController();
-    final mevcut = await FirebaseCanliServisi.forumDurumAkisi().first;
-    aktif = mevcut['forumAktif'] != false;
-    msgCtrl.text = (mevcut['bakimMesaji'] ?? '').toString();
+    try {
+      final mevcut = await FirebaseCanliServisi.forumDurumGetir();
+      aktif = mevcut['forumAktif'] != false;
+      msgCtrl.text = (mevcut['bakimMesaji'] ?? '').toString();
+    } catch (_) {
+      aktif = true;
+    }
     if (!mounted) {
       msgCtrl.dispose();
       return;
@@ -1318,7 +1322,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Vazgeç')),
             FilledButton(
               onPressed: () async {
-                await FirebaseCanliServisi.forumDurumGuncelle(
+                final ok = await FirebaseCanliServisi.forumDurumGuncelle(
                   forumAktif: aktif,
                   bakimMesaji: msgCtrl.text.trim(),
                 );
@@ -1326,10 +1330,15 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
+                      backgroundColor: ok ? const Color(0xFF0E6B4F) : const Color(0xFFB91C1C),
+                      duration: Duration(seconds: ok ? 3 : 6),
                       content: Text(
-                        aktif
-                            ? 'Cami Forumu tekrar yayına açıldı.'
-                            : 'Cami Forumu bakım moduna alındı.',
+                        ok
+                            ? (aktif
+                                ? 'Cami Forumu tekrar yayına açıldı.'
+                                : 'Cami Forumu bakım / güncelleme moduna alındı. Üyeler "Yakında Açılacak" ekranını görecek.')
+                            : (FirebaseCanliServisi.sonForumDurumHatasi ??
+                                'Forum durumu kaydedilemedi.'),
                       ),
                     ),
                   );

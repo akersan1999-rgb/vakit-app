@@ -960,7 +960,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   void _bulutDinle() {
     _bulutSub?.cancel();
     if (mounted) setState(() => _mesajlar = []);
-    if (!_katilinanCamiler.contains(_seciliCami) || !_uyeKabulEdildi) return;
+    if (!_katilinanCamiler.contains(_seciliCami) || (!_uyeKabulEdildi && !_duyuruOkuyabilir)) return;
     _bulutSub = FirebaseCanliServisi.camiMesajlariAkisi(_seciliCami, bolum: _seciliBolum).listen(
       (bulutListesi) {
         if (!mounted) return;
@@ -1060,6 +1060,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       ..clear()
       ..addAll(engelliList);
     _forumDurumSub?.cancel();
+    final ilkForumDurum = await FirebaseCanliServisi.forumDurumGetir();
+    if (mounted) {
+      setState(() {
+        _forumAktif = ilkForumDurum['forumAktif'] != false;
+        _bakimMesaji = (ilkForumDurum['bakimMesaji'] ?? '').toString();
+      });
+    }
     _forumDurumSub = FirebaseCanliServisi.forumDurumAkisi().listen((durum) {
       if (!mounted) return;
       setState(() {
@@ -1067,7 +1074,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         _bakimMesaji = (durum['bakimMesaji'] ?? '').toString();
       });
     }, onError: (_) {});
-    final aktifUser = FirebaseAuth.instance.currentUser;
+    User? aktifUser = FirebaseAuth.instance.currentUser;
+    if (aktifUser != null && !aktifUser.isAnonymous) {
+      try {
+        await aktifUser.reload().timeout(const Duration(seconds: 4));
+        aktifUser = FirebaseAuth.instance.currentUser;
+      } catch (_) {}
+    }
     if (aktifUser != null && !aktifUser.isAnonymous) {
       if (FirebaseCanliServisi.kurucuMu(aktifUser.email)) {
         _kullaniciRol = 'bas_yonetici';
@@ -1470,7 +1483,17 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     return true;
   }
 
-  /// Yalnızca Üst Yönetici (Baş Yönetici) ve Alt Yöneticiler mesaj yazabilir.
+  /// E-postasını doğrulamış her aktif üye yönetici onayı beklemeden Duyurular kanalını okuyabilir.
+  bool get _duyuruOkuyabilir {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return false;
+    if (FirebaseCanliServisi.kurucuMu(u.email)) return true;
+    if (_kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici') return true;
+    if (_susturuldu || DateTime.now().millisecondsSinceEpoch < _yasakBitisMs) return false;
+    return u.emailVerified;
+  }
+
+  /// Duyurular'a yalnızca yöneticiler; diğer kanallara yöneticiler ve onaylı üyeler yazabilir.
   bool get _forumYazabilir {
     final u = FirebaseAuth.instance.currentUser;
     final oturumAcik = u != null && !u.isAnonymous;
@@ -1480,9 +1503,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (_susturuldu || DateTime.now().millisecondsSinceEpoch < _yasakBitisMs) {
       return false;
     }
-    return kurucu ||
-        _kullaniciRol == 'bas_yonetici' ||
-        _kullaniciRol == 'yonetici';
+    if (kurucu || _kullaniciRol == 'bas_yonetici' || _kullaniciRol == 'yonetici') {
+      return true;
+    }
+    return _yazmaIzni && _seciliKanal != 'Duyurular';
   }
 
   bool get _uyeKabulEdildi {
@@ -1503,13 +1527,18 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   }
 
   String get _kilitAciklamasi {
-    if (!FirebaseCanliServisi.dogrulanmisKullanici || _kullaniciAdi.trim().length < 3) {
-      return 'Yalnızca Görüntüleme Modu • Üye olup e-postanızı doğrulayın.';
+    final u = FirebaseAuth.instance.currentUser;
+    final dogrulanmis = u != null && !u.isAnonymous && (u.emailVerified || FirebaseCanliServisi.kurucuMu(u.email));
+    if (!dogrulanmis) {
+      return 'E-posta doğrulaması bekleniyor • Posta kutunuzdaki linke tıklayıp yenileyin.';
     }
     if (_susturuldu || DateTime.now().millisecondsSinceEpoch < _yasakBitisMs) {
       return 'Forum erişiminiz kısıtlandı.';
     }
-    return 'Yalnızca Üst Yönetici ve Alt Yöneticiler mesaj yazabilir • Üyeler mesajları okuyabilir ve beğenebilir.';
+    if (_seciliKanal == 'Duyurular') {
+      return 'Duyurular kanalına yalnızca cami yöneticileri paylaşım yapabilir • Okuyabilir ve beğenebilirsiniz.';
+    }
+    return 'Diğer kanallara yazabilmek için cami yöneticinizin üye onayı gereklidir.';
   }
 
   Future<void> _uyelikDogrulamaSheetAc() async {
@@ -2578,11 +2607,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     // 4. ÜST YÖNETİCİ FORUMU BAKIM / İYİLEŞTİRME NEDENİYLE KAPATTIYSA
     if (!_forumAktif && !ustYonetici) {
       return _kapaliDurumEkrani(
-        baslik: 'Cami Forumu Geçici Olarak Bakımda',
-        altBaslik: 'İyileştirme & Güvenlik Güncellemesi',
+        baslik: 'Cami Forumu Bakım / Güncelleme Sürecinde',
+        altBaslik: 'Yakında Yeniden Açılacak',
         aciklama: _bakimMesaji.isNotEmpty
             ? _bakimMesaji
-            : 'Sizlere daha güvenli, hızlı ve huzurlu bir topluluk deneyimi sunmak için bakım ve iyileştirme çalışması yapıyoruz. Anlayışınız için teşekkür eder, en kısa sürede yeniden buluşmayı dileriz.',
+            : 'Cami Forumu şu anda bakım ve güncelleme sürecindedir. Sizlere daha hızlı ve güvenli bir deneyim sunmak için çalışıyoruz; çok yakında yeniden açılacaktır.',
         gorselYol: 'assets/medine_banner.jpg',
         ikon: Icons.construction_rounded,
         butonMetin: 'Ana Ekrana Dön',
@@ -2814,212 +2843,166 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       ),
       body: Column(
         children: [
-          // Aktif Kullanıcı Kimlik & Yetki Bilgi Şeridi
+          // Kompakt Kullanıcı Kimliği & Katıldığım Camiler Şeridi
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF10221D)
-                  : const Color(0xFFF4EFE2),
+              color: isDark ? const Color(0xFF10221D) : const Color(0xFFF4EFE2),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFFE5C158).withValues(alpha: isDark ? 0.30 : 0.42),
+                color: const Color(0xFFE5C158).withValues(alpha: isDark ? 0.28 : 0.42),
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: _ustYoneticiMi
-                      ? const Color(0xFFD4A024)
-                      : cs.primary.withValues(alpha: 0.2),
-                  child: Icon(
-                    _ustYoneticiMi
-                        ? Icons.admin_panel_settings_rounded
-                        : (_kullaniciRol == 'yonetici'
-                            ? Icons.verified_user_rounded
-                            : Icons.person_rounded),
-                    size: 16,
-                    color: _ustYoneticiMi ? const Color(0xFF0A1412) : cs.primary,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _kullaniciAdi.trim().isEmpty ? 'Misafir Kullanıcı' : _kullaniciAdi.trim(),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 13,
+                      backgroundColor: _ustYoneticiMi
+                          ? const Color(0xFFD4A024)
+                          : cs.primary.withValues(alpha: 0.18),
+                      child: Icon(
+                        _ustYoneticiMi
+                            ? Icons.admin_panel_settings_rounded
+                            : (_kullaniciRol == 'yonetici'
+                                ? Icons.verified_user_rounded
+                                : Icons.person_rounded),
+                        size: 14,
+                        color: _ustYoneticiMi ? const Color(0xFF0A1412) : cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _kullaniciAdi.trim().isEmpty ? 'Misafir' : _kullaniciAdi.trim(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12.8,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Text(
-                        (aktifKullanici != null && !aktifKullanici.isAnonymous && (aktifKullanici.email ?? '').isNotEmpty)
-                            ? aktifKullanici.email!
-                            : 'Giriş yapılmadı • Sadece okuma',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: _ustYoneticiMi
+                            ? const Color(0xFFD4A024).withValues(alpha: 0.20)
+                            : (_yazmaYetkisiVar
+                                ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                                : cs.surfaceContainerHighest),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _ustYoneticiMi
+                            ? 'Üst Yönetici'
+                            : (_kullaniciRol == 'yonetici'
+                                ? 'Alt Yönetici'
+                                : (_yazmaYetkisiVar ? 'Onaylı Üye' : 'Üye')),
                         style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: _ustYoneticiMi
+                              ? const Color(0xFFE5C158)
+                              : (_yazmaYetkisiVar ? const Color(0xFF10B981) : cs.onSurfaceVariant),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _ustYoneticiMi
-                        ? const Color(0xFFD4A024).withValues(alpha: 0.2)
-                        : (_yazmaYetkisiVar
-                            ? const Color(0xFF10B981).withValues(alpha: 0.16)
-                            : cs.surfaceContainerHighest),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    _ustYoneticiMi
-                        ? 'Üst Yönetici'
-                        : (_kullaniciRol == 'yonetici'
-                            ? 'Alt Yönetici'
-                            : (_yazmaYetkisiVar ? 'Onaylı Üye' : 'Üye')),
-                    style: TextStyle(
-                      fontSize: 10.8,
-                      fontWeight: FontWeight.w800,
-                      color: _ustYoneticiMi
-                          ? const Color(0xFFE5C158)
-                          : (_yazmaYetkisiVar ? const Color(0xFF10B981) : cs.onSurfaceVariant),
                     ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Osmanlı Camii Görsel Başlık Banner'ı
-          Container(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            height: 82,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: const Color(0xFFE5C158).withValues(alpha: 0.42),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(17),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    'assets/cami_banner.jpg',
-                    fit: BoxFit.cover,
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          const Color(0xFF071A15).withValues(alpha: 0.90),
-                          const Color(0xFF0B3D2E).withValues(alpha: 0.72),
-                          const Color(0xFF071A15).withValues(alpha: 0.84),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE5C158).withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFE5C158).withValues(alpha: 0.55),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.mosque_rounded,
-                            color: Color(0xFFE5C158),
-                            size: 22,
-                          ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: _katilinanCamileriYonetSheetAc,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: cs.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: cs.primary.withValues(alpha: 0.30)),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _seciliCami,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14.5,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _gpsCamilerYukleniyor
-                                    ? 'GPS bölgenizdeki camiler taranıyor...'
-                                    : 'Bölgenizde ${_gpsCamiler.isEmpty ? 1 : _gpsCamiler.length} cami • Duyurular yalnızca yöneticilere açıktır',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        InkWell(
-                          onTap: _katilinanCamileriYonetSheetAc,
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE5C158).withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFE5C158).withValues(alpha: 0.6),
-                              ),
-                            ),
-                            child: Text(
-                              '${_katilinanCamiler.length}/$_maxCamiKatilim Cami',
-                              style: const TextStyle(
-                                color: Color(0xFFFFE599),
-                                fontSize: 11.5,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.mosque_rounded, size: 12, color: cs.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${_katilinanCamiler.length}/$_maxCamiKatilim',
+                              style: TextStyle(
+                                fontSize: 10.8,
                                 fontWeight: FontWeight.w800,
+                                color: cs.primary,
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (_katilinanCamiler.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 30,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _katilinanCamiler.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (_, idx) {
+                        final camiAd = _katilinanCamiler[idx];
+                        final aktifMi = camiAd == _seciliCami;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () {
+                            if (aktifMi) return;
+                            setState(() {
+                              _seciliCami = camiAd;
+                              _yanitlanan = null;
+                            });
+                            _bulutDinle();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: aktifMi
+                                  ? cs.primary
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : Colors.black.withValues(alpha: 0.05)),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: aktifMi
+                                    ? const Color(0xFFE5C158)
+                                    : cs.outlineVariant.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.mosque_rounded,
+                                  size: 12,
+                                  color: aktifMi ? Colors.white : cs.primary,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  camiAd,
+                                  style: TextStyle(
+                                    fontSize: 11.2,
+                                    fontWeight: aktifMi ? FontWeight.w800 : FontWeight.w600,
+                                    color: aktifMi ? Colors.white : cs.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
           if (_aramaAcik)
@@ -3270,7 +3253,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         ),
                     ],
                   )
-                : (!_uyeKabulEdildi)
+                : (!_duyuruOkuyabilir || (_seciliKanal != 'Duyurular' && !_uyeKabulEdildi))
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -3286,23 +3269,29 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.verified_user_rounded,
-                                  size: 42,
-                                  color: Color(0xFFE5C158),
+                                Icon(
+                                  _duyuruOkuyabilir
+                                      ? Icons.lock_clock_rounded
+                                      : Icons.mark_email_unread_rounded,
+                                  size: 40,
+                                  color: const Color(0xFFE5C158),
                                 ),
                                 const SizedBox(height: 10),
-                                const Text(
-                                  'Üyelik Onayı Bekleniyor',
+                                Text(
+                                  _duyuruOkuyabilir
+                                      ? 'Bu Kanal İçin Yönetici Onayı Gerekir'
+                                      : 'E-posta Doğrulaması Bekleniyor',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 16.5,
+                                  style: const TextStyle(
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Topluluk güvenliği için tüm kanallar yalnızca E-posta doğrulaması tamamlanan ve Yönetici tarafından onaylanan üyelere açıktır. Ekran görüntüsü alma ve kayıt koruması aktiftir.',
+                                  _duyuruOkuyabilir
+                                      ? 'Duyurular kanalı şu an size açıktır. $_seciliKanal ve diğer topluluk kanalları cami yöneticinizin üye onayından sonra açılır.'
+                                      : 'E-posta adresinize gönderilen doğrulama linkine tıkladıktan sonra "Durumu Yenile" butonuna dokunun; Duyurular kanalı anında açılacaktır.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -3316,25 +3305,46 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                   runSpacing: 8,
                                   alignment: WrapAlignment.center,
                                   children: [
-                                    FilledButton.icon(
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: const Color(0xFFE5C158),
-                                        foregroundColor: const Color(0xFF071A15),
+                                    if (_duyuruOkuyabilir)
+                                      FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(0xFFE5C158),
+                                          foregroundColor: const Color(0xFF071A15),
+                                        ),
+                                        onPressed: () => setState(() {
+                                          _seciliKanal = 'Duyurular';
+                                          _yanitlanan = null;
+                                        }),
+                                        icon: const Icon(Icons.campaign_rounded, size: 17),
+                                        label: const Text(
+                                          'Duyurulara Geç',
+                                          style: TextStyle(fontWeight: FontWeight.w800),
+                                        ),
+                                      )
+                                    else
+                                      FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(0xFFE5C158),
+                                          foregroundColor: const Color(0xFF071A15),
+                                        ),
+                                        onPressed: _uyelikDogrulamaSheetAc,
+                                        icon: const Icon(Icons.mark_email_read_rounded, size: 17),
+                                        label: const Text(
+                                          'E-posta Doğrula',
+                                          style: TextStyle(fontWeight: FontWeight.w800),
+                                        ),
                                       ),
-                                      onPressed: _uyelikDogrulamaSheetAc,
-                                      icon: const Icon(Icons.mark_email_read_rounded, size: 17),
-                                      label: const Text(
-                                        'E-posta Doğrula',
-                                        style: TextStyle(fontWeight: FontWeight.w800),
-                                      ),
-                                    ),
                                     OutlinedButton.icon(
-                                      onPressed: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(builder: (_) => const ProfilEkrani()),
-                                      ),
-                                      icon: const Icon(Icons.person_rounded, size: 17),
-                                      label: const Text('Profilim'),
+                                      onPressed: () async {
+                                        await _yukle();
+                                        _profilDinle();
+                                        _bulutDinle();
+                                        if (mounted) {
+                                          _ustBildirimGoster('Doğrulama ve üyelik durumu yenilendi.');
+                                        }
+                                      },
+                                      icon: const Icon(Icons.refresh_rounded, size: 17),
+                                      label: const Text('Durumu Yenile'),
                                     ),
                                   ],
                                 ),
@@ -3598,11 +3608,18 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             ),
                           ),
                         ),
-                        if (!FirebaseCanliServisi.dogrulanmisKullanici) ...[
+                        if (!_duyuruOkuyabilir) ...[
                           const SizedBox(width: 8),
                           FilledButton(
-                            onPressed: _uyelikDogrulamaSheetAc,
-                            child: const Text('Doğrula'),
+                            onPressed: () async {
+                              await _yukle();
+                              _profilDinle();
+                              _bulutDinle();
+                              if (!_duyuruOkuyabilir && mounted) {
+                                await _uyelikDogrulamaSheetAc();
+                              }
+                            },
+                            child: const Text('Doğrula / Yenile'),
                           ),
                         ],
                       ],

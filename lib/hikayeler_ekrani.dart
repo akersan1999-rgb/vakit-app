@@ -23,6 +23,7 @@ class _HikayeKaydi {
   final _SahneTuru sahne;
   final String sesUrl; // Gerçek insan anlatıcı MP3 adresi (varsa)
   final bool canliMi; // İnternetten güncel çekilen hikaye mi?
+  final String anlatici;
 
   const _HikayeKaydi({
     required this.id,
@@ -36,6 +37,7 @@ class _HikayeKaydi {
     required this.sahne,
     this.sesUrl = '',
     this.canliMi = false,
+    this.anlatici = 'Huzur Vakti Hoca Anlatıcısı',
   });
 }
 
@@ -86,6 +88,7 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
             sahne: _sahneCoz(u.sahne),
             sesUrl: u.sesUrl,
             canliMi: true,
+            anlatici: u.anlatici,
           ),
         )
         .toList();
@@ -365,19 +368,6 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
       sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/dogru_sozlu_coban.mp3',
     ),
     _HikayeKaydi(
-      id: 'veysel_karani_v7',
-      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/veysel_karani_anne.mp3',
-      kategori: 'İbretlik',
-      baslik: 'Veysel Karânî ve Anne Duası',
-      altBaslik: 'Anne Hürmeti • Gönül Sultanı',
-      arapcaHat: 'وَبِالْوَالِدَيْنِ إِحْسَانًا',
-      metin:
-          'Yemenli Veysel Karânî, Peygamber Efendimizi (s.a.v.) görmeyi her şeyden çok arzuluyordu. Fakat yaşlı ve hasta annesine bakacak kimsesi yoktu. Annesinden izin alıp Medine\'ye geldiğinde Efendimizi evde bulamadı; annesine verdiği söz gereği güneş batmadan geri döndü.\n\nPeygamber Efendimiz (s.a.v.) onun sadakatini ve anne hürmetini övdü, vefatından sonra mübarek hırkasının kendisine ulaştırılmasını vasiyet etti. Anneye yapılan samimi hizmet, onu gök ehlinin tanıdığı bir gönül sultanı kıldı.',
-      ders: 'Anne ve babaya hürmet, dünya ve ahiret bereketinin en büyük kapısıdır.',
-      kaynak: 'Müslim, Fedâilü\'s-Sahâbe 225',
-      sahne: _SahneTuru.colHilal,
-    ),
-    _HikayeKaydi(
       id: 'selahaddin_merhamet_v7',
       sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/selahaddin_merhamet_v7.mp3',
       kategori: 'İbretlik',
@@ -607,6 +597,58 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
                 ),
               );
             },
+          ),
+
+          // Aylık Dinamik Anlatıcı & Sesli Arşiv Bilgi Şeridi
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.record_voice_over_rounded,
+                    size: 18,
+                    color: Color(0xFFE5C158),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      IcerikServisi.aylikAnlaticiBandi,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Yeni aylık anlatıcıları kontrol et',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.sync_rounded, size: 18, color: cs.primary),
+                    onPressed: () async {
+                      await IcerikServisi.guncelle(zorla: true);
+                      if (mounted) {
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Aylık yeni anlatıcılar ve sesli kıssalar güncellendi.'),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
 
           // Kategori filtreleri
@@ -1013,8 +1055,8 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                       Expanded(
                         child: Text(
                           _otomatikDevam
-                              ? 'Sesli Anlatıcı • Sürekli Akış Açık'
-                              : 'Sesli Anlatıcı',
+                              ? '${h.anlatici} • Sürekli Akış'
+                              : '${h.anlatici} • Aylık Yeni Anlatıcılar',
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                         ),
                       ),

@@ -73,6 +73,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   Future<void> _yukle() async {
     final aktifU = FirebaseAuth.instance.currentUser;
     if (aktifU != null && !aktifU.isAnonymous) {
+      try {
+        await aktifU.reload().timeout(const Duration(seconds: 4));
+      } catch (_) {}
       await FirebaseCanliServisi.bulutVerileriniGeriYukle();
     }
     final p = await SharedPreferences.getInstance();
@@ -1285,7 +1288,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                             ? 'Alt Yönetici (Forum Yetkilisi)'
                             : _yazmaIzni
                                 ? 'Alt Yönetici tarafından kabul edildi • Tüm kanallar açık'
-                                : 'Yönetici onayı bekleniyor • Onay öncesi kanallar kapalıdır',
+                                : 'Duyurular kanalı açık • Diğer kanallar için yönetici onayı bekleniyor',
                   ),
                 ),
                 const SizedBox(height: 6),

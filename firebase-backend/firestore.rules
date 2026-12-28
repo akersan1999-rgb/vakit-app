@@ -52,5 +52,11 @@ service cloud.firestore {
         && request.resource.data.bildirenUid == request.auth.uid;
       allow read, update, delete: if yoneticiMi();
     }
+
+    // Sistem ayarları (Forum bakım şalteri & moderasyon filtreleri)
+    match /sistem_ayarlari/{docId} {
+      allow read: if girisYapildi();
+      allow write: if yoneticiMi();
+    }
   }
 }
