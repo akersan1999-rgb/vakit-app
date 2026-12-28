@@ -662,10 +662,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         final son24 = degisimler.where((t) => t > gunOnce).length;
         if (son24 >= 4) {
           await FirebaseCanliServisi.otomatikBanKaydet(
-            sureSaat: 24,
-            kaliciMi: false,
-            sebep: 'Sürekli cami gir-çık (spam) girişimi',
             ihlalSayisi: son24 + 1,
+            yasakBitisMs: simdiMs + const Duration(hours: 24).inMilliseconds,
+            kaliciBan: false,
+            sonSebep: 'Sürekli cami gir-çık (spam) girişimi',
           );
           _ustBildirimGoster(
             'Sürekli cami değiştirme/gir-çık tespit edildi. Forum erişiminiz 24 saat kısıtlandı.',
