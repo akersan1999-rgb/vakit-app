@@ -1,3 +1,4 @@
+import 'moderasyon_servisi.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -176,6 +177,8 @@ class FirebaseCanliServisi {
     String yazarRol = 'Üye',
     String? yanitYazar,
     String? yanitOzet,
+    String? yanitHedefUid,
+    String? yazarAvatar,
   }) async {
     try {
       if (!hazir) await baslat();
@@ -197,6 +200,10 @@ class FirebaseCanliServisi {
         'kategori': kategori,
         if (yanitYazar != null && yanitYazar.isNotEmpty) 'yanitYazar': yanitYazar,
         if (yanitOzet != null && yanitOzet.isNotEmpty) 'yanitOzet': yanitOzet,
+        if (yanitHedefUid != null && yanitHedefUid.isNotEmpty)
+          'yanitHedefUid': yanitHedefUid,
+        if (yazarAvatar != null && yazarAvatar.startsWith('assets/'))
+          'yazarAvatar': yazarAvatar,
         'duzenlendi': false,
         'sabitlendi': false,
         'durum': 'yayinda',
@@ -541,30 +548,123 @@ class FirebaseCanliServisi {
     }
   }
 
-  /// Baş Yöneticilik yetkisini seçilen kullanıcıya devreder (eski Baş Yönetici Alt Yönetici olur).
+  /// Baş Yöneticilik yalnızca 2 kurucu hesaba (aspardeveloper@gmail.com & akersan1999@gmail.com) kilitlidir.
   static Future<bool> basYoneticilikDevret({required String hedefUid}) async {
+    return false;
+  }
+
+  /// Alt Yönetici için il / ilçe / cami kapsamı ve ekran görüntüleme yetkilerini kaydeder.
+  static Future<bool> altYoneticiYetkiKaydet({
+    required String hedefUid,
+    required String yetkiliIl,
+    required String yetkiliIlce,
+    required String yetkiliCami,
+    required Map<String, bool> altYetkiler,
+  }) async {
     try {
       if (!hazir) await baslat();
       final u = FirebaseAuth.instance.currentUser;
-      if (!hazir || u == null || u.uid == hedefUid) return false;
-      final batch = FirebaseFirestore.instance.batch();
-      final col = FirebaseFirestore.instance.collection('kullanicilar');
-      batch.update(col.doc(hedefUid), {
-        'rol': 'bas_yonetici',
+      if (!hazir || u == null || !kurucuMu(u.email)) return false;
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(hedefUid)
+          .set({
+        'rol': 'yonetici',
         'yazmaIzni': true,
         'susturuldu': false,
-      });
-      batch.update(col.doc(u.uid), {
-        'rol': 'yonetici',
-      });
-      await batch.commit();
+        'yetkiliIl': yetkiliIl.trim(),
+        'yetkiliIlce': yetkiliIlce.trim(),
+        'yetkiliCami': yetkiliCami.trim(),
+        'altYetkiler': altYetkiler,
+      }, SetOptions(merge: true));
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  /// Cami Forumu mesajına canlı kalp/tepki (❤️, 🤲, 👍, 🕌) ekler veya kaldırır.
+  /// Global Forum Açık / Bakımda durum akışı (sistem_ayarlari/forum)
+  static Stream<Map<String, dynamic>> forumDurumAkisi() {
+    if (!hazir) {
+      return Stream.value({'forumAktif': true, 'bakimMesaji': ''});
+    }
+    return FirebaseFirestore.instance
+        .collection('sistem_ayarlari')
+        .doc('forum')
+        .snapshots()
+        .map((snap) => snap.data() ?? {'forumAktif': true, 'bakimMesaji': ''});
+  }
+
+  static Future<bool> forumDurumGuncelle({
+    required bool forumAktif,
+    required String bakimMesaji,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || !kurucuMu(u.email)) return false;
+      await FirebaseFirestore.instance
+          .collection('sistem_ayarlari')
+          .doc('forum')
+          .set({
+        'forumAktif': forumAktif,
+        'bakimMesaji': bakimMesaji.trim(),
+        'guncelleyen': u.email ?? '',
+        'guncellemeMs': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Üst Yönetici içerik filtreleme modülü ayarlarını Firestore'dan yükler ve ModerasyonServisi'ne uygular.
+  static Future<Map<String, dynamic>> moderasyonAyarlariGetir() async {
+    final varsayilan = <String, dynamic>{
+      'cinsel': true,
+      'siyaset': true,
+      'finansLink': true,
+      'kufur': true,
+      'ekKelimeler': <String>[],
+    };
+    try {
+      if (!hazir) await baslat();
+      if (!hazir) return varsayilan;
+      final snap = await FirebaseFirestore.instance
+          .collection('sistem_ayarlari')
+          .doc('moderasyon')
+          .get();
+      if (snap.exists && snap.data() != null) {
+        final d = {...varsayilan, ...snap.data()!};
+        ModerasyonServisi.ayarlariUygula(d);
+        return d;
+      }
+    } catch (_) {}
+    return varsayilan;
+  }
+
+  static Future<bool> moderasyonAyarlariKaydet(Map<String, dynamic> ayarlar) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || !kurucuMu(u.email)) return false;
+      await FirebaseFirestore.instance
+          .collection('sistem_ayarlari')
+          .doc('moderasyon')
+          .set({
+        ...ayarlar,
+        'guncelleyen': u.email ?? '',
+        'guncellemeMs': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+      ModerasyonServisi.ayarlariUygula(ayarlar);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Cami Forumu mesaj/fotoğraf tepkisi: her kullanıcı (UID) bir emoji için EN FAZLA 1 KEZ beğenebilir;
+  /// tekrar dokunduğunda beğenisini geri çeker (sürekli artma hatası kesin çözüldü).
   static Future<bool> mesajTepkiGuncelle({
     required String docYol,
     required String emoji,
@@ -572,13 +672,42 @@ class FirebaseCanliServisi {
   }) async {
     try {
       if (!hazir) await baslat();
-      if (!hazir || docYol.isEmpty) return false;
-      await FirebaseFirestore.instance.doc(docYol).set(
-        {
-          'tepkiler': {emoji: FieldValue.increment(ekle ? 1 : -1)},
-        },
-        SetOptions(merge: true),
-      );
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || docYol.isEmpty || u == null || u.isAnonymous) return false;
+      final ref = FirebaseFirestore.instance.doc(docYol);
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (!snap.exists) return;
+        final data = snap.data() ?? <String, dynamic>{};
+        final verenMap = <String, List<String>>{};
+        final hamVeren = data['tepkiVerenler'];
+        if (hamVeren is Map) {
+          hamVeren.forEach((k, v) {
+            if (v is List) {
+              verenMap[k.toString()] = v.map((e) => e.toString()).toSet().toList();
+            }
+          });
+        }
+        final liste = verenMap[emoji] ?? <String>[];
+        if (liste.contains(u.uid)) {
+          liste.remove(u.uid);
+        } else {
+          liste.add(u.uid);
+        }
+        verenMap[emoji] = liste;
+        final yeniSayilar = <String, int>{};
+        verenMap.forEach((k, v) {
+          if (v.isNotEmpty) yeniSayilar[k] = v.length;
+        });
+        tx.set(
+          ref,
+          {
+            'tepkiVerenler': verenMap,
+            'tepkiler': yeniSayilar,
+          },
+          SetOptions(merge: true),
+        );
+      });
       return true;
     } catch (_) {
       return false;
@@ -761,6 +890,34 @@ class FirebaseCanliServisi {
       for (final k in silinecekler) {
         await prefs.remove(k);
       }
+    } catch (_) {}
+  }
+
+  /// Tekrarlanan küfür/kural ihlali sonucunda otomatik ban veya kalıcı forum kilidini Firestore'a yazar.
+  static Future<void> otomatikBanKaydet({
+    required int ihlalSayisi,
+    required int yasakBitisMs,
+    required bool kaliciBan,
+    required String sonSebep,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (u == null || u.isAnonymous) return;
+      final veri = <String, dynamic>{
+        'ihlalSayisi': ihlalSayisi,
+        'yasakBitisMs': yasakBitisMs,
+        'kaliciBan': kaliciBan,
+        'sonIhlalSebebi': sonSebep,
+        'sonIhlalZamani': FieldValue.serverTimestamp(),
+      };
+      if (kaliciBan) {
+        veri['susturuldu'] = true;
+      }
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .set(veri, SetOptions(merge: true));
     } catch (_) {}
   }
 

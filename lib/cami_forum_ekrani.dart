@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'bildirim_servisi.dart';
 import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
 import 'profil_ekrani.dart';
@@ -19,6 +19,7 @@ class _CamiMesaj {
   final String id;
   final String docYol;
   final String yazarUid;
+  final String yazarAvatar;
   final String kanal;
   final String gonderen;
   final String rol;
@@ -36,6 +37,7 @@ class _CamiMesaj {
     required this.id,
     this.docYol = '',
     this.yazarUid = '',
+    this.yazarAvatar = '',
     required this.kanal,
     required this.gonderen,
     required this.rol,
@@ -56,6 +58,7 @@ class _CamiMesaj {
         'kanal': kanal,
         'gonderen': gonderen,
         'rol': rol,
+        'yazarAvatar': yazarAvatar,
         'metin': metin,
         'saat': saat,
         'benden': benden,
@@ -77,6 +80,7 @@ class _CamiMesaj {
       kanal: (m['kanal'] ?? 'Mahalle Sohbeti').toString(),
       gonderen: (m['gonderen'] ?? 'Üye').toString(),
       rol: (m['rol'] ?? 'Üye').toString(),
+      yazarAvatar: (m['yazarAvatar'] ?? '').toString(),
       metin: (m['metin'] ?? '').toString(),
       saat: (m['saat'] ?? '').toString(),
       benden: m['benden'] == true,
@@ -93,10 +97,14 @@ class _CamiMesaj {
 class CamiForumEkrani extends StatefulWidget {
   final String sehirAdi;
   final String? baslangicCami;
+  final double lat;
+  final double lng;
   const CamiForumEkrani({
     super.key,
     this.sehirAdi = 'Mahalle Camii',
     this.baslangicCami,
+    this.lat = 0.0,
+    this.lng = 0.0,
   });
 
   @override
@@ -125,6 +133,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   String _aramaSorgu = '';
   String _seciliBolum = 'genel';
   String _kullaniciAdi = '';
+  String _benimAvatar = '';
   String? _kilitliCinsiyet; // Kayıtta seçilen cinsiyet — sonradan değiştirilemez!
   String _kullaniciRol = 'cemaat'; // 'bas_yonetici' | 'yonetici' | 'cemaat'
   bool _yazmaIzni = false; // Cemaat varsayılan olarak sadece görüntüleyebilir!
@@ -133,8 +142,16 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   bool _telefonDogrulandi = false;
   static const MethodChannel _guvenlikKanali = MethodChannel('com.ersanak.huzurvakti/widget');
   StreamSubscription<Map<String, dynamic>?>? _profilSub;
+  StreamSubscription<Map<String, dynamic>>? _forumDurumSub;
+  bool _forumAktif = true;
+  String _bakimMesaji = '';
+  bool _ilkCanliYukleme = true;
+  final Set<String> _gorulenMesajIdler = {};
   int _ihlalSayisi = 0;
   int _yasakBitisMs = 0;
+  bool _kaliciBan = false;
+  OverlayEntry? _ustToastEntry;
+  Timer? _ustToastTimer;
   late String _seciliCami;
   List<String> _gpsCamiler = [];
   bool _gpsCamilerYukleniyor = false;
@@ -169,9 +186,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
   @override
   void dispose() {
+    _ustToastTimer?.cancel();
+    _ustToastEntry?.remove();
+    _ustToastEntry = null;
     _ekranKorumaAyarla(false);
     _bulutSub?.cancel();
     _profilSub?.cancel();
+    _forumDurumSub?.cancel();
     _mesajCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -271,19 +292,28 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       final telOk = p['telefonDogrulandi'] == true ||
           (FirebaseAuth.instance.currentUser?.phoneNumber?.isNotEmpty == true);
       final ad = (p['kullaniciAdi'] ?? '').toString();
+      final bulutKalici = p['kaliciBan'] == true;
+      final bulutIhlal = (p['ihlalSayisi'] is int) ? p['ihlalSayisi'] as int : 0;
+      final bulutYasakMs = (p['yasakBitisMs'] is int) ? p['yasakBitisMs'] as int : 0;
       final oncekiKabul = _uyeKabulEdildi;
       const bolumDegisti = false;
       SharedPreferences.getInstance().then((prefs) {
         prefs.setString('cami_forum_rol_v1', rol);
         prefs.setBool('cami_forum_yazma_izni_v1', yazma);
-        prefs.setBool('cami_forum_susturuldu_v1', sustur);
+        prefs.setBool('cami_forum_susturuldu_v1', sustur || bulutKalici);
+        if (bulutKalici) prefs.setBool('cami_forum_kalici_ban_v1', true);
+        if (bulutIhlal > _ihlalSayisi) prefs.setInt('cami_forum_ihlal_v1', bulutIhlal);
+        if (bulutYasakMs > _yasakBitisMs) prefs.setInt('cami_forum_yasak_ms_v1', bulutYasakMs);
         if (ad.isNotEmpty) prefs.setString('cami_forum_kullanici_adi_v1', ad);
       });
       setState(() {
         _kilitliCinsiyet = cinsiyet;
         _kullaniciRol = rol;
         _yazmaIzni = yazma;
-        _susturuldu = sustur;
+        _susturuldu = sustur || bulutKalici;
+        if (bulutKalici) _kaliciBan = true;
+        if (bulutIhlal > _ihlalSayisi) _ihlalSayisi = bulutIhlal;
+        if (bulutYasakMs > _yasakBitisMs) _yasakBitisMs = bulutYasakMs;
         _telefonDogrulandi = telOk;
         if (ad.isNotEmpty) _kullaniciAdi = ad;
         if (p['katilinanCamiler'] is List) {
@@ -301,8 +331,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (onbellek.isNotEmpty && mounted) {
       setState(() {
         _gpsCamiler = onbellek;
-        if (widget.baslangicCami == null && !_gpsCamiler.contains(_seciliCami)) {
-          _seciliCami = _gpsCamiler.first;
+        // Rastgele cami otomatik seçilmez; kullanıcı GPS listesinden kendi seçip doğrulamalıdır.
+        if (_katilinanCamiler.isNotEmpty && !_katilinanCamiler.contains(_seciliCami)) {
+          _seciliCami = _katilinanCamiler.first;
         }
       });
       _bulutDinle();
@@ -343,8 +374,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           if (mounted) {
             setState(() {
               _gpsCamiler = adlar;
-              if (widget.baslangicCami == null && !adlar.contains(_seciliCami)) {
-                _seciliCami = adlar.first;
+              if (_katilinanCamiler.isNotEmpty && !_katilinanCamiler.contains(_seciliCami)) {
+                _seciliCami = _katilinanCamiler.first;
               }
             });
             _bulutDinle();
@@ -477,111 +508,172 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
   }
 
   Future<void> _gorselEkleSheetAc() async {
-    final urlCtrl = TextEditingController();
+    if (!_yazmaYetkisiVar) {
+      _yetkiUyariGoster('Kart ve mesaj paylaşımı yalnızca Üst Yönetici ve Alt Yöneticilere aittir.');
+      return;
+    }
+    const onayliKartlar = [
+      ('Kâbe-i Muazzama', 'kabe', 'assets/kabe_banner.jpg'),
+      ('Mescid-i Nebevî', 'medine', 'assets/medine_banner.jpg'),
+      ('Mescid-i Aksa', 'kudus', 'assets/kudus_banner.jpg'),
+      ('Osmanlı Camii', 'cami', 'assets/cami_banner.jpg'),
+      ('Seher Vakti', 'seher', 'assets/seher_banner.jpg'),
+      ('Hilal & Avlu', 'hilal', 'assets/hero_cami_gece.jpg'),
+    ];
+    const hizliEmojiler = ['🕌', '🕋', '🤲', '📿', '🌙', '✨', '💚', '📖'];
+    const hizliSelamlar = [
+      'Selamün Aleyküm 🕌',
+      'Hayırlı Cumalar 🌙',
+      'Allah kabul etsin 🤲',
+      'Âmin 🤲',
+    ];
+
     final secim = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          18,
-          6,
-          18,
-          MediaQuery.of(ctx).viewInsets.bottom + 18,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Mesaja Görsel Ekle',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE5C158),
-                foregroundColor: const Color(0xFF071A15),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.shield_rounded, color: Color(0xFFE5C158), size: 22),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Onaylı İslami Kartlar & Emojiler',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
               ),
-              onPressed: () async {
-                try {
-                  final picked = await ImagePicker().pickImage(
-                    source: ImageSource.gallery,
-                    maxWidth: 480,
-                    imageQuality: 55,
-                  );
-                  if (picked != null) {
-                    final bytes = await picked.readAsBytes();
-                    if (bytes.length <= 180000) {
-                      final b64 = base64Encode(bytes);
-                      if (ctx.mounted) Navigator.pop(ctx, 'b64:$b64');
-                    } else if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          content: Text('Fotoğraf boyutu çok büyük, daha küçük bir görsel seçin.'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E7A61).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFFE5C158).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Text(
+                  'Mahremiyet ve topluluk güvenliği gereği telefon galerisinden fotoğraf veya ekran görüntüsü paylaşımı kapalıdır. Yalnızca aşağıdaki onaylı İslami kartları ve emojileri paylaşabilirsiniz.',
+                  style: TextStyle(fontSize: 12, height: 1.4),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Onaylı İslami Görsel Kartlar',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 1.15,
+                children: onayliKartlar.map((item) {
+                  final (ad, kod, yol) = item;
+                  return GestureDetector(
+                    onTap: () => Navigator.pop(ctx, 'kart:$kod'),
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        image: DecorationImage(
+                          image: AssetImage(yol),
+                          fit: BoxFit.cover,
+                          colorFilter: const ColorFilter.mode(
+                            Color(0x55041410),
+                            BlendMode.darken,
+                          ),
                         ),
-                      );
-                    }
-                  }
-                } catch (_) {}
-              },
-              icon: const Icon(Icons.photo_library_rounded, size: 18),
-              label: const Text(
-                'Telefon Galerisinden Fotoğraf Seç',
-                style: TextStyle(fontWeight: FontWeight.w800),
+                        border: Border.all(
+                          color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                        ),
+                      ),
+                      alignment: Alignment.bottomCenter,
+                      padding: const EdgeInsets.all(5),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.62),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          ad,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, '[GORSEL:kabe]'),
-                    child: const Text('Kâbe Kartı'),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, '[GORSEL:medine]'),
-                    child: const Text('Medine'),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, '[GORSEL:cami]'),
-                    child: const Text('Camii'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Veya Görsel Bağlantısı (https://...)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 14),
+              const Text(
+                'Hızlı Emojiler',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
               ),
-            ),
-            const SizedBox(height: 10),
-            FilledButton(
-              onPressed: () {
-                final u = urlCtrl.text.trim();
-                if (u.startsWith('https://')) {
-                  Navigator.pop(ctx, '[GORSEL:$u]');
-                }
-              },
-              child: const Text('Bağlantıyı Ekle'),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: hizliEmojiler
+                    .map(
+                      (em) => ActionChip(
+                        label: Text(em, style: const TextStyle(fontSize: 18)),
+                        onPressed: () => Navigator.pop(ctx, 'emoji:$em'),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Hızlı Selamlaşma & Dua',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: hizliSelamlar
+                    .map(
+                      (s) => ActionChip(
+                        label: Text(s, style: const TextStyle(fontSize: 12.5)),
+                        onPressed: () => Navigator.pop(ctx, 'metin:$s'),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
         ),
       ),
     );
-    if (secim != null && secim.isNotEmpty) {
-      final mevcut = _mesajCtrl.text.trim();
-      _mesajCtrl.text = mevcut.isEmpty ? secim : '$mevcut\n$secim';
-      _mesajGonder();
+    if (secim == null || !mounted) return;
+    if (secim.startsWith('kart:')) {
+      final kod = secim.substring(5);
+      _mesajCtrl.text = '[GORSEL:$kod] ${_mesajCtrl.text.trim()}'.trim();
+      await _mesajGonder();
+    } else if (secim.startsWith('emoji:')) {
+      final em = secim.substring(6);
+      _mesajCtrl.text = '${_mesajCtrl.text}$em';
+    } else if (secim.startsWith('metin:')) {
+      _mesajCtrl.text = secim.substring(6);
+      await _mesajGonder();
     }
   }
 
@@ -602,20 +694,52 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           final dt = ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : DateTime.now();
           final saat = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
           final hamTepki = m['tepkiler'];
+          final hamVeren = m['tepkiVerenler'];
           final tepkiMap = <String, int>{};
-          if (hamTepki is Map) {
+          final benimTepkiList = <String>[];
+          if (hamVeren is Map && hamVeren.isNotEmpty) {
+            hamVeren.forEach((k, v) {
+              if (v is List) {
+                final uidler = v.map((e) => e.toString()).toSet();
+                if (uidler.isNotEmpty) {
+                  tepkiMap[k.toString()] = uidler.length;
+                }
+                if (aktifUid.isNotEmpty && uidler.contains(aktifUid)) {
+                  benimTepkiList.add(k.toString());
+                }
+              }
+            });
+          } else if (hamTepki is Map) {
             hamTepki.forEach((k, v) {
               final sayi = (v is num) ? v.toInt() : 0;
               if (sayi > 0) tepkiMap[k.toString()] = sayi;
             });
           }
           final yUid = (m['yazarUid'] ?? '').toString();
+          final hamAd = (m['yazarAd'] ?? '').toString().trim();
+          final temizAd = (hamAd.isEmpty || hamAd == 'Üye') ? 'Üye' : hamAd;
+          final msgId = (m['id'] ?? '').toString();
+          final yanitHedef = (m['yanitHedefUid'] ?? '').toString();
+          if (!_ilkCanliYukleme &&
+              msgId.isNotEmpty &&
+              !_gorulenMesajIdler.contains(msgId) &&
+              aktifUid.isNotEmpty &&
+              yUid != aktifUid) {
+            _yeniMesajBildirimiKontrolEt(
+              msgId: msgId,
+              yazar: temizAd,
+              metin: (m['metin'] ?? '').toString(),
+              banaYanitMi: yanitHedef == aktifUid,
+            );
+          }
+          if (msgId.isNotEmpty) _gorulenMesajIdler.add(msgId);
           return _CamiMesaj(
-            id: (m['id'] ?? '').toString(),
+            id: msgId,
             docYol: (m['yol'] ?? '').toString(),
             yazarUid: yUid,
+            yazarAvatar: (m['yazarAvatar'] ?? '').toString(),
             kanal: (m['kategori'] ?? 'Mahalle Sohbeti').toString(),
-            gonderen: (m['yazarAd'] ?? 'Üye').toString(),
+            gonderen: temizAd,
             rol: (m['yazarRol'] ?? 'Üye').toString(),
             metin: (m['metin'] ?? '').toString(),
             saat: saat,
@@ -625,8 +749,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             yanitYazar: m['yanitYazar']?.toString(),
             yanitOzet: m['yanitOzet']?.toString(),
             tepkiler: tepkiMap,
+            benimTepkiler: benimTepkiList,
           );
         }).toList();
+        _ilkCanliYukleme = false;
         setState(() {
           _mesajlar = yeniMesajlar;
         });
@@ -639,16 +765,28 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final prefs = await SharedPreferences.getInstance();
     final dev = prefs.getBool(_devKey) ?? false;
     _kullaniciAdi = prefs.getString('cami_forum_kullanici_adi_v1') ?? '';
+    final hamAv = prefs.getString('profil_avatar_gorsel') ?? '';
+    _benimAvatar = hamAv.startsWith('assets/') ? hamAv : '';
     _kullaniciRol = prefs.getString('cami_forum_rol_v1') ?? 'cemaat';
     _yazmaIzni = prefs.getBool('cami_forum_yazma_izni_v1') ?? false;
     _susturuldu = prefs.getBool('cami_forum_susturuldu_v1') ?? false;
     _seciliBolum = 'genel';
     _ihlalSayisi = prefs.getInt('cami_forum_ihlal_v1') ?? 0;
     _yasakBitisMs = prefs.getInt('cami_forum_yasak_ms_v1') ?? 0;
+    _kaliciBan = prefs.getBool('cami_forum_kalici_ban_v1') ?? false;
+    if (_kaliciBan) _susturuldu = true;
     final engelliList = prefs.getStringList('cami_forum_engellenenler_v1') ?? [];
     _engellenenler
       ..clear()
       ..addAll(engelliList);
+    _forumDurumSub?.cancel();
+    _forumDurumSub = FirebaseCanliServisi.forumDurumAkisi().listen((durum) {
+      if (!mounted) return;
+      setState(() {
+        _forumAktif = durum['forumAktif'] != false;
+        _bakimMesaji = (durum['bakimMesaji'] ?? '').toString();
+      });
+    }, onError: (_) {});
     final aktifUser = FirebaseAuth.instance.currentUser;
     if (aktifUser != null && !aktifUser.isAnonymous) {
       if (FirebaseCanliServisi.kurucuMu(aktifUser.email)) {
@@ -820,20 +958,251 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
   }
 
+  int _rolSeviyesi(String rol) {
+    final r = rol.trim().toLowerCase();
+    if (r == 'bas_yonetici' ||
+        r == 'ust_yonetici' ||
+        r == 'kurucu' ||
+        r.contains('üst yönetici') ||
+        r.contains('baş yönetici') ||
+        r.contains('ust yonetici') ||
+        r.contains('bas yonetici')) {
+      return 3;
+    }
+    if (r == 'yonetici' ||
+        r == 'alt_yonetici' ||
+        r == 'imam' ||
+        r == 'gorevli' ||
+        r == 'cami_gorevlisi' ||
+        r.contains('alt yönetici') ||
+        r.contains('alt yonetici') ||
+        r.contains('yönetici')) {
+      return 2;
+    }
+    return 1;
+  }
+
+  /// Mesajdaki onaylı İslami kart kodunu asset yoluna çevirir.
+  String? _gorselAssetYolu(String metin) {
+    final match = RegExp(r'\[GORSEL:([^\]]+)\]').firstMatch(metin);
+    if (match == null) return null;
+    final tag = match.group(1)!.trim();
+    const assetMap = <String, String>{
+      'kabe': 'assets/kabe_banner.jpg',
+      'medine': 'assets/medine_banner.jpg',
+      'cami': 'assets/cami_banner.jpg',
+      'kudus': 'assets/kudus_banner.jpg',
+      'seher': 'assets/seher_banner.jpg',
+      'hilal': 'assets/hero_cami_gece.jpg',
+    };
+    return assetMap[tag];
+  }
+
+  /// Mesajın önizleme metnini ham [GORSEL:...] / [IMG:...] etiketlerinden temizler.
+  String _mesajOnizlemeMetni(String metin) {
+    final gMatch = RegExp(r'\[GORSEL:([^\]]+)\]').firstMatch(metin);
+    final temiz = metin
+        .replaceAll(RegExp(r'\[GORSEL:[^\]]+\]'), '')
+        .replaceAll(RegExp(r'\[IMG:[^\]]+\]'), '')
+        .trim();
+    if (temiz.isNotEmpty) return temiz;
+    if (gMatch != null) {
+      final tag = gMatch.group(1)!.trim();
+      const basliklar = <String, String>{
+        'kabe': 'Kâbe-i Muazzama Kartı',
+        'medine': 'Mescid-i Nebevî Kartı',
+        'cami': 'Osmanlı Camii Kartı',
+        'kudus': 'Mescid-i Aksa Kartı',
+        'seher': 'Seher Vakti Kartı',
+        'hilal': 'Hilal & Avlu Kartı',
+      };
+      return basliklar[tag] ?? 'İslami Paylaşım Kartı';
+    }
+    if (metin.contains('[IMG:')) return 'Paylaşım Kartı';
+    return metin.trim();
+  }
+
+  void _sabitlenenMesajlarSheetAc(List<_CamiMesaj> sabitler) {
+    if (sabitler.isEmpty) return;
+    final cs = Theme.of(context).colorScheme;
+    final yonetici = _benimRolSeviyem >= 2;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.push_pin_rounded,
+                      size: 18,
+                      color: Color(0xFFE5C158),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          sabitler.length == 1
+                              ? 'Sabitlenen Mesaj'
+                              : 'Sabitlenen Mesajlar (${sabitler.length})',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '$_seciliCami • $_seciliKanal',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.58,
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: sabitler.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, idx) {
+                    final m = sabitler[sabitler.length - 1 - idx];
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFE5C158).withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      m.gonderen,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    _rolRozetiOlustur(m.rol, cs),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                m.saat,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          _mesajIcerikWidget(m.metin, cs),
+                          if (yonetici && m.docYol.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () async {
+                                  Navigator.pop(ctx);
+                                  await FirebaseCanliServisi.mesajSabitle(
+                                    docYol: m.docYol,
+                                    sabitlendi: false,
+                                  );
+                                  if (mounted) {
+                                    _ustBildirimGoster('Sabitleme kaldırıldı.', ikon: Icons.push_pin_outlined);
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.push_pin_outlined,
+                                  size: 16,
+                                  color: Color(0xFFDC2626),
+                                ),
+                                label: const Text(
+                                  'Sabitlemeyi Kaldır',
+                                  style: TextStyle(
+                                    color: Color(0xFFDC2626),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  int get _benimRolSeviyem {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u != null && FirebaseCanliServisi.kurucuMu(u.email)) return 3;
+    return _rolSeviyesi(_kullaniciRol);
+  }
+
+  /// Üyeler Alt/Üst Yöneticileri, Alt Yöneticiler ise Üst Yöneticileri (veya
+  /// kendi üstündeki/eşdeğer yöneticileri) ASLA şikayet edemez ve engelleyemez.
+  bool _sikayetVeEngelYapabilirMi(_CamiMesaj m) {
+    if (m.benden) return false;
+    final hedefSeviye = _rolSeviyesi(m.rol);
+    if (hedefSeviye >= 3) return false; // Üst Yönetici asla şikayet/engel edilemez
+    final benimSeviye = _benimRolSeviyem;
+    if (hedefSeviye >= 2 && hedefSeviye >= benimSeviye) return false;
+    return true;
+  }
+
+  /// Yalnızca Üst Yönetici (Baş Yönetici) ve Alt Yöneticiler mesaj yazabilir.
   bool get _forumYazabilir {
     final u = FirebaseAuth.instance.currentUser;
     final oturumAcik = u != null && !u.isAnonymous;
     if (!oturumAcik) return false;
     final kurucu = FirebaseCanliServisi.kurucuMu(u.email);
     if (!kurucu && !u.emailVerified) return false;
-    if (_susturuldu) return false;
-    if (!_yazmaIzni &&
-        !kurucu &&
-        _kullaniciRol != 'bas_yonetici' &&
-        _kullaniciRol != 'yonetici') {
+    if (_susturuldu || DateTime.now().millisecondsSinceEpoch < _yasakBitisMs) {
       return false;
     }
-    return true;
+    return kurucu ||
+        _kullaniciRol == 'bas_yonetici' ||
+        _kullaniciRol == 'yonetici';
   }
 
   bool get _uyeKabulEdildi {
@@ -857,16 +1226,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (!FirebaseCanliServisi.dogrulanmisKullanici || _kullaniciAdi.trim().length < 3) {
       return 'Yalnızca Görüntüleme Modu • Üye olup e-postanızı doğrulayın.';
     }
-    if (_susturuldu) {
-      return 'Yönetici tarafından susturuldunuz (Yalnızca Görüntüleme).';
+    if (_susturuldu || DateTime.now().millisecondsSinceEpoch < _yasakBitisMs) {
+      return 'Forum erişiminiz kısıtlandı.';
     }
-    if (!_yazmaIzni && _kullaniciRol == 'cemaat') {
-      return 'Üyeliğiniz doğrulandı • Yönetici yazma izni verene kadar yalnızca görüntüleyebilirsiniz.';
-    }
-    if (false) {
-      return 'Kayıtlı bölümünüz dışındaki odalara mesaj yazılamaz.';
-    }
-    return '';
+    return 'Yalnızca Üst Yönetici ve Alt Yöneticiler mesaj yazabilir • Üyeler mesajları okuyabilir ve beğenebilir.';
   }
 
   Future<void> _uyelikDogrulamaSheetAc() async {
@@ -888,9 +1251,15 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final txt = _mesajCtrl.text.trim();
     if (txt.isEmpty) return;
 
-    // 1. E-posta doğrulaması olmayan kullanıcılar ASLA mesaj yazamaz (sadece okuma)
+    // 1. Yalnızca Üst Yönetici ve Alt Yöneticiler mesaj yazabilir
     if (!_forumYazabilir) {
-      await _uyelikDogrulamaSheetAc();
+      if (!FirebaseCanliServisi.dogrulanmisKullanici) {
+        await _uyelikDogrulamaSheetAc();
+      } else {
+        _yetkiUyariGoster(
+          'Yalnızca Üst Yönetici ve Alt Yöneticiler mesaj yazabilir. Üyeler mesajları okuyabilir ve beğenebilir.',
+        );
+      }
       return;
     }
 
@@ -924,31 +1293,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       return;
     }
 
-    // 3. Katı moderasyon filtresi (küfür, argo, siyaset, telefon, yasa dışı ifade)
+    // 3. Sıfır toleranslı moderasyon filtresi & kademeli otomatik ban sistemi
     final kontrol = ModerasyonServisi.kontrolEt(txt);
     if (!kontrol.izinli) {
-      HapticFeedback.heavyImpact();
-      _ihlalSayisi++;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('cami_forum_ihlal_v1', _ihlalSayisi);
-      if (_ihlalSayisi >= 3) {
-        _yasakBitisMs =
-            DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch;
-        await prefs.setInt('cami_forum_yasak_ms_v1', _yasakBitisMs);
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFB91C1C),
-            duration: const Duration(seconds: 4),
-            content: Text(
-              _ihlalSayisi >= 3
-                  ? 'KESİN UYARI: Tekrarlanan kural ihlali nedeniyle 24 saat forumdan uzaklaştırıldınız.'
-                  : '${kontrol.sebep ?? "Mesaj topluluk kurallarına aykırı."} (Uyarı $_ihlalSayisi/3)',
-            ),
-          ),
-        );
-      }
+      await _ihlalKaydetVeCezalandir(kontrol);
       return;
     }
     HapticFeedback.lightImpact();
@@ -957,17 +1305,18 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     final rolEtiket = _kullaniciRol == 'bas_yonetici'
-        ? 'Baş Yönetici'
-        : (_kullaniciRol == 'yonetici' ? 'Yönetici' : 'Üye');
+        ? 'Üst Yönetici'
+        : (_kullaniciRol == 'yonetici' ? 'Alt Yönetici' : 'Üye');
     final yYazar = _yanitlanan?.gonderen;
+    final yHedefUid = _yanitlanan?.yazarUid;
+    final yTemiz = _yanitlanan == null ? '' : _mesajOnizlemeMetni(_yanitlanan!.metin);
     final yOzet = _yanitlanan == null
         ? null
-        : (_yanitlanan!.metin.length > 56
-            ? '${_yanitlanan!.metin.substring(0, 56)}...'
-            : _yanitlanan!.metin);
+        : (yTemiz.length > 56 ? '${yTemiz.substring(0, 56)}...' : yTemiz);
     final yeni = _CamiMesaj(
       id: now.millisecondsSinceEpoch.toString(),
       yazarUid: FirebaseAuth.instance.currentUser?.uid ?? '',
+      yazarAvatar: _benimAvatar,
       kanal: _seciliKanal,
       gonderen: _kullaniciAdi.trim().isNotEmpty ? _kullaniciAdi.trim() : 'Üye',
       rol: rolEtiket,
@@ -994,6 +1343,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         yazarRol: rolEtiket,
         yanitYazar: yYazar,
         yanitOzet: yOzet,
+        yanitHedefUid: yHedefUid,
+        yazarAvatar: _benimAvatar,
       );
     } finally {
       if (mounted) setState(() => _gonderiliyor = false);
@@ -1009,7 +1360,202 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     });
   }
 
+  /// Mesaj, yanıt ve kart paylaşımı: SADECE Üst Yönetici ve Alt Yöneticiler.
+  bool get _yazmaYetkisiVar => _forumYazabilir;
+
+  /// Beğeni / tepki: Yasaklı veya susturulmuş olmayan tüm doğrulanmış üyeler beğenebilir.
+  bool get _begeniYetkisiVar {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return false;
+    final kurucu = FirebaseCanliServisi.kurucuMu(u.email);
+    if (!kurucu && !u.emailVerified) return false;
+    return !_susturuldu &&
+        DateTime.now().millisecondsSinceEpoch >= _yasakBitisMs;
+  }
+
+  /// Kademeli Otomatik Ban & Kalıcı Forum Kapatma Motoru:
+  /// - 1. İhlal: Kesin uyarı (1/2)
+  /// - 2. İhlal: Son uyarı (2/2 — bir sonrakinde otomatik ban!)
+  /// - 3. İhlal: 1 SAAT otomatik forum banı (ekran anında kilitlenir)
+  /// - 4. İhlal: 24 SAAT otomatik forum banı (ekran anında kilitlenir)
+  /// - 5+ İhlal: KALICI FORUM KAPATMA (yerel + Firestore senkron)
+  Future<void> _ihlalKaydetVeCezalandir(ModerasyonSonuc kontrol) async {
+    HapticFeedback.heavyImpact();
+    final sebep = kontrol.sebep ?? 'Mesajınız topluluk kurallarına aykırı olduğu için engellendi.';
+    if (!kontrol.ihlalSayilir) {
+      _yetkiUyariGoster(sebep);
+      return;
+    }
+    _ihlalSayisi++;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('cami_forum_ihlal_v1', _ihlalSayisi);
+
+    String uyariMetni;
+    if (_ihlalSayisi == 1) {
+      uyariMetni = '$sebep (Uyarı 1/2 — Tekrarında otomatik ban uygulanır)';
+    } else if (_ihlalSayisi == 2) {
+      uyariMetni = '$sebep (SON UYARI 2/2 — Bir sonraki ihlalde 1 saat otomatik ban!)';
+    } else if (_ihlalSayisi == 3) {
+      _yasakBitisMs = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch;
+      await prefs.setInt('cami_forum_yasak_ms_v1', _yasakBitisMs);
+      uyariMetni = 'OTOMATİK BAN (1 SAAT): Tekrarlanan küfür/kural ihlali nedeniyle forum 1 saat kapatıldı.';
+      await FirebaseCanliServisi.otomatikBanKaydet(
+        ihlalSayisi: _ihlalSayisi,
+        yasakBitisMs: _yasakBitisMs,
+        kaliciBan: false,
+        sonSebep: sebep,
+      );
+    } else if (_ihlalSayisi == 4) {
+      _yasakBitisMs = DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch;
+      await prefs.setInt('cami_forum_yasak_ms_v1', _yasakBitisMs);
+      uyariMetni = 'OTOMATİK BAN (24 SAAT): Kural ihlali tekrarlandığı için forum 24 saat kapatıldı. Bir sonraki ihlalde KALICI olarak kapatılacaktır!';
+      await FirebaseCanliServisi.otomatikBanKaydet(
+        ihlalSayisi: _ihlalSayisi,
+        yasakBitisMs: _yasakBitisMs,
+        kaliciBan: false,
+        sonSebep: sebep,
+      );
+    } else {
+      _kaliciBan = true;
+      _susturuldu = true;
+      await prefs.setBool('cami_forum_kalici_ban_v1', true);
+      await prefs.setBool('cami_forum_susturuldu_v1', true);
+      uyariMetni = 'KALICI ENGEL: Tekrarlanan küfür/kural ihlali nedeniyle Cami Forumu erişiminiz kalıcı olarak kapatıldı!';
+      await FirebaseCanliServisi.otomatikBanKaydet(
+        ihlalSayisi: _ihlalSayisi,
+        yasakBitisMs: _yasakBitisMs,
+        kaliciBan: true,
+        sonSebep: sebep,
+      );
+    }
+
+    if (mounted) {
+      setState(() {}); // Ban/kalıcı kilit ekranını ANINDA devreye al
+      _ustBildirimGoster(
+        uyariMetni,
+        hata: true,
+        ikon: Icons.gavel_rounded,
+        sure: const Duration(milliseconds: 3000),
+      );
+    }
+  }
+
+  /// Mesaj yazma alanını ASLA kapatmayan, üstte çıkan küçük ve estetik bildirim hapı.
+  void _ustBildirimGoster(
+    String mesaj, {
+    bool hata = false,
+    IconData? ikon,
+    Duration? sure,
+  }) {
+    if (!mounted) return;
+    _ustToastTimer?.cancel();
+    _ustToastEntry?.remove();
+    _ustToastEntry = null;
+
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+
+    final topPad = MediaQuery.of(context).padding.top + kToolbarHeight + 8;
+    final bgColor = hata
+        ? const Color(0xFF991B1B).withValues(alpha: 0.96)
+        : const Color(0xFF0A3A2D).withValues(alpha: 0.96);
+    final borderColor = hata
+        ? const Color(0xFFFCA5A5).withValues(alpha: 0.65)
+        : const Color(0xFFE5C158).withValues(alpha: 0.65);
+
+    final entry = OverlayEntry(
+      builder: (_) => Positioned(
+        top: topPad,
+        left: 20,
+        right: 20,
+        child: Material(
+          color: Colors.transparent,
+          child: Center(
+            child: GestureDetector(
+              onTap: () {
+                _ustToastTimer?.cancel();
+                _ustToastEntry?.remove();
+                _ustToastEntry = null;
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: borderColor, width: 1.1),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ikon ?? (hata ? Icons.gavel_rounded : Icons.check_circle_outline_rounded),
+                        color: hata ? const Color(0xFFFEE2E2) : const Color(0xFFE5C158),
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          mesaj,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _ustToastEntry = entry;
+    overlay.insert(entry);
+    _ustToastTimer = Timer(
+      sure ?? Duration(milliseconds: hata ? 2600 : 1800),
+      () {
+        _ustToastEntry?.remove();
+        _ustToastEntry = null;
+      },
+    );
+  }
+
+  void _yetkiUyariGoster(String mesaj) {
+    _ustBildirimGoster(mesaj, hata: true, ikon: Icons.lock_outline_rounded);
+  }
+
+  void _yanitBaslat(_CamiMesaj m) {
+    if (!_yazmaYetkisiVar) {
+      _yetkiUyariGoster(
+        'Yalnızca Üst Yönetici ve Alt Yöneticiler mesaj ve yanıt yazabilir. Üyeler mesajları okuyabilir ve beğenebilir.',
+      );
+      return;
+    }
+    setState(() => _yanitlanan = m);
+  }
+
   Future<void> _tepkiToggle(_CamiMesaj m, String emoji) async {
+    if (!_begeniYetkisiVar) {
+      _yetkiUyariGoster(
+        'Beğeni verebilmek için doğrulanmış ve aktif bir üye olmanız gerekir.',
+      );
+      return;
+    }
     HapticFeedback.selectionClick();
     setState(() {
       if (m.benimTepkiler.contains(emoji)) {
@@ -1075,16 +1621,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
     final kontrol = ModerasyonServisi.kontrolEt(yeniMetin);
     if (!kontrol.izinli) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFB91C1C),
-            content: Text(
-              kontrol.sebep ?? 'Düzenlenen mesaj topluluk kurallarına aykırı.',
-            ),
-          ),
-        );
-      }
+      await _ihlalKaydetVeCezalandir(kontrol);
       return;
     }
 
@@ -1125,9 +1662,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       });
       await _kaydet();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Mesajınız güncellendi.')),
-        );
+        _ustBildirimGoster('Mesajınız güncellendi.');
       }
     }
   }
@@ -1167,9 +1702,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       });
       await _kaydet();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Mesaj silindi.')),
-        );
+        _ustBildirimGoster('Mesaj silindi.');
       }
     }
   }
@@ -1212,29 +1745,25 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.reply_rounded),
-                title: const Text('Bu Mesajı Yanıtla'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _yanitlanan = m);
-                },
-              ),
+              if (_yazmaYetkisiVar)
+                ListTile(
+                  leading: const Icon(Icons.reply_rounded),
+                  title: const Text('Bu Mesajı Yanıtla'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _yanitBaslat(m);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.copy_rounded),
                 title: const Text('Metni Kopyala'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  Clipboard.setData(ClipboardData(text: m.metin));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Mesaj kopyalandı.'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
+                  Clipboard.setData(ClipboardData(text: _mesajOnizlemeMetni(m.metin)));
+                  _ustBildirimGoster('Mesaj kopyalandı.', ikon: Icons.copy_rounded);
                 },
               ),
-              if (m.benden && !m.metin.startsWith('[IMG:'))
+              if (m.benden && !m.metin.startsWith('[IMG:') && !m.metin.contains('[GORSEL:'))
                 ListTile(
                   leading: const Icon(Icons.edit_rounded, color: Color(0xFF0E7A61)),
                   title: const Text('Mesajı Düzenle'),
@@ -1255,12 +1784,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       sabitlendi: yeniDurum,
                     );
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            yeniDurum ? 'Mesaj kanalın üstüne sabitlendi.' : 'Sabitleme kaldırıldı.',
-                          ),
-                        ),
+                      _ustBildirimGoster(
+                        yeniDurum ? 'Mesaj sabitlendi.' : 'Sabitleme kaldırıldı.',
+                        ikon: Icons.push_pin_rounded,
                       );
                     }
                   },
@@ -1274,25 +1800,25 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                     _mesajSilOnay(m);
                   },
                 ),
-              if (!m.benden) ...[
+              if (_sikayetVeEngelYapabilirMi(m)) ...[
                 ListTile(
                   leading: const Icon(Icons.flag_outlined, color: Color(0xFFD97706)),
                   title: const Text('Mesajı Şikayet Et'),
                   onTap: () async {
                     Navigator.pop(ctx);
+                    if (!_sikayetVeEngelYapabilirMi(m)) {
+                      _yetkiUyariGoster(
+                        'Üst yöneticileri ve yetkilileri şikayet edemezsiniz.',
+                      );
+                      return;
+                    }
                     await FirebaseCanliServisi.sikayetGonder(
                       camiAdi: _seciliCami,
                       mesajMetni: '${m.gonderen}: ${m.metin}',
                       sebep: 'Kullanıcı şikayeti',
                     );
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${m.gonderen} kullanıcısının mesajı yönetici incelemesine iletildi.',
-                          ),
-                        ),
-                      );
+                      _ustBildirimGoster('${m.gonderen} şikayeti yöneticiye iletildi.', ikon: Icons.flag_outlined);
                     }
                   },
                 ),
@@ -1301,6 +1827,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                   title: Text('${m.gonderen} Kullanıcısını Engelle'),
                   onTap: () async {
                     Navigator.pop(ctx);
+                    if (!_sikayetVeEngelYapabilirMi(m)) {
+                      _yetkiUyariGoster(
+                        'Üst yöneticileri ve yetkilileri engelleyemezsiniz.',
+                      );
+                      return;
+                    }
                     setState(() => _engellenenler.add(m.gonderen));
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setStringList(
@@ -1309,13 +1841,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                     );
                     await FirebaseCanliServisi.bulutVerileriniYedekle();
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${m.gonderen} engellendi. Mesajları artık gösterilmeyecek.',
-                          ),
-                        ),
-                      );
+                      _ustBildirimGoster('${m.gonderen} engellendi.', ikon: Icons.block_rounded);
                     }
                   },
                 ),
@@ -1372,10 +1898,404 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     return renkler[idx];
   }
 
+
+  Future<void> _yeniMesajBildirimiKontrolEt({
+    required String msgId,
+    required String yazar,
+    required String metin,
+    required bool banaYanitMi,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final mesajAcik = prefs.getBool('forum_bildirim_mesaj') ?? true;
+    final yanitAcik = prefs.getBool('forum_bildirim_yanit') ?? true;
+    final kisa = metin.startsWith('[GORSEL]') ? '📷 Bir görsel paylaştı' : metin;
+    if (banaYanitMi && yanitAcik) {
+      await BildirimServisi.forumBildirimiGoster(
+        id: msgId.hashCode,
+        baslik: 'Mesajınıza yanıt geldi • $yazar',
+        icerik: kisa,
+      );
+    } else if (mesajAcik) {
+      await BildirimServisi.forumBildirimiGoster(
+        id: msgId.hashCode,
+        baslik: '$_seciliCami • $yazar',
+        icerik: kisa,
+      );
+    }
+  }
+
+  bool _turkiyeIcindeMi() {
+    if (widget.lat == 0.0 && widget.lng == 0.0) return true;
+    return widget.lat >= 35.8 &&
+        widget.lat <= 42.2 &&
+        widget.lng >= 25.6 &&
+        widget.lng <= 44.9;
+  }
+
+  Widget _rolRozetiOlustur(String hamRol, ColorScheme cs) {
+    final r = hamRol.toLowerCase();
+    final bool ust = r.contains('baş') || r.contains('üst') || r.contains('geliştirici') || r == 'bas_yonetici';
+    final bool alt = !ust && (r.contains('yönetici') || r.contains('alt') || r == 'yonetici');
+    final String etiket = ust ? 'Üst Yönetici' : (alt ? 'Alt Yönetici' : 'Üye');
+    final IconData ikon = ust
+        ? Icons.workspace_premium_rounded
+        : (alt ? Icons.verified_user_rounded : Icons.person_rounded);
+    final Color renk = ust
+        ? const Color(0xFFF5CF6B)
+        : (alt ? const Color(0xFF34D399) : const Color(0xFF94A3B8));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: renk.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: renk.withValues(alpha: 0.45), width: 0.9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(ikon, size: 11.5, color: renk),
+          const SizedBox(width: 3.5),
+          Text(
+            etiket,
+            style: TextStyle(
+              fontSize: 10,
+              color: renk,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+
+  Widget _forumKurallariKarti(ColorScheme cs) {
+    const kurallar = [
+      (
+        Icons.my_location_rounded,
+        'GPS ile Gerçek Cami Doğrulaması',
+        'Rastgele cami atanmaz. Üyeler GPS konumlarıyla yalnızca kendi mahallelerindeki camiyi seçip doğrulayarak katılır.'
+      ),
+      (
+        Icons.visibility_off_rounded,
+        'Üst Düzey Mahremiyet & Ekran Koruması',
+        'Forum boyunca ekran görüntüsü ve ekran kaydı engellidir. E-posta, telefon ve konum bilgileriniz diğer üyelere asla gösterilmez.'
+      ),
+      (
+        Icons.no_accounts_rounded,
+        'Özel Mesajlaşma (DM) Kapalıdır',
+        'Huzur Vakti yalnızca topluluk forumu olarak çalışır; kullanıcılar birbirine özel mesaj atamaz.'
+      ),
+      (
+        Icons.photo_filter_rounded,
+        'Yalnızca Onaylı Kartlar & Emojiler',
+        'Mahremiyet ve güvenlik gereği telefon galerisinden fotoğraf veya ekran görüntüsü paylaşımı kapalıdır; sadece uygulamanın onaylı İslami kartları ve emojileri paylaşılabilir.'
+      ),
+      (
+        Icons.admin_panel_settings_rounded,
+        'Yetki Hiyerarşisi & Paylaşım Düzeni',
+        'Mesaj, yanıt ve onaylı kart paylaşımı yalnızca Üst Yönetici ve Alt Yöneticilere aittir. Üyeler mesajları okuyabilir ve beğenebilir (kullanıcı başına 1 beğeni). Üyeler ve Alt Yöneticiler üst yetkilileri şikayet edemez veya engelleyemez.'
+      ),
+      (
+        Icons.gavel_rounded,
+        'Sıfır Tolerans Filtreleme Kuralları',
+        'Küfür, hakaret, cinsel/+18 içerik, siyasi propaganda, IBAN/para talebi, bahis ve harici link paylaşımı kesinlikle yasaktır. Kural ihlali, susturulma veya ban durumunda forum erişimi tamamen kapatılır.'
+      ),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFE5C158).withValues(alpha: 0.42),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.policy_rounded, color: Color(0xFFE5C158), size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Cami Forumu Kuralları & Mahremiyet',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...kurallar.map(
+            (k) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(k.$1, size: 17, color: const Color(0xFFE5C158)),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          k.$2,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          k.$3,
+                          style: TextStyle(
+                            fontSize: 11.8,
+                            color: cs.onSurfaceVariant,
+                            height: 1.38,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _kurallarSheetAc() {
+    final cs = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _forumKurallariKarti(cs),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Anladım'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kapaliDurumEkrani({
+    required String baslik,
+    required String altBaslik,
+    required String aciklama,
+    required String gorselYol,
+    required IconData ikon,
+    required String butonMetin,
+    required VoidCallback onButon,
+  }) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Cami Topluluğu & Forum'), centerTitle: true),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              image: DecorationImage(
+                image: AssetImage(gorselYol),
+                fit: BoxFit.cover,
+              ),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                width: 1.4,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xB8041712), Color(0xE003100C)],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                        border: Border.all(color: const Color(0xFFE5C158), width: 1.4),
+                      ),
+                      child: Icon(ikon, size: 34, color: const Color(0xFFF5CF6B)),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      baslik,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      altBaslik,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFFF5CF6B),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      aciklama,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE5C158),
+                          foregroundColor: const Color(0xFF061E18),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: onButon,
+                        icon: const Icon(Icons.arrow_forward_rounded),
+                        label: Text(
+                          butonMetin,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _forumKurallariKarti(Theme.of(context).colorScheme),
+        ],
+      ),
+    ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final aktifKullanici = FirebaseAuth.instance.currentUser;
+    final bool ustYonetici = FirebaseCanliServisi.kurucuMu(aktifKullanici?.email);
+
+    // 1. ÜYE OLMAYAN KİŞİ FORUM EKRANINI GÖREMEZ
+    if (aktifKullanici == null || aktifKullanici.isAnonymous) {
+      return _kapaliDurumEkrani(
+        baslik: 'Cami Topluluğu Üyelere Özeldir',
+        altBaslik: 'Güvenli ve Doğrulanmış Mahalle Cemaati',
+        aciklama:
+            'Cami Forumu mesajlarını görüntülemek, duyuruları takip etmek ve mahallenizdeki cami cemaatine katılmak için ücretsiz üyelik oluşturmanız veya giriş yapmanız gerekmektedir.',
+        gorselYol: 'assets/hero_cami_gece.jpg',
+        ikon: Icons.lock_person_rounded,
+        butonMetin: 'Üye Ol / Giriş Yap',
+        onButon: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const UyelikEkrani()),
+          );
+          if (mounted) _yukle();
+        },
+      );
+    }
+
+    // 2. YURT DIŞI GPS KONUMUNDA FORUM KAPALI (ÇOK YAKINDA)
+    if (!ustYonetici && !_turkiyeIcindeMi()) {
+      return _kapaliDurumEkrani(
+        baslik: 'Bölgenizde Çok Yakında!',
+        altBaslik: 'Yurt Dışı Cami Topluluğu Hazırlanıyor',
+        aciklama:
+            'Cami Forumu şu anda yalnızca Türkiye\'deki camiler ve mahalle cemaatleri için aktiftir. Bulunduğunuz bölge için altyapı çalışmalarımız devam ediyor; en kısa sürede bölgenizde de yayında olacağız.',
+        gorselYol: 'assets/kudus_banner.jpg',
+        ikon: Icons.public_rounded,
+        butonMetin: 'Vakitlere Dön',
+        onButon: () => Navigator.pop(context),
+      );
+    }
+
+    // 3. BANLI, KALICI ENGELLİ VEYA SUSTURULMUŞ KULLANICIYA FORUM TAMAMEN KAPATILIR
+    final simdiMs = DateTime.now().millisecondsSinceEpoch;
+    final geciciBanli = simdiMs < _yasakBitisMs;
+    if (!ustYonetici && (_kaliciBan || _susturuldu || geciciBanli)) {
+      final kalanDkToplam = geciciBanli ? ((_yasakBitisMs - simdiMs) / 60000).ceil() : 0;
+      final kalanSaat = kalanDkToplam ~/ 60;
+      final kalanDk = kalanDkToplam % 60;
+      final sureMetin = kalanSaat > 0
+          ? '$kalanSaat saat $kalanDk dk kaldı'
+          : '$kalanDkToplam dk kaldı';
+      return _kapaliDurumEkrani(
+        baslik: _kaliciBan
+            ? 'Forum Erişiminiz Kalıcı Olarak Kapatıldı'
+            : 'Forum Erişiminiz Kısıtlandı',
+        altBaslik: _kaliciBan
+            ? 'Tekrarlanan Küfür / Kural İhlali • Otomatik Kalıcı Engel'
+            : _susturuldu
+                ? 'Yönetici Kararıyla Hesap Susturuldu / Engellendi'
+                : 'Otomatik Sistem Banı ($sureMetin)',
+        aciklama: _kaliciBan
+            ? 'Uyarı ve geçici uzaklaştırmalara rağmen küfür, hakaret, siyasi veya dini değerlere saygısızlık denemesi tekrarlandığı için Cami Forumu erişiminiz otomatik sistem tarafından kalıcı olarak kapatılmıştır.'
+            : _susturuldu
+                ? 'Topluluk kurallarına aykırı davranış tespit edildiği için Cami Forumu erişiminiz yönetici tarafından kapatılmıştır. Kurallar tüm üyeler için kesin ve bağlayıcıdır.'
+                : 'Tekrarlanan kural ihlali nedeniyle otomatik sistem tarafından Cami Forumu erişiminiz geçici olarak kapatılmıştır ($sureMetin). Tekrarında erişiminiz kalıcı olarak kapatılacaktır.',
+        gorselYol: 'assets/hero_cami_gece.jpg',
+        ikon: Icons.block_rounded,
+        butonMetin: 'Ana Ekrana Dön',
+        onButon: () => Navigator.pop(context),
+      );
+    }
+
+    // 4. ÜST YÖNETİCİ FORUMU BAKIM / İYİLEŞTİRME NEDENİYLE KAPATTIYSA
+    if (!_forumAktif && !ustYonetici) {
+      return _kapaliDurumEkrani(
+        baslik: 'Cami Forumu Geçici Olarak Bakımda',
+        altBaslik: 'İyileştirme & Güvenlik Güncellemesi',
+        aciklama: _bakimMesaji.isNotEmpty
+            ? _bakimMesaji
+            : 'Sizlere daha güvenli, hızlı ve huzurlu bir topluluk deneyimi sunmak için bakım ve iyileştirme çalışması yapıyoruz. Anlayışınız için teşekkür eder, en kısa sürede yeniden buluşmayı dileriz.',
+        gorselYol: 'assets/medine_banner.jpg',
+        ikon: Icons.construction_rounded,
+        butonMetin: 'Ana Ekrana Dön',
+        onButon: () => Navigator.pop(context),
+      );
+    }
 
     if (!_testModuAcik) {
       return Scaffold(
@@ -1506,7 +2426,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final kanalMesajlari = _mesajlar
         .where((m) =>
             m.kanal == _seciliKanal &&
-            !_engellenenler.contains(m.gonderen) &&
+            (_rolSeviyesi(m.rol) >= 2 || !_engellenenler.contains(m.gonderen)) &&
             (q.isEmpty ||
                 m.metin.toLowerCase().contains(q) ||
                 m.gonderen.toLowerCase().contains(q)))
@@ -1576,6 +2496,11 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Forum Kuralları & Mahremiyet',
+            onPressed: _kurallarSheetAc,
+            icon: const Icon(Icons.policy_outlined),
+          ),
           IconButton(
             tooltip: 'Mesajlarda Ara',
             onPressed: () => setState(() {
@@ -1816,81 +2741,142 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               ),
             ),
 
-          // Mesaj akışı (Camiye Katıl kapısı — katılmadan mesajlar görünmez)
+          // Mesaj akışı (GPS ile Cami Seçimi ve Doğrulama — rastgele cami atanmaz!)
           Expanded(
-            child: !_katilinanCamiler.contains(_seciliCami)
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Container(
-                        padding: const EdgeInsets.all(22),
+            child: (_seciliCami.isEmpty || !_katilinanCamiler.contains(_seciliCami))
+                ? ListView(
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+                          color: cs.surfaceContainerHighest.withValues(alpha: 0.78),
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
-                            color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                            color: const Color(0xFFE5C158).withValues(alpha: 0.5),
                           ),
                         ),
                         child: Column(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.mosque_rounded,
-                              size: 44,
+                              Icons.my_location_rounded,
+                              size: 40,
                               color: Color(0xFFE5C158),
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              _seciliCami,
+                            const Text(
+                              'GPS ile Caminizi Seçin ve Doğrulayın',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Güvenlik gereği hemen katılım kapalıdır. E-posta doğrulamanızı tamamlayıp üyelik başvurusu gönderebilirsiniz; tüm kanallar Yönetici onayından sonra açılır. Bu ekranda ekran görüntüsü koruması aktiftir.',
+                              'Rastgele cami atanmaz. Bulunduğunuz konumdaki camilerden kendi caminizi seçip onaylamanız gerekir. Bu ekranda ekran görüntüsü ve ekran kaydı koruması aktiftir.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12.8,
                                 color: cs.onSurfaceVariant,
-                                height: 1.4,
+                                height: 1.42,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Katıldığınız Cami: ${_katilinanCamiler.length} / $_maxCamiKatilim',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFE5C158),
-                              ),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: _gpsCamileriYukle,
+                                  icon: const Icon(Icons.gps_fixed_rounded, size: 16),
+                                  label: const Text('GPS Konumunu Doğrula'),
+                                ),
+                                if (_katilinanCamiler.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: _katilinanCamileriYonetSheetAc,
+                                    child: Text('Camilerim (${_katilinanCamiler.length})'),
+                                  ),
+                                ],
+                              ],
                             ),
-                            const SizedBox(height: 14),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFE5C158),
-                                foregroundColor: const Color(0xFF071A15),
-                              ),
-                              onPressed: () => _camiyeKatil(_seciliCami),
-                              icon: const Icon(Icons.group_add_rounded, size: 19),
-                              label: const Text(
-                                'Üyelik Başvurusu Gönder',
-                                style: TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            if (_katilinanCamiler.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              TextButton(
-                                onPressed: _katilinanCamileriYonetSheetAc,
-                                child: Text('Katıldığım Camiler (${_katilinanCamiler.length}/$_maxCamiKatilim)'),
-                              ),
-                            ],
                           ],
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                      _forumKurallariKarti(cs),
+                      const SizedBox(height: 12),
+                      if (_gpsCamilerYukleniyor)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_gpsCamiler.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Text(
+                            'Yakın camiler henüz alınamadı. Lütfen konum iznini açıp "GPS Konumunu Doğrula" butonuna dokunun.',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      else
+                        ..._gpsCamiler.map(
+                          (camiAd) => Card(
+                            elevation: 0,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(
+                                color: const Color(0xFFE5C158).withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                backgroundColor: Color(0xFF0E4D3E),
+                                child: Icon(
+                                  Icons.mosque_rounded,
+                                  color: Color(0xFFF5CF6B),
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                camiAd,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: const Text(
+                                'GPS ile doğrulandı • Seçmek için dokunun',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                              trailing: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE5C158),
+                                  foregroundColor: const Color(0xFF061E18),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                ),
+                                onPressed: () async {
+                                  setState(() => _seciliCami = camiAd);
+                                  await _camiyeKatil(camiAd);
+                                },
+                                child: const Text(
+                                  'Seç & Doğrula',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   )
                 : (!_uyeKabulEdildi)
                     ? Center(
@@ -1978,51 +2964,159 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           if (kanalMesajlari.any((x) => x.sabitlendi))
                             Builder(
                               builder: (_) {
-                                final sabit = kanalMesajlari.lastWhere((x) => x.sabitlendi);
-                                return Container(
-                                  width: double.infinity,
-                                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0E4D3B).withValues(alpha: isDark ? 0.55 : 0.12),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: const Color(0xFFE5C158).withValues(alpha: 0.55),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.push_pin_rounded,
-                                        size: 16,
-                                        color: Color(0xFFE5C158),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                final sabitler = kanalMesajlari.where((x) => x.sabitlendi).toList();
+                                final sabit = sabitler.last;
+                                final kartAsset = _gorselAssetYolu(sabit.metin);
+                                final onizleme = _mesajOnizlemeMetni(sabit.metin);
+                                final yonetici = _benimRolSeviyem >= 2;
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () => _sabitlenenMesajlarSheetAc(sabitler),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: isDark
+                                                ? [
+                                                    const Color(0xFF0E3E31).withValues(alpha: 0.92),
+                                                    const Color(0xFF102A23).withValues(alpha: 0.92),
+                                                  ]
+                                                : [
+                                                    const Color(0xFF0E6B53).withValues(alpha: 0.11),
+                                                    const Color(0xFFE5C158).withValues(alpha: 0.10),
+                                                  ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: const Color(0xFFE5C158).withValues(alpha: 0.5),
+                                          ),
+                                        ),
+                                        child: Row(
                                           children: [
-                                            const Text(
-                                              'Sabitlenen Mesaj',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFFE5C158),
+                                            Container(
+                                              width: 3.5,
+                                              height: kartAsset != null ? 42 : 34,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFE5C158),
+                                                borderRadius: BorderRadius.circular(4),
                                               ),
                                             ),
-                                            Text(
-                                              sabit.metin,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12.5,
-                                                color: cs.onSurface,
+                                            const SizedBox(width: 10),
+                                            if (kartAsset != null) ...[
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(10),
+                                                child: Image.asset(
+                                                  kartAsset,
+                                                  width: 42,
+                                                  height: 42,
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                            ],
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.push_pin_rounded,
+                                                        size: 13,
+                                                        color: Color(0xFFE5C158),
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Flexible(
+                                                        child: Text(
+                                                          'Sabitlenen Mesaj • ${sabit.gonderen}',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w800,
+                                                            color: Color(0xFFE5C158),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (sabitler.length > 1) ...[
+                                                        const SizedBox(width: 6),
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 1,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(0xFFE5C158)
+                                                                .withValues(alpha: 0.2),
+                                                            borderRadius: BorderRadius.circular(8),
+                                                          ),
+                                                          child: Text(
+                                                            '${sabitler.length}',
+                                                            style: const TextStyle(
+                                                              fontSize: 10,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: Color(0xFFE5C158),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    onizleme,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      height: 1.3,
+                                                      fontWeight: FontWeight.w500,
+                                                      color: cs.onSurface,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
+                                            const SizedBox(width: 6),
+                                            if (yonetici && sabit.docYol.isNotEmpty)
+                                              IconButton(
+                                                tooltip: 'Sabitlemeyi Kaldır',
+                                                visualDensity: VisualDensity.compact,
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(
+                                                  minWidth: 32,
+                                                  minHeight: 32,
+                                                ),
+                                                onPressed: () async {
+                                                  await FirebaseCanliServisi.mesajSabitle(
+                                                    docYol: sabit.docYol,
+                                                    sabitlendi: false,
+                                                  );
+                                                  if (mounted) {
+                                                    _ustBildirimGoster('Sabitleme kaldırıldı.', ikon: Icons.push_pin_outlined);
+                                                  }
+                                                },
+                                                icon: Icon(
+                                                  Icons.close_rounded,
+                                                  size: 18,
+                                                  color: cs.onSurfaceVariant,
+                                                ),
+                                              )
+                                            else
+                                              Icon(
+                                                Icons.chevron_right_rounded,
+                                                size: 18,
+                                                color: cs.onSurfaceVariant,
+                                              ),
                                           ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 );
                               },
@@ -2066,7 +3160,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           ),
                         ),
                         Text(
-                          _yanitlanan!.metin,
+                          _mesajOnizlemeMetni(_yanitlanan!.metin),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -2112,11 +3206,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: _uyelikDogrulamaSheetAc,
-                          child: const Text('Doğrula'),
-                        ),
+                        if (!FirebaseCanliServisi.dogrulanmisKullanici) ...[
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: _uyelikDogrulamaSheetAc,
+                            child: const Text('Doğrula'),
+                          ),
+                        ],
                       ],
                     )
                   : !_katilinanCamiler.contains(_seciliCami)
@@ -2212,31 +3308,29 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     Widget? gorsel;
     if (match != null) {
       final tag = match.group(1)!.trim();
-      if (tag.startsWith('b64:')) {
-        try {
-          final bytes = base64Decode(tag.substring(4));
-          gorsel = ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.memory(bytes, height: 170, width: double.infinity, fit: BoxFit.cover),
-          );
-        } catch (_) {}
-      } else if (tag == 'kabe' || tag == 'medine' || tag == 'cami') {
-        final asset = tag == 'kabe'
-            ? 'assets/kabe_banner.jpg'
-            : (tag == 'medine' ? 'assets/medine_banner.jpg' : 'assets/cami_banner.jpg');
+      final assetMap = <String, String>{
+        'kabe': 'assets/kabe_banner.jpg',
+        'medine': 'assets/medine_banner.jpg',
+        'cami': 'assets/cami_banner.jpg',
+        'kudus': 'assets/kudus_banner.jpg',
+        'seher': 'assets/seher_banner.jpg',
+        'hilal': 'assets/hero_cami_gece.jpg',
+      };
+      String? seciliAsset = assetMap[tag];
+      if (seciliAsset == null && tag.startsWith('asset:assets/')) {
+        final hamYol = tag.substring(6);
+        if (assetMap.values.contains(hamYol)) {
+          seciliAsset = hamYol;
+        }
+      }
+      if (seciliAsset != null) {
         gorsel = ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.asset(asset, height: 148, width: double.infinity, fit: BoxFit.cover),
-        );
-      } else if (tag.startsWith('https://')) {
-        gorsel = ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(
-            tag,
-            height: 156,
+          child: Image.asset(
+            seciliAsset,
+            height: 150,
             width: double.infinity,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
         );
       }
@@ -2251,6 +3345,122 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             style: TextStyle(fontSize: 14, color: cs.onSurface, height: 1.38),
           ),
       ],
+    );
+  }
+
+
+  Widget _mesajAvatarWidget(_CamiMesaj m) {
+    final gorselVar = m.yazarAvatar.startsWith('assets/');
+    return GestureDetector(
+      onTap: () => _mahremiyetProfilKartiGoster(m),
+      child: Container(
+        padding: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: const Color(0xFFE5C158).withValues(alpha: 0.65),
+            width: 1.2,
+          ),
+        ),
+        child: CircleAvatar(
+          radius: 16,
+          backgroundColor: _avatarRengi(m.gonderen),
+          backgroundImage: gorselVar ? AssetImage(m.yazarAvatar) : null,
+          child: gorselVar
+              ? null
+              : Text(
+                  m.gonderen.isNotEmpty ? m.gonderen[0].toUpperCase() : 'Ü',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  void _mahremiyetProfilKartiGoster(_CamiMesaj m) {
+    final cs = Theme.of(context).colorScheme;
+    final gorselVar = m.yazarAvatar.startsWith('assets/');
+    showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFE5C158), width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 38,
+                backgroundColor: _avatarRengi(m.gonderen),
+                backgroundImage: gorselVar ? AssetImage(m.yazarAvatar) : null,
+                child: gorselVar
+                    ? null
+                    : Text(
+                        m.gonderen.isNotEmpty ? m.gonderen[0].toUpperCase() : 'Ü',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _rolRozetiOlustur(m.rol, cs),
+            const SizedBox(height: 6),
+            Text(
+              m.gonderen,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFFE5C158)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Mahremiyet esastır: Kişisel veriler gizlidir, ekran görüntüsü ve kayıt engellidir, kullanıcılar arası özel mesajlaşma (DM) bulunmamaktadır.',
+                      style: TextStyle(fontSize: 11.5, height: 1.38),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (_sikayetVeEngelYapabilirMi(m))
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(dCtx);
+                _mesajMenuAc(m);
+              },
+              icon: const Icon(Icons.flag_outlined, size: 17),
+              label: const Text('Bildir / Engelle'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2270,18 +3480,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
             m.benden ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           if (!m.benden) ...[
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: _avatarRengi(m.gonderen),
-              child: Text(
-                m.gonderen.isNotEmpty ? m.gonderen[0].toUpperCase() : 'C',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            _mesajAvatarWidget(m),
             const SizedBox(width: 7),
           ],
           Flexible(
@@ -2331,42 +3530,30 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (!m.benden)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    m.gonderen,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: cs.primary,
-                                    ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _rolRozetiOlustur(m.rol, cs),
+                                const SizedBox(height: 3),
+                                GestureDetector(
+                                  onTap: () => _mahremiyetProfilKartiGoster(m),
+                                  child: Text(
+                                  m.gonderen == 'Üye' ? 'Üye' : m.gonderen,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: m.benden
+                                        ? const Color(0xFFFFE082)
+                                        : cs.primary,
                                   ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      m.rol,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: cs.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
+                          ),
                           if (m.yanitYazar != null && m.yanitOzet != null)
                             Container(
                               width: double.infinity,
@@ -2488,7 +3675,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           ),
                           InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => setState(() => _yanitlanan = m),
+                            onTap: () => _yanitBaslat(m),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
@@ -2557,6 +3744,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               ),
             ),
           ),
+          if (m.benden) ...[
+            const SizedBox(width: 7),
+            _mesajAvatarWidget(m),
+          ],
         ],
       ),
     );

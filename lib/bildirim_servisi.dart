@@ -19,6 +19,7 @@ class BildirimServisi {
   static const String _sessizKanalId = 'huzur_vakti_sessiz_v3';
   static const String _sabitKanalId = 'huzur_vakti_sabit_v3';
   static const int _sabitBildirimId = 777;
+  static const String _forumKanalId = 'huzur_vakti_forum_v1';
 
   static const List<(String kod, String ad)> sesProfilleri = [
     ('ezan_bildirim', 'Huzur Ezan Uyarısı (Varsayılan)'),
@@ -90,6 +91,35 @@ class BildirimServisi {
       sound: RawResourceAndroidNotificationSound(rawAd),
       audioAttributesUsage: AudioAttributesUsage.notification,
     );
+  }
+
+  /// Cami Forumu yeni mesaj ve yanıt bildirimini anında gösterir.
+  static Future<void> forumBildirimiGoster({
+    required int id,
+    required String baslik,
+    required String icerik,
+  }) async {
+    try {
+      await baslat();
+      const androidDetay = AndroidNotificationDetails(
+        _forumKanalId,
+        'Cami Forumu Bildirimleri',
+        channelDescription: 'Yeni cami forumu mesajları ve yanıt bildirimleri',
+        icon: 'ic_stat_huzur',
+        color: Color(0xFF0B5D4B),
+        importance: Importance.high,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+      );
+      await _plugin.show(
+        id: 8000 + (id.abs() % 900),
+        title: baslik,
+        body: icerik,
+        notificationDetails: const NotificationDetails(android: androidDetay),
+      );
+    } catch (_) {}
   }
 
   static Future<void> baslat() async {

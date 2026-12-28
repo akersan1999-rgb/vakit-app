@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +19,7 @@ class _HutbeKaydi {
   final String? hadis;
   final String? kaynakUrl;
   final String? pdfUrl;
+  final String? docxUrl;
   final bool diyanetCanli;
 
   const _HutbeKaydi({
@@ -29,6 +32,7 @@ class _HutbeKaydi {
     this.hadis,
     this.kaynakUrl,
     this.pdfUrl,
+    this.docxUrl,
     this.diyanetCanli = false,
   });
 
@@ -42,6 +46,7 @@ class _HutbeKaydi {
         'hadis': hadis,
         'kaynakUrl': kaynakUrl,
         'pdfUrl': pdfUrl,
+        'docxUrl': docxUrl,
         'diyanetCanli': diyanetCanli,
       };
 
@@ -55,6 +60,7 @@ class _HutbeKaydi {
         hadis: m['hadis']?.toString(),
         kaynakUrl: m['kaynakUrl']?.toString(),
         pdfUrl: m['pdfUrl']?.toString(),
+        docxUrl: m['docxUrl']?.toString(),
         diyanetCanli: m['diyanetCanli'] == true,
       );
 }
@@ -70,7 +76,7 @@ class HutbelerEkrani extends StatefulWidget {
 }
 
 class _HutbelerEkraniState extends State<HutbelerEkrani> {
-  static const _cacheKey = 'diyanet_hutbeler_cache_v1';
+  static const _cacheKey = 'diyanet_hutbeler_cache_v3';
   static const _cacheTarihKey = 'diyanet_hutbeler_son_gunc_v1';
   static const _diyanetListeUrl =
       'https://dinhizmetleri.diyanet.gov.tr/kategoriler/yayinlarimiz/hutbeler/t%C3%BCrk%C3%A7e';
@@ -89,88 +95,153 @@ class _HutbelerEkraniState extends State<HutbelerEkrani> {
     _HutbeKaydi(
       id: 'arsiv_muhasebe',
       tarih: '25.12.2026',
-      baslik: 'Ömür Sermayesi ve Nefis Muhasebesi',
-      ozet: 'Geçen yılın muhasebesini yapmak, vakti hayırla değerlendirmek ve ahiret bilinciyle yaşamak.',
-      ayet: '“Ey iman edenler! Allah’a karşı gelmekten sakının ve herkes yarın için önceden ne gönderdiğine baksın.” (Haşr, 59/18)',
-      hadis: '“Akıllı kişi, nefsini hesaba çeken ve ölümden sonrası için çalışandır.” (Tirmizî, Sıfatü’l-Kıyâme, 25)',
-      metin: '''Muhterem Müslümanlar!
-Zaman, Yüce Rabbimizin bizlere bahşettiği en kıymetli emanet ve bir daha geri dönmeyecek en büyük sermayedir. Her doğan gün, ömrümüzden bir yaprağın daha eksildiğini ve ebedî âleme bir adım daha yaklaştığımızı bizlere hatırlatır.
+      baslik: 'Muhasebe',
+      ozet: 'Diyanet İşleri Başkanlığı 25.12.2026 tarihli Cuma Hutbesi — Ömür sermayesi ve nefis muhasebesi.',
+      ayet: '“Ey iman edenler! Allah’a karşı gelmekten sakının ve herkes, yarın için önceden ne göndermiş olduğuna baksın. Allah’a karşı gelmekten sakının. Şüphesiz Allah, yaptıklarınızdan hakkıyla haberdardır.” (Haşr, 59/18)',
+      hadis: '“Akıllı kişi kendisini hesaba çeken ve ölümden sonrası için çalışandır...” (Tirmizî, Sıfatü’l-kıyâme, 25)',
+      metin: '''MUHASEBE
+Muhterem Müslümanlar!
+Zaman, bir su misali akıp gidiyor. Günler aylara, aylar yıllara eklenirken ömür sermayemiz yavaş yavaş tükeniyor. Her koparılan takvim yaprağı bizlere şu hakikatleri haykırıyor: Ey İnsan! Her günün paha biçilmez bir hazinedir ve ebedî hayata doğru attığın bir adımdır. Ey İnsan! Hayatının muhasebesini yapmalı, hesaba çekilmeden önce kendini hesaba çekmelisin. Ve Ey İnsan! Doğrularını ve yanlışlarını gözden geçirmeli, iyiliklere yol alırken kötülüklerden uzaklaşmalısın.
 
 Aziz Müminler!
-Mümin, günlerini gaflet içinde geçiren değil; her akşam ve her yıl dönümünde kendi iç dünyasına yönelip “Bugün Rabbimin rızası için ne yaptım? Kimin gönlünü aldım, kimin hakkına riayet ettim?” diye sorabilen insandır. Hazreti Ömer’in (r.a.) “Hesaba çekilmeden önce kendinizi hesaba çekiniz” uyarısı, hayatımızın pusulası olmalıdır.
+Bir ayet-i kerimede Yüce Rabbimiz şöyle buyurmaktadır: “Ey iman edenler! Allah’a karşı gelmekten sakının ve herkes, yarın için önceden ne göndermiş olduğuna baksın. Allah’a karşı gelmekten sakının. Şüphesiz Allah, yaptıklarınızdan hakkıyla haberdardır.” (Haşr, 59/18) Bu ilahi ikaz, geçmişin pişmanlıklarına hapsolmamız için değildir. Bu ilahi ikaz; Rabbimize, kendimize, ailemize ve çevremize karşı sorumluluklarımızı ne ölçüde yerine getirdiğimizi vicdan terazimizde tartmak içindir. Bu ilahi ikaz; “Yarın başlarım!” diye ertelediğimiz ibadetlerin mahcubiyetini, kırdığımız gönüllerin sızısını, bir iyiliği ertelemenin hüznünü içimizde hissetmemiz içindir. Bu ilahi ikaz; kalbimizi hasetten, dilimizi yalandan, gözümüzü haramdan korumamız; hatalarımızı fark etmemiz, günahlarımıza tövbe etmemiz içindir.
 
-Kıymetli Kardeşlerim!
-Gelin, kırgınlıkları onaralım, anne-babamızın hayır duasını alalım, namazlarımızı vaktinde ve huşu ile eda etmeye gayret edelim. Rabbimiz kalan ömrümüzü geçen ömrümüzden daha hayırlı ve bereketli eylesin.''',
+Kardeşlerim!
+Yeni bir miladi yılın arefesindeyiz. Bu günler; hanelerin, işyerlerinin ve sokakların inancımızda ve kültürümüzde yeri olmayan semboller ve figürlerle donatıldığı günler olmamalıdır. Bu günler; kimliğimizle bağdaşmayan eğlencelerin düzenlendiği, kazanana hiçbir hayır getirmeyen kumar, piyango ve şans oyunlarına tamah edildiği günler olmamalıdır. Bugünlerde önceliğimiz; ömrümüzü nerede tükettiğimizi, gençliğimizi nerede ve nasıl geçirdiğimizi, malımızı nereden kazanıp nereye harcadığımızı, öğrendiklerimizle amel edip etmediğimizi (Tirmizî, Sıfatü’l-kıyâme, 1) gözden geçirmek olmalıdır. Önceliğimiz, başkalarının yanlışlarıyla ilgilenmek yerine kendi kusurlarımızla yüzleşmek olmalıdır.
+
+Aziz Müslümanlar!
+Geliniz, üç aylar gibi manevi bir iklimin içinden geçtiğimiz şu günlerde yaptıklarımızı ve yapamadıklarımızı muhasebe edelim. Bir seneye veda ederken kendimize şu soruları soralım: En son hangi muhtaca ve mazluma el uzattık? Hangi yetim ve öksüzün duasına talip olduk? En son hangi hastanın başucuna vardık? Hangi yaşlının gönlünü hoş eyledik? Ailemizde sevgiyi, akrabalıkta merhameti ve komşulukta muhabbeti hâkim kılabildik mi? Anne ve babamızın, eşimiz ve çocuklarımızın haklarını gözetebildik mi? Hayrın anahtarı şerrin kilidi olabildik mi? Hâsılı Kardeşlerim! Cenâb-ı Hakk’a layık bir kul, Sevgili Peygamberimiz (s.a.s)’e layık bir ümmet olabildik mi?
+
+Bu vesile ile yeni miladi yılın vatanımıza, milletimize ve bütün İslam âlemine hayırlı olmasını Cenâb-ı Hak’tan niyaz ediyoruz. Hutbemizi, Peygamber Efendimiz (s.a.s)’in şu hadis-i şerifleriyle bitiriyoruz: “Akıllı kişi kendisini hesaba çeken ve ölümden sonrası için çalışandır...” (Tirmizî, Sıfatü’l-kıyâme, 25)
+
+Din Hizmetleri Genel Müdürlüğü''',
     ),
     _HutbeKaydi(
       id: 'arsiv_soz_sorumlulugu',
       tarih: '18.12.2026',
       baslik: 'Söz Sorumluluğu ve Dilin Afetlerinden Korunmak',
-      ozet: 'Doğru sözlü olmak, gıybet, iftira ve kırıcı dilden uzak durmak.',
+      ozet: 'Doğru sözlü olmak, gıybet, iftira, yalan ve kırıcı dilden uzak durmak.',
       ayet: '“Ey iman edenler! Allah’tan korkun ve doğru söz söyleyin.” (Ahzâb, 33/70)',
       hadis: '“Allah’a ve ahiret gününe iman eden kimse ya hayır söylesin ya da sussun.” (Buhârî, Edeb, 31)',
       metin: '''Muhterem Müslümanlar!
-İnsanı diğer varlıklardan üstün kılan en büyük nimetlerden biri akıl ve konuşma yeteneğidir. Dil, hayra kullanıldığında gönülleri birleştiren bir rahmet vesilesi; kontrolsüz bırakıldığında ise yuvaları yıkan, kardeşliği zedeleyen ağır bir imtihandır.
+İnsanı diğer varlıklardan üstün kılan en büyük nimetlerden biri akıl ve konuşma yeteneğidir. Dil, hayra kullanıldığında gönülleri birleştiren, küsleri barıştıran, mazluma umut olan bir rahmet vesilesidir. Ancak kontrolsüz bırakıldığında yuvaları yıkan, kardeşliği zedeleyen ve sahibini büyük bir vebale sürükleyen ağır bir imtihandır.
 
 Aziz Müminler!
-Gerek yüz yüze sohbetlerde gerekse dijital mecralarda sarf ettiğimiz her söz, yazdığımız her cümle melekler tarafından kaydedilmektedir. Kaynağını bilmediğimiz haberleri yaymak, insanların kusurlarını araştırmak ve gıybet etmek mümin şahsiyetine yakışmaz.
+Yüce Rabbimiz, “İnsan hiçbir söz söylemez ki yanında onu gözetleyen, dediklerini zapteden bir melek hazır bulunmasın” buyurarak her kelimemizin kayıt altına alındığını haber vermektedir. Gerek yüz yüze sohbetlerde gerekse telefon ve dijital mecralarda sarf ettiğimiz her söz, yazdığımız her mesaj amel defterimize yazılmaktadır. Doğruluğunu araştırmadan duyduğu her haberi yaymak, insanların gizli kusurlarını araştırmak, alay etmek ve gıybet etmek mümin şahsiyetiyle asla bağdaşmaz.
 
-Kardeşlerim!
-Dilimizi zikirle, şükürle, selamla ve gönül alan güzel sözlerle süsleyelim. Unutmayalım ki güzel söz sadakadır; kalp kırmak ise kul hakkıdır.''',
+Kıymetli Kardeşlerim!
+Peygamber Efendimiz (s.a.v.), “Müslüman, elinden ve dilinden diğer Müslümanların emin olduğu kimsedir” buyurmuştur. Bir insanın arkasından hoşlanmayacağı bir şeyi konuşmak, onu incitmek veya onurunu zedelemek yalnızca ahlaki bir kusur değil, helalleşilmedikçe affedilmeyen ağır bir kul hakkıdır. Öfke anında ağzımızdan çıkan kırıcı bir söz, yıllarca kurulan dostlukları ve aile huzurunu bir anda yıkabilir.
+
+Değerli Müslümanlar!
+Gelin, dilimizi zikirle, şükürle, selamla, dua ile ve gönül alan güzel sözlerle süsleyelim. Kırıcı olmak yerine yapıcı olalım; dedikodu yapılan meclislerden uzak duralım. Rabbimiz bizleri doğru sözlü, gönül yapıcı, dilini haramdan ve boş sözden muhafaza eden kullarından eylesin.''',
     ),
     _HutbeKaydi(
       id: 'arsiv_aile_huzuru',
       tarih: '11.12.2026',
       baslik: 'Ailede Merhamet, Sevgi ve Huzur İklimi',
-      ozet: 'Yuvalarımızı sevgi, saygı, istişare ve sabır üzerine inşa etmek.',
+      ozet: 'Yuvalarımızı sevgi, saygı, istişare, sadakat ve sabır üzerine inşa etmek.',
       ayet: '“Kendileriyle huzur bulasınız diye sizin için türünüzden eşler yaratması ve aranızda sevgi ve merhamet var etmesi de O’nun varlığının delillerindendir.” (Rûm, 30/21)',
       hadis: '“Sizin en hayırlınız, ailesine karşı en hayırlı olanınızdır.” (Tirmizî, Menâkıb, 63)',
       metin: '''Muhterem Müslümanlar!
-Aile, toplumun en sağlam temeli, insanın dünyada huzur bulduğu en güvenli sığınağıdır. Evlerimiz sadece barınılan mekânlar değil; imanın, güzel ahlakın, merhametin ve paylaşmanın yaşandığı mekteplerdir.
+Aile, toplumun en sağlam temeli, insanın fırtınalı dünya hayatında huzur ve sükûnet bulduğu en güvenli sığınağıdır. Evlerimiz sadece barınılan mekânlar değil; imanın, güzel ahlakın, merhametin, paylaşmanın ve edebin yaşandığı ilk mekteplerdir. Sağlam ve huzurlu bir toplum ancak merhametle yoğrulmuş sağlam ailelerle mümkündür.
 
 Aziz Müminler!
-Peygamber Efendimiz (s.a.v.) aile içinde daima güler yüzlü, nazik ve anlayışlı olmuş; eşine ve çocuklarına vakit ayırmıştır. Bugün bizlere düşen en büyük görev, ekranların esaretinden kurtulup evlerimizde muhabbeti, sofralarımızda bereketi, büyüklerimize hürmeti ve çocuklarımıza şefkati yeniden canlandırmaktır.
+Kur’an-ı Kerim, eşleri birbirine “elbise” olarak nitelendirir. Elbise insanı nasıl soğuktan, sıcaktan ve kusurlardan korursa; eşler de birbirini öylece korumalı, ayıplarını örtmeli, zor günde birbirine omuz vermelidir. Peygamber Efendimiz (s.a.v.) aile içinde daima güler yüzlü, nazik, sabırlı ve anlayışlı olmuş; ev işlerine yardımcı olmuş, eşlerine ve çocuklarına değer vermiştir.
 
-Rabbimiz yuvalarımıza sekinet, eşler arasına ülfet ve nesillerimize hayırlı bir istikamet nasip eylesin.''',
+Kıymetli Kardeşlerim!
+Bugün ailelerimizi tehdit eden en önemli unsurlardan biri sevgisizlik, tahammülsüzlük ve ev içi iletişimsizliktir. Aynı çatı altında yaşayıp ekranlara dalarak birbirine yabancılaşmak, küçük meseleleri büyütüp kırıcı sözlerle kalp kırmak yuvalarımızın bereketini azaltır. Evlerimizde birlikte yenilen sofraları, cemaatle kılınan namazları, Kur’an sesini ve samimi sohbeti yeniden canlandıralım.
+
+Değerli Müslümanlar!
+Çocuklarımız bizim anlattıklarımızdan çok yaşadıklarımızı örnek alırlar. Onlara merhameti, dürüstlüğü, büyüklere hürmeti ve namaz sevgisini kendi hâlimizle gösterelim. Yüce Rabbimiz yuvalarımıza sekinet, eşler arasına ülfet ve muhabbet, nesillerimize hayırlı bir istikamet nasip eylesin.''',
     ),
     _HutbeKaydi(
       id: 'arsiv_komsu_hakki',
       tarih: '04.12.2026',
       baslik: 'Komşu Hakkı ve Mahalle Kardeşliği',
-      ozet: 'Komşuyu gözetmek, dertleriyle hemhâl olmak ve eziyetten sakınmak.',
+      ozet: 'Komşuyu gözetmek, dertleriyle hemhâl olmak, selamı yaymak ve eziyetten sakınmak.',
       ayet: '“Allah’a ibadet edin ve O’na hiçbir şeyi ortak koşmayın. Ana-babaya, akrabaya, yetimlere, yoksullara, yakın komşuya ve uzak komşuya iyilik edin.” (Nisâ, 4/36)',
       hadis: '“Cebrail bana komşuya iyilik etmeyi o kadar çok tavsiye etti ki, neredeyse komşuyu komşuya mirasçı kılacak sandım.” (Buhârî, Edeb, 28)',
       metin: '''Muhterem Müslümanlar!
-İslam medeniyeti, sadece bireysel ibadetleri değil; cami etrafında kenetlenen güçlü bir mahalle ve komşuluk hukukunu da inşa etmiştir. Komşunun sevincine ortak olmak, hastalığında kapısını çalmak, yaşlısına ve muhtacına el uzatmak imanımızın bir gereğidir.
+İslam medeniyeti, sadece bireysel ibadetleri değil; cami etrafında kenetlenen güçlü bir mahalle, akrabalık ve komşuluk hukukunu da inşa etmiştir. Yüce Rabbimiz, kendisine ibadet etmeyi emrettikten hemen sonra anne-baba, akraba ve komşulara iyilik etmeyi emretmektedir. Bu sıralama, komşu hakkının dinimizde ne kadar büyük bir yere sahip olduğunu göstermektedir.
 
-Aziz Kardeşlerim!
-Aynı apartmanda yaşayıp birbirinin adını bilmemek, gürültü veya özensizlikle komşuyu rahatsız etmek dinimizin öğrettiği edeple bağdaşmaz. Gelin, bir tebessümle, bir selamla ve sıcak bir ikramla komşuluk bağlarımızı yeniden güçlendirelim.''',
+Aziz Müminler!
+Sevgili Peygamberimiz (s.a.v.), “Yanı başındaki komşusu açken tok yatan bizden değildir” ve “Şerrinden komşusunun emin olmadığı kimse cennete giremez” buyurarak bizleri açıkça uyarmıştır. Komşunun sevincine ortak olmak, hastalığında hâlini hatırını sormak, cenazesinde yanında durmak, yaşlısına ve yalnızına el uzatmak imanımızın doğal bir sonucudur.
+
+Kıymetli Kardeşlerim!
+Yüksek apartmanların ve yoğun şehir hayatının bizleri yalnızlaştırmasına izin vermeyelim. Aynı binada oturup yıllarca birbirinin adını bilmemek, gürültü yaparak, ortak alanları kirleterek veya araç parkında başkasının hakkına girerek komşuyu rahatsız etmek Müslüman edebiyle asla bağdaşmaz.
+
+Değerli Müslümanlar!
+Gelin, yarından değil bugünden başlayarak komşularımıza güler yüzle selam verelim, pişen aşımızdan ikram edelim, mahallemizin camisinde omuz omuza saf tutalım. Rabbimiz aramızdaki kardeşlik, ülfet ve dayanışma bağlarını daim eylesin.''',
     ),
     _HutbeKaydi(
       id: 'arsiv_helal_kazanc',
       tarih: '27.11.2026',
       baslik: 'Helal Kazanç, Alın Teri ve Kul Hakkı',
-      ozet: 'Ticarette dürüstlük, ölçü ve tartıda adalet, haramdan ve israftan sakınma.',
+      ozet: 'Ticarette dürüstlük, ölçü ve tartıda adalet, haramdan, faizden ve israftan sakınma.',
       ayet: '“Ey iman edenler! Size rızık olarak verdiklerimizin temiz ve helal olanlarından yiyin.” (Bakara, 2/172)',
       hadis: '“Hiç kimse kendi elinin emeğinden daha hayırlı bir rızık yememiştir.” (Buhârî, Büyû, 15)',
       metin: '''Muhterem Müslümanlar!
-Helal lokma, hem bedenimizin sıhhati hem de dualarımızın kabulü için en temel şarttır. Alın teriyle kazanılan az bir rızık, kul hakkı karışmış çok maldan kat kat hayırlı ve bereketlidir.
+İslam dini, çalışmayı, üretmeyi ve helal yoldan rızık kazanmayı ibadet mesabesinde görmüştür. Helal lokma, hem bedenimizin sıhhati, hem kalbimizin huzuru hem de dualarımızın kabulü için en temel şarttır. Alın teriyle kazanılan az bir rızık, kul hakkı ve haram karışmış çok maldan kat kat hayırlı ve bereketlidir.
 
 Aziz Müminler!
-İş hayatında, alışverişte ve memuriyette dürüstlükten asla taviz vermeyelim. Söz verdiğimizde duralım, emanete riayet edelim, kimsenin emeğini ve hakkını zayi etmeyelim. Unutmayalım ki kul hakkı, hak sahibi helal etmedikçe affedilmeyen ağır bir vebaldir.''',
+Peygamber Efendimiz (s.a.v.), “Doğru ve güvenilir tüccar, kıyamet gününde peygamberler, sıddıklar ve şehitlerle beraberdir” müjdesini vermiş; buna karşılık “Bizi aldatan bizden değildir” uyarısında bulunmuştur. Ticarette malın ayıbını gizlemek, ölçü ve tartıda hile yapmak, fahiş fiyat uygulamak, işçinin emeğini geciktirmek veya memuriyette mesai hakkına riayet etmemek ağır bir vebaldir.
+
+Kıymetli Kardeşlerim!
+Bugün insanları kolay kazanç vaadiyle tuzağa düşüren faiz, kumar, şans oyunları ve sanal bahis gibi haram yollar, nice yuvaları dağıtmakta ve gönülleri karartmaktadır. Mümin, rızkı verenin yalnızca Allah olduğuna inanır; harama el uzatmaz, kanaatkâr olur ve kazancını zekât ve sadaka ile bereketlendirir.
+
+Değerli Müslümanlar!
+Gelin, evlatlarımıza helal lokma yedirelim, işimizde ve ticaretimizde dürüstlükten asla taviz vermeyelim. Rabbimiz bizlere helal, temiz ve bereketli rızıklar ihsan eylesin; bizleri haramdan ve kul hakkından muhafaza buyursun.''',
+    ),
+    _HutbeKaydi(
+      id: 'arsiv_namaz_dirilis',
+      tarih: '20.11.2026',
+      baslik: 'Namaz: Müminin Miracı ve Kalbin Huzuru',
+      ozet: 'Beş vakit namazı vaktinde, huşu ile ve cemaat bilinciyle eda etmek.',
+      ayet: '“Şüphesiz namaz, müminler üzerine vakitleri belirlenmiş bir farzdır.” (Nisâ, 4/103)',
+      hadis: '“Gözümün nuru namazda kılındı.” (Nesâî, İşretü’n-Nisâ, 1)',
+      metin: '''Muhterem Müslümanlar!
+Namaz, imandan sonra İslam’ın en büyük rüknü, kulun Rabbiyle günde beş defa buluştuğu eşsiz bir rahmet ve arınma vaktidir. Ezan sesi gökkubbede yankılandığında mümin bütün dünyevî kaygıları geride bırakır, kıbleye yönelir ve “Allahu Ekber” diyerek yalnızca Yüce Allah’ın huzurunda durmanın huzurunu yaşar.
+
+Aziz Müminler!
+Kur’an-ı Kerim’de “Muhakkak ki namaz, insanı hayâsızlıktan ve kötülükten alıkoyar” buyurulmaktadır. Gerçek anlamda huşu ile kılınan namaz, müminin dilini yalandan, elini haramdan, kalbini kibir ve hasetten temizler. Peygamber Efendimiz (s.a.v.) bir sıkıntıyla karşılaştığında hemen namaza durur ve “Ey Bilal, ezan oku da namazla gönlümüz rahatlasın” buyururdu.
+
+Kıymetli Kardeşlerim!
+Dünya işlerinin yoğunluğu, yorgunluk veya bahaneler bizi namazdan asla koparmamalıdır. Namazı son vaktine bırakmak yerine ilk vaktinde, imkân buldukça camide cemaatle kılmaya özen gösterelim. Evlatlarımıza da namazı baskıyla değil; sevdirerek, birlikte kılarak ve güzel örnek olarak kazandıralım.
+
+Değerli Müslümanlar!
+Rabbimiz bizleri ve nesillerimizi namazı dosdoğru kılan, secdeyle huzur bulan ve namazın nuruyla aydınlanan kullarından eylesin.''',
+    ),
+    _HutbeKaydi(
+      id: 'arsiv_anne_baba',
+      tarih: '13.11.2026',
+      baslik: 'Anne-Baba Hakkı ve Hayır Duasının Bereketi',
+      ozet: 'Anne ve babaya hürmet, yaşlılıklarında şefkatle hizmet ve vefatlarından sonra dua etmek.',
+      ayet: '“Rabbin, sadece kendisine kulluk etmenizi ve anne babanıza iyi davranmanızı emretti. Onlardan biri veya ikisi senin yanında yaşlanırsa onlara ‘öf’ bile deme, onları azarlama; onlara güzel söz söyle.” (İsrâ, 17/23)',
+      hadis: '“Rabbin rızası anne-babanın rızasında, Rabbin gazabı da anne-babanın gazabındadır.” (Tirmizî, Birr, 3)',
+      metin: '''Muhterem Müslümanlar!
+Anne ve baba, dünyaya gelmemize vesile olan, bizleri büyütmek için kendi uykusundan, rahatından ve ömründen fedakârlık eden en kıymetli varlıklarımızdır. Yüce Rabbimiz Kur’an-ı Kerim’de kendisine ibadet etmenin hemen ardından anne-babaya iyilik ve hürmet etmeyi emretmiş, onların gönlünü inciten en küçük bir “öf” sözünü dahi yasaklamıştır.
+
+Aziz Müminler!
+Anne-babamız hayattayken onların kapısını sık sık çalmak, seslerini duymak, ihtiyaçlarını gözetmek ve yaşlılıklarında sabırla, merhametle yanlarında olmak büyük bir bahtiyarlıktır. Bir gün gelecek, elini öpmek istediğimizde o mübarek elleri bulamayacağız. Öyleyse fırsat elimizdeyken onların gönlünü ve hayır duasını kazanmaya çalışalım.
+
+Kıymetli Kardeşlerim!
+Ahirete irtihal etmiş anne ve babalarımıza karşı sorumluluğumuz da bitmiş değildir. Onlar için her namazın ardından “Rabbim, beni küçükken şefkatle büyüttükleri gibi sen de onlara merhamet eyle” diye dua etmek, adlarına sadaka vermek, dostlarını ve akrabalarını ziyaret etmek evlatlık görevimizin devamıdır. Rabbimiz hayatta olan büyüklerimize sağlık ve afiyet, vefat edenlere rahmet ve mağfiret ihsan eylesin.''',
     ),
     _HutbeKaydi(
       id: 'arsiv_genclik_ahlak',
-      tarih: '20.11.2026',
+      tarih: '06.11.2026',
       baslik: 'Gençlik Nimeti ve Güzel Ahlak',
       ozet: 'Gençliği ilim, ibadet, sorumluluk bilinci ve güzel ahlakla değerlendirmek.',
       ayet: '“Şüphesiz onlar Rablerine iman etmiş gençlerdi. Biz de onların hidayetlerini artırdık.” (Kehf, 18/13)',
       hadis: '“İnsanoğlu kıyamet gününde gençliğini nerede tükettiğinden hesaba çekilmedikçe yerinden ayrılamaz.” (Tirmizî, Sıfatü’l-Kıyâme, 1)',
       metin: '''Muhterem Müslümanlar!
-Gençlik, enerjinin, heyecanın ve öğrenme kabiliyetinin zirvede olduğu eşsiz bir ömür mevsimidir. İslam tarihini şekillendiren nice sahabi, henüz genç yaşlarında ilmiyle, cesaretiyle ve güzel ahlakıyla insanlığa rehberlik etmiştir.
+Gençlik, enerjinin, heyecanın, öğrenme kabiliyetinin ve üretkenliğin zirvede olduğu eşsiz bir ömür mevsimidir. İslam tarihini şekillendiren Hazreti Ali, Mus’ab bin Umeyr, Usâme bin Zeyd ve Muâz bin Cebel gibi nice güzide sahabi, henüz genç yaşlarında ilmiyle, cesaretiyle, edebiyle ve güzel ahlakıyla insanlığa rehberlik etmiştir.
+
+Aziz Müminler!
+Peygamber Efendimiz (s.a.v.), kıyamet gününde Arş’ın gölgesinde gölgelenecek yedi sınıf insandan birinin de “Rabbine ibadet ederek temiz bir hayat içinde yetişen genç” olduğunu müjdelemiştir. Günümüzde gençlerimizi hedef alan bağımlılıklar, dijital savrulma, ahlaki yozlaşma ve amaçsızlık karşısında hepimize büyük sorumluluk düşmektedir.
 
 Değerli Gençler ve Anne-Babalar!
-Gençlerimize yalnızca nasihat etmekle yetinmeyelim; onlara güzel örnek olalım, camilerimizi gençler için sıcak birer ilim ve kardeşlik yuvası hâline getirelim. Rabbimiz evlatlarımızı her türlü zararlı alışkanlıktan muhafaza buyursun.''',
+Gençlerimize yalnızca sert uyarılarda bulunmakla yetinmeyelim; onlara sevgiyle yaklaşalım, sözlerine kulak verelim, camilerimizi gençler için sıcak birer ilim, muhabbet ve kardeşlik yuvası hâline getirelim. Rabbimiz evlatlarımızı her türlü zararlı alışkanlıktan muhafaza buyursun; onları vatanına, milletine ve ümmete faydalı salih nesiller eylesin.''',
     ),
   ];
 
@@ -230,75 +301,96 @@ Gençlerimize yalnızca nasihat etmekle yetinmeyelim; onlara güzel örnek olal�
     return 'https://dinhizmetleri.diyanet.gov.tr/$t';
   }
 
+  static bool _haberVeyaCopMu(String metin) {
+    final k = metin.toLowerCase();
+    const yasakli = [
+      'eğitimi', 'töreni', 'programı', 'semineri', 'yarışması', 'gerçekleşti',
+      'düzenlendi', 'başladı', 'buluşması', 'buluşmaları', 'konferansı',
+      'başkanlığı', 'dumlupınar', 'çankaya', 'başbakanlık', 'koordinatör',
+      'danışman', 'personeline', 'mezuniyet', 'engelliler günü', 'proje döngüsü',
+      'merkez-taşra', 'tecrübe paylaşımı', 'haberler', 'duyurular',
+    ];
+    return yasakli.any((w) => k.contains(w));
+  }
+
   List<_HutbeKaydi> _diyanetHtmlAyikla(String html) {
     final sonuclar = <_HutbeKaydi>[];
     final gorulenler = <String>{};
 
-    // 1. Tablo satırları veya liste blokları içindeki tarih + başlık + link eşleşmeleri
-    final satirRegex = RegExp(
-      r'(\d{2}\.\d{2}\.20\d{2})[\s\S]{0,600}?<a[^>]+href="([^"]+)"[^>]*>([\s\S]{3,180}?)</a>',
+    // 1. Diyanet Türkçe Hutbeler tablosu: <tr> içinde TARİH | BAŞLIK | PDF (.pdf) | WORD (.docx)
+    final trRegex = RegExp(r'<tr[^>]*>([\s\S]*?)</tr>', caseSensitive: false);
+    final tarihRegex = RegExp(r'\b(\d{2}\.\d{2}\.20\d{2})\b');
+    final linkRegex = RegExp(
+      r'<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>',
       caseSensitive: false,
     );
-    for (final m in satirRegex.allMatches(html)) {
-      final tarih = m.group(1)!.trim();
-      final href = _tamUrl(m.group(2)!);
-      final hamBaslik = _htmlTemizle(m.group(3)!);
-      if (hamBaslik.length < 4) continue;
-      final kucuk = hamBaslik.toLowerCase();
-      if (kucuk == 'pdf' ||
-          kucuk == 'word' ||
-          kucuk == 'docx' ||
-          kucuk == 'indir' ||
-          kucuk == 'sesli hutbe' ||
-          kucuk.contains('english') ||
-          kucuk.contains('arapça')) {
+
+    for (final trMatch in trRegex.allMatches(html)) {
+      final rowHtml = trMatch.group(1) ?? '';
+      final tm = tarihRegex.firstMatch(rowHtml);
+      if (tm == null) continue;
+      final tarih = tm.group(1)!;
+
+      String? pdfUrl;
+      String? docxUrl;
+      String baslik = '';
+
+      for (final lm in linkRegex.allMatches(rowHtml)) {
+        final rawHref = (lm.group(1) ?? '').trim();
+        if (rawHref.isEmpty || rawHref.startsWith('#') || rawHref.startsWith('javascript')) continue;
+        final fullUrl = _tamUrl(rawHref);
+        final lowUrl = fullUrl.toLowerCase();
+        final text = _htmlTemizle(lm.group(2) ?? '');
+
+        if (lowUrl.contains('.pdf')) {
+          pdfUrl ??= fullUrl;
+          if (baslik.isEmpty && text.length >= 3 && !text.toLowerCase().contains('pdf')) {
+            baslik = text;
+          }
+        } else if (lowUrl.contains('.docx') || lowUrl.contains('.doc')) {
+          docxUrl ??= fullUrl;
+          if (baslik.isEmpty && text.length >= 3 && !text.toLowerCase().contains('word')) {
+            baslik = text;
+          }
+        }
+      }
+
+      // Yalnızca gerçek PDF veya WORD hutbe bağlantısı olan satırları kabul et!
+      if (pdfUrl == null && docxUrl == null) continue;
+
+      // Eğer başlık link metninden çıkmadıysa <td> hücresinden çek
+      if (baslik.isEmpty) {
+        final tds = RegExp(r'<td[^>]*>([\s\S]*?)</td>', caseSensitive: false)
+            .allMatches(rowHtml)
+            .map((m) => _htmlTemizle(m.group(1) ?? ''))
+            .where((t) => t.length >= 3 && !tarihRegex.hasMatch(t))
+            .toList();
+        if (tds.isNotEmpty) baslik = tds.first;
+      }
+
+      if (baslik.length < 3 || _haberVeyaCopMu(baslik)) continue;
+      final kucuk = baslik.toLowerCase();
+      if (kucuk.contains('english') || kucuk.contains('arapça') || kucuk.contains('almanca')) {
         continue;
       }
       final anahtar = '${tarih}_$kucuk';
       if (gorulenler.contains(anahtar)) continue;
       gorulenler.add(anahtar);
 
-      final isPdf = href.toLowerCase().contains('.pdf');
       sonuclar.add(
         _HutbeKaydi(
           id: 'diyanet_${tarih}_${sonuclar.length}',
           tarih: tarih,
-          baslik: hamBaslik,
+          baslik: baslik,
           ozet: 'Diyanet İşleri Başkanlığı Din Hizmetleri Genel Müdürlüğü resmi Cuma hutbesi ($tarih).',
           metin: '',
-          kaynakUrl: isPdf ? _diyanetListeUrl : href,
-          pdfUrl: isPdf ? href : null,
+          kaynakUrl: _diyanetListeUrl,
+          pdfUrl: pdfUrl,
+          docxUrl: docxUrl,
           diyanetCanli: true,
         ),
       );
-      if (sonuclar.length >= 30) break;
-    }
-
-    // 2. Ana sayfa duyuru formatı: "25.12.2026 Cuma Hutbesi: Muhasebe"
-    if (sonuclar.isEmpty) {
-      final duyuruRegex = RegExp(
-        r'(\d{2}\.\d{2}\.20\d{2})\s*Cuma\s*Hutbesi\s*[:\-–]\s*([^<\n\(]{3,120})',
-        caseSensitive: false,
-      );
-      for (final m in duyuruRegex.allMatches(html)) {
-        final tarih = m.group(1)!.trim();
-        final baslik = _htmlTemizle(m.group(2)!);
-        if (baslik.length < 3) continue;
-        final anahtar = '${tarih}_${baslik.toLowerCase()}';
-        if (gorulenler.contains(anahtar)) continue;
-        gorulenler.add(anahtar);
-        sonuclar.add(
-          _HutbeKaydi(
-            id: 'diyanet_ana_${tarih}_${sonuclar.length}',
-            tarih: tarih,
-            baslik: baslik,
-            ozet: 'Diyanet İşleri Başkanlığı resmi haftalık Cuma hutbesi ($tarih).',
-            metin: '',
-            kaynakUrl: _diyanetListeUrl,
-            diyanetCanli: true,
-          ),
-        );
-      }
+      if (sonuclar.length >= 52) break; // Tam 1 yıllık haftalık arşiv!
     }
     return sonuclar;
   }
@@ -311,7 +403,7 @@ Gençlerimize yalnızca nasihat etmekle yetinmeyelim; onlara güzel örnek olal�
     final basliklar = <String>{};
 
     // 1. Resmi Diyanet Türkçe Hutbeler sayfası
-    for (final url in [_diyanetListeUrl, _diyanetAnaUrl]) {
+    for (final url in [_diyanetListeUrl]) {
       try {
         final res = await http
             .get(
@@ -893,34 +985,130 @@ class _HutbeOkumaEkraniState extends State<_HutbeOkumaEkrani> {
   void initState() {
     super.initState();
     _metin = widget.hutbe.metin;
-    if (_metin.isEmpty && widget.hutbe.kaynakUrl != null) {
+    if (_metin.isEmpty && widget.hutbe.docxUrl != null) {
       _detayCek();
     }
   }
 
+  /// Pure-Dart ZIP/DOCX ayrıştırıcı: Diyanet'in resmi .docx dosyasından `word/document.xml`
+  /// içindeki birebir tam Cuma hutbesi metnini çıkarır (ek paket gerektirmez).
+  static String? _docxMetinCikar(Uint8List bytes) {
+    try {
+      int pos = 0;
+      while (pos + 30 < bytes.length) {
+        // ZIP Local File Header: PK\x03\x04
+        if (bytes[pos] != 0x50 ||
+            bytes[pos + 1] != 0x4B ||
+            bytes[pos + 2] != 0x03 ||
+            bytes[pos + 3] != 0x04) {
+          pos++;
+          continue;
+        }
+        final compMethod = bytes[pos + 8] | (bytes[pos + 9] << 8);
+        final compSize = bytes[pos + 18] |
+            (bytes[pos + 19] << 8) |
+            (bytes[pos + 20] << 16) |
+            (bytes[pos + 21] << 24);
+        final nameLen = bytes[pos + 26] | (bytes[pos + 27] << 8);
+        final extraLen = bytes[pos + 28] | (bytes[pos + 29] << 8);
+        final dataStart = pos + 30 + nameLen + extraLen;
+        if (dataStart > bytes.length) break;
+        final name = utf8.decode(
+          bytes.sublist(pos + 30, pos + 30 + nameLen),
+          allowMalformed: true,
+        );
+        if (name == 'word/document.xml') {
+          Uint8List rawData;
+          if (compSize > 0 && dataStart + compSize <= bytes.length) {
+            rawData = bytes.sublist(dataStart, dataStart + compSize);
+          } else {
+            // Data descriptor kullanılmışsa sonraki PK\x03\x04 veya PK\x01\x02'ye kadar oku
+            int end = dataStart;
+            while (end + 4 < bytes.length) {
+              if (bytes[end] == 0x50 &&
+                  bytes[end + 1] == 0x4B &&
+                  (bytes[end + 2] == 0x03 || bytes[end + 2] == 0x01 || bytes[end + 2] == 0x07)) {
+                break;
+              }
+              end++;
+            }
+            rawData = bytes.sublist(dataStart, end);
+          }
+          List<int> xmlBytes;
+          if (compMethod == 0) {
+            xmlBytes = rawData;
+          } else if (compMethod == 8) {
+            xmlBytes = ZLibDecoder(raw: true).convert(rawData);
+          } else {
+            return null;
+          }
+          final xml = utf8.decode(xmlBytes, allowMalformed: true);
+          final paragraflar = <String>[];
+          final pRegex = RegExp(r'<w:p\b[^>]*>([\s\S]*?)</w:p>');
+          final tRegex = RegExp(r'<w:t[^>]*>([\s\S]*?)</w:t>');
+          for (final pm in pRegex.allMatches(xml)) {
+            final pBody = pm.group(1) ?? '';
+            final sb = StringBuffer();
+            for (final tm in tRegex.allMatches(pBody)) {
+              sb.write(tm.group(1) ?? '');
+            }
+            final satir = sb
+                .toString()
+                .replaceAll('&amp;', '&')
+                .replaceAll('&lt;', '<')
+                .replaceAll('&gt;', '>')
+                .replaceAll('&quot;', '"')
+                .replaceAll('&apos;', "'")
+                .replaceAll(RegExp(r'\s+'), ' ')
+                .trim();
+            if (satir.isNotEmpty) {
+              paragraflar.add(satir);
+            }
+          }
+          final sonuc = paragraflar.join('\n\n').trim();
+          return sonuc.length >= 120 ? sonuc : null;
+        }
+        if (compSize > 0 && dataStart + compSize <= bytes.length) {
+          pos = dataStart + compSize;
+        } else {
+          pos = dataStart;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _detayCek() async {
-    final url = widget.hutbe.kaynakUrl;
-    if (url == null || url.toLowerCase().contains('.pdf')) return;
+    final docx = widget.hutbe.docxUrl;
+    if (docx == null || docx.isEmpty) return;
+
+    // 1. Önce yerel önbellekten kontrol et (çevrimdışı hızlı açılış)
+    final cacheId = 'hutbe_metin_${widget.hutbe.id}';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final kayitli = prefs.getString(cacheId);
+      if (kayitli != null && kayitli.length >= 120) {
+        if (mounted) setState(() => _metin = kayitli);
+        return;
+      }
+    } catch (_) {}
+
     setState(() => _yukleniyor = true);
     try {
       final res = await http
           .get(
-            Uri.parse(url),
+            Uri.parse(docx),
             headers: const {'User-Agent': 'Mozilla/5.0 (Android; HuzurVakti)'},
           )
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final html = utf8.decode(res.bodyBytes, allowMalformed: true);
-        final pMatches = RegExp(r'<p[^>]*>([\s\S]*?)</p>', caseSensitive: false)
-            .allMatches(html)
-            .map((m) => widget.htmlTemizle(m.group(1) ?? ''))
-            .where((t) =>
-                t.length > 35 &&
-                !t.toLowerCase().contains('çerez') &&
-                !t.toLowerCase().contains('copyright'))
-            .toList();
-        if (pMatches.isNotEmpty && mounted) {
-          setState(() => _metin = pMatches.join('\n\n'));
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        final metin = _docxMetinCikar(res.bodyBytes);
+        if (metin != null && metin.isNotEmpty) {
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(cacheId, metin);
+          } catch (_) {}
+          if (mounted) setState(() => _metin = metin);
         }
       }
     } catch (_) {}

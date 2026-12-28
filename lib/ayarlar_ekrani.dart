@@ -1,5 +1,7 @@
 import 'package:share_plus/share_plus.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'firebase_canli_servisi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bildirim_servisi.dart';
 import 'diyanet_vakit_servisi.dart';
@@ -38,6 +40,15 @@ class AyarlarEkrani extends StatefulWidget {
 
 class _AyarlarEkraniState extends State<AyarlarEkrani> {
   bool _bildirimAktif = true;
+  bool _otoGunesKoyu = true;
+  bool _forumBildirimMesaj = true;
+  bool _forumBildirimYanit = true;
+  bool _filtreCinsel = true;
+  bool _filtreSiyaset = true;
+  bool _filtreFinansLink = true;
+  bool _filtreKufur = true;
+  List<String> _ekYasakliKelimeler = [];
+  bool _filtreYuklendi = false;
   int _onceDakika = 10;
   bool _ozelSes = true;
   String _sesProfili = 'ezan_bildirim';
@@ -59,6 +70,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   void initState() {
     super.initState();
     _yukle();
+    _ustYoneticiFiltreYukle();
   }
 
   Future<void> _yukle() async {
@@ -66,6 +78,9 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     if (!mounted) return;
     setState(() {
       _bildirimAktif = prefs.getBool('bildirim_aktif') ?? true;
+      _otoGunesKoyu = prefs.getBool('oto_koyu_gunes_bati') ?? true;
+      _forumBildirimMesaj = prefs.getBool('forum_bildirim_mesaj') ?? true;
+      _forumBildirimYanit = prefs.getBool('forum_bildirim_yanit') ?? true;
       _onceDakika = prefs.getInt('bildirim_once_dk') ?? 10;
       _ozelSes = prefs.getBool('bildirim_ozel_ses') ?? true;
       _sesProfili = prefs.getString('bildirim_ses_profili') ?? 'ezan_bildirim';
@@ -410,6 +425,68 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     );
   }
 
+
+  Future<void> _ustYoneticiFiltreYukle() async {
+    final email = FirebaseAuth.instance.currentUser?.email;
+    if (!FirebaseCanliServisi.kurucuMu(email)) return;
+    final d = await FirebaseCanliServisi.moderasyonAyarlariGetir();
+    if (!mounted) return;
+    setState(() {
+      _filtreCinsel = d['cinsel'] != false;
+      _filtreSiyaset = d['siyaset'] != false;
+      _filtreFinansLink = d['finansLink'] != false;
+      _filtreKufur = d['kufur'] != false;
+      _ekYasakliKelimeler = (d['ekKelimeler'] is List)
+          ? (d['ekKelimeler'] as List).map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+          : [];
+      _filtreYuklendi = true;
+    });
+  }
+
+  Future<void> _ustYoneticiFiltreKaydet() async {
+    await FirebaseCanliServisi.moderasyonAyarlariKaydet({
+      'cinsel': _filtreCinsel,
+      'siyaset': _filtreSiyaset,
+      'finansLink': _filtreFinansLink,
+      'kufur': _filtreKufur,
+      'ekKelimeler': _ekYasakliKelimeler,
+    });
+  }
+
+  Future<void> _ekKelimeEkleDialog() async {
+    final ctrl = TextEditingController();
+    final kelime = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('Yasaklı Kelime Ekle'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Engellenecek kelime veya ifade...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dCtx, ctrl.text.trim()),
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (kelime != null && kelime.isNotEmpty) {
+      setState(() {
+        if (!_ekYasakliKelimeler.contains(kelime.toLowerCase())) {
+          _ekYasakliKelimeler.add(kelime.toLowerCase());
+        }
+      });
+      await _ustYoneticiFiltreKaydet();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -431,7 +508,34 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   title: const Text('Koyu Tema'),
                   subtitle: const Text('Gece kullanımı için göz yormayan görünüm'),
                   value: widget.koyuMod,
-                  onChanged: (_) => widget.onTemaDegistir(),
+                  onChanged: (_) {
+                    setState(() => _otoGunesKoyu = false);
+                    widget.onTemaDegistir();
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.wb_twilight_rounded),
+                  title: const Text('Güneş Batınca Otomatik Koyu Tema'),
+                  subtitle: const Text('Akşam ezanıyla koyu, güneş doğunca açık temaya geçer'),
+                  value: _otoGunesKoyu,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('oto_koyu_gunes_bati', v);
+                    otoGunesKoyuNotifier.value = v;
+                    if (v) {
+                      final gun = await DiyanetVakitServisi.bugununVakitleriniGetir(
+                        lat: widget.lat,
+                        lng: widget.lng,
+                        tarih: DateTime.now(),
+                      );
+                      final simdi = DateTime.now();
+                      final geceMi = simdi.isAfter(gun.aksam) || simdi.isBefore(gun.gunes);
+                      gunesTemaNotifier.value = geceMi ? ThemeMode.dark : ThemeMode.light;
+                    }
+                    if (!mounted) return;
+                    setState(() => _otoGunesKoyu = v);
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -452,6 +556,142 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          Text('Cami Forumu Bildirimleri', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Card(
+            elevation: 0,
+            color: cs.surfaceContainerHighest,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.forum_outlined),
+                  title: const Text('Yeni Forum Mesajları'),
+                  subtitle: const Text('Seçili cami kanalında yeni mesaj düştüğünde bildirim al'),
+                  value: _forumBildirimMesaj,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('forum_bildirim_mesaj', v);
+                    if (!mounted) return;
+                    setState(() => _forumBildirimMesaj = v);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.reply_rounded),
+                  title: const Text('Mesajıma Yanıt Bildirimi'),
+                  subtitle: const Text('Bir kullanıcı mesajını cevapladığında anlık bildirim gönder'),
+                  value: _forumBildirimYanit,
+                  onChanged: (v) async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('forum_bildirim_yanit', v);
+                    if (!mounted) return;
+                    setState(() => _forumBildirimYanit = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          if (FirebaseCanliServisi.kurucuMu(FirebaseAuth.instance.currentUser?.email)) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Güvenlik & Filtreleme Modülü (Yalnızca Üst Yönetici)',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: const Color(0xFFE5C158),
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Card(
+              elevation: 0,
+              color: cs.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.shield_rounded, color: Color(0xFFE5C158)),
+                    title: const Text('Cinsel / +18 İçerik Filtresi'),
+                    subtitle: const Text('Müstehcen ifade ve harf oyunlarını otomatik engeller'),
+                    value: _filtreCinsel,
+                    onChanged: (v) async {
+                      setState(() => _filtreCinsel = v);
+                      await _ustYoneticiFiltreKaydet();
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.gavel_rounded, color: Color(0xFFE5C158)),
+                    title: const Text('Siyasi Propaganda Filtresi'),
+                    subtitle: const Text('Parti, seçim ve ideolojik içerikleri engeller'),
+                    value: _filtreSiyaset,
+                    onChanged: (v) async {
+                      setState(() => _filtreSiyaset = v);
+                      await _ustYoneticiFiltreKaydet();
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.money_off_csred_rounded, color: Color(0xFFE5C158)),
+                    title: const Text('IBAN / Para / Bahis / Harici Link Filtresi'),
+                    subtitle: const Text('Para talebi, kumar ve dış site linklerini engeller'),
+                    value: _filtreFinansLink,
+                    onChanged: (v) async {
+                      setState(() => _filtreFinansLink = v);
+                      await _ustYoneticiFiltreKaydet();
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.record_voice_over_rounded, color: Color(0xFFE5C158)),
+                    title: const Text('Küfür & Hakaret Filtresi'),
+                    subtitle: const Text('Ağır argo ve hakaret içeren mesajları engeller'),
+                    value: _filtreKufur,
+                    onChanged: (v) async {
+                      setState(() => _filtreKufur = v);
+                      await _ustYoneticiFiltreKaydet();
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.add_moderator_rounded, color: Color(0xFFE5C158)),
+                    title: const Text('Özel Yasaklı Kelime Ekle'),
+                    subtitle: Text(
+                      _filtreYuklendi
+                          ? '${_ekYasakliKelimeler.length} özel kelime aktif (tüm kullanıcılara canlı uygulanır)'
+                          : 'Bulut filtresi senkronize ediliyor...',
+                    ),
+                    trailing: const Icon(Icons.add_circle_outline_rounded),
+                    onTap: _ekKelimeEkleDialog,
+                  ),
+                  if (_ekYasakliKelimeler.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: _ekYasakliKelimeler
+                            .map(
+                              (k) => InputChip(
+                                label: Text(k, style: const TextStyle(fontSize: 12)),
+                                onDeleted: () async {
+                                  setState(() => _ekYasakliKelimeler.remove(k));
+                                  await _ustYoneticiFiltreKaydet();
+                                },
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Text('Konum & Bildirimler', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),

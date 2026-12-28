@@ -6,6 +6,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'icerik_servisi.dart';
 import 'peygamberler_ekrani.dart';
 
 enum _SahneTuru { colHilal, camiKubbe, yildizliGece, zeytinBahcesi }
@@ -21,6 +22,7 @@ class _HikayeKaydi {
   final String kaynak;
   final _SahneTuru sahne;
   final String sesUrl; // Gerçek insan anlatıcı MP3 adresi (varsa)
+  final bool canliMi; // İnternetten güncel çekilen hikaye mi?
 
   const _HikayeKaydi({
     required this.id,
@@ -33,6 +35,7 @@ class _HikayeKaydi {
     required this.kaynak,
     required this.sahne,
     this.sesUrl = '',
+    this.canliMi = false,
   });
 }
 
@@ -51,6 +54,50 @@ class HikayelerEkrani extends StatefulWidget {
 
 class _HikayelerEkraniState extends State<HikayelerEkrani> {
   late String _seciliKategori;
+  bool _yenileniyor = false;
+
+  _SahneTuru _sahneCoz(String s) {
+    switch (s) {
+      case 'colHilal':
+        return _SahneTuru.colHilal;
+      case 'yildizliGece':
+        return _SahneTuru.yildizliGece;
+      case 'zeytinBahcesi':
+        return _SahneTuru.zeytinBahcesi;
+      default:
+        return _SahneTuru.camiKubbe;
+    }
+  }
+
+  List<_HikayeKaydi> get _tumHikayeler {
+    final varOlan = _hikayeler.map((e) => e.id).toSet();
+    final canlilar = IcerikServisi.ekHikayeler
+        .where((u) => !varOlan.contains(u.id))
+        .map(
+          (u) => _HikayeKaydi(
+            id: u.id,
+            kategori: _kategoriler.contains(u.kategori) ? u.kategori : 'İbretlik',
+            baslik: u.baslik,
+            altBaslik: u.altBaslik,
+            arapcaHat: u.arapcaHat,
+            metin: u.metin,
+            ders: u.ders,
+            kaynak: u.kaynak,
+            sahne: _sahneCoz(u.sahne),
+            sesUrl: u.sesUrl,
+            canliMi: true,
+          ),
+        )
+        .toList();
+    return [...canlilar, ..._hikayeler];
+  }
+
+  Future<void> _internettenYenile() async {
+    if (_yenileniyor) return;
+    setState(() => _yenileniyor = true);
+    await IcerikServisi.guncelle(zorla: true);
+    if (mounted) setState(() => _yenileniyor = false);
+  }
 
   static const _kategoriler = [
     'Tümü',
@@ -407,8 +454,8 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final liste = _seciliKategori == 'Tümü'
-        ? _hikayeler
-        : _hikayeler.where((h) => h.kategori == _seciliKategori).toList();
+        ? _tumHikayeler
+        : _tumHikayeler.where((h) => h.kategori == _seciliKategori).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -481,6 +528,86 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
             ),
           ),
 
+          // Her hafta otomatik yenilenen Haftanın Kıssası kartı
+          Builder(
+            builder: (context) {
+              final now = DateTime.now();
+              final yilGunu = now.difference(DateTime(now.year, 1, 1)).inDays;
+              final haftaNo = (yilGunu ~/ 7) + 1;
+              final haftanin = _hikayeler[haftaNo % _hikayeler.length];
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _HikayeDetayEkrani(
+                        hikaye: haftanin,
+                        cocukModu: widget.cocukModu,
+                      ),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E4D3B).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5C158),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$haftaNo. HAFTA',
+                            style: const TextStyle(
+                              color: Color(0xFF071A15),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Haftanın Kıssası • Otomatik Arşiv',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFE5C158),
+                                ),
+                              ),
+                              Text(
+                                haftanin.baslik,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.play_circle_outline_rounded, color: Color(0xFFE5C158)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+
           // Kategori filtreleri
           SizedBox(
             height: 44,
@@ -507,22 +634,28 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
             ),
           ),
 
-          // Hikaye listesi
+          // Hikaye listesi (çek-yenile ile internetten güncel içerik)
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-              itemCount: liste.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, idx) {
-                final h = liste[idx];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => _HikayeDetayEkrani(hikaye: h),
+            child: RefreshIndicator(
+              onRefresh: _internettenYenile,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+                itemCount: liste.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (_, idx) {
+                  final h = liste[idx];
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _HikayeDetayEkrani(
+                          hikaye: h,
+                          tumHikayeler: liste,
+                          baslangicIndeks: idx,
+                        ),
+                      ),
                     ),
-                  ),
                   child: Container(
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
@@ -568,7 +701,33 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
                                       ),
                                     ),
                                   ),
+                                  if (h.canliMi) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE5C158).withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Yeni',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFE5C158),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   const Spacer(),
+                                  if (h.sesUrl.isNotEmpty) ...[
+                                    Icon(
+                                      Icons.headphones_rounded,
+                                      size: 16,
+                                      color: cs.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
                                   Icon(
                                     Icons.menu_book_rounded,
                                     size: 16,
@@ -599,7 +758,8 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
                     ),
                   ),
                 );
-              },
+                },
+              ),
             ),
           ),
         ],
@@ -610,7 +770,14 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
 
 class _HikayeDetayEkrani extends StatefulWidget {
   final _HikayeKaydi hikaye;
-  const _HikayeDetayEkrani({required this.hikaye});
+  final List<_HikayeKaydi> tumHikayeler;
+  final int baslangicIndeks;
+
+  const _HikayeDetayEkrani({
+    required this.hikaye,
+    this.tumHikayeler = const [],
+    this.baslangicIndeks = 0,
+  });
 
   @override
   State<_HikayeDetayEkrani> createState() => _HikayeDetayEkraniState();
@@ -619,20 +786,48 @@ class _HikayeDetayEkrani extends StatefulWidget {
 class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   final AudioPlayer _player = AudioPlayer();
   StreamSubscription<void>? _bitisSub;
+  StreamSubscription<Duration>? _pozSub;
+  StreamSubscription<Duration>? _sureSub;
+  late List<_HikayeKaydi> _liste;
+  late int _aktifIndeks;
   bool _caliyor = false;
   bool _indirildi = false;
   bool _indiriliyor = false;
+  bool _otomatikDevam = true; // Sürekli dinleme: bitince sıradaki sesli hikayeye geçer!
   double _hiz = 1.0;
   int _uykuDakika = 0; // 0: kapalı
   Timer? _uykuTimer;
   int _kalanUykuSaniye = 0;
+  Duration _pozisyon = Duration.zero;
+  Duration _toplamSure = Duration.zero;
+
+  _HikayeKaydi get _aktif => _liste[_aktifIndeks];
 
   @override
   void initState() {
     super.initState();
+    _liste = widget.tumHikayeler.isNotEmpty ? widget.tumHikayeler : [widget.hikaye];
+    _aktifIndeks = widget.baslangicIndeks.clamp(0, _liste.length - 1);
     _yerelDosyaKontrol();
-    _bitisSub = _player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _caliyor = false);
+    _pozSub = _player.onPositionChanged.listen((d) {
+      if (mounted) setState(() => _pozisyon = d);
+    });
+    _sureSub = _player.onDurationChanged.listen((d) {
+      if (mounted) setState(() => _toplamSure = d);
+    });
+    _bitisSub = _player.onPlayerComplete.listen((_) async {
+      if (!mounted) return;
+      if (_otomatikDevam) {
+        final sonraki = _sonrakiSesliIndeks(1);
+        if (sonraki != null && sonraki != _aktifIndeks) {
+          await _hikayeyeGec(sonraki, otomatikOynat: true);
+          return;
+        }
+      }
+      setState(() {
+        _caliyor = false;
+        _pozisyon = Duration.zero;
+      });
     });
   }
 
@@ -640,13 +835,41 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   void dispose() {
     _uykuTimer?.cancel();
     _bitisSub?.cancel();
+    _pozSub?.cancel();
+    _sureSub?.cancel();
     _player.dispose();
     super.dispose();
   }
 
+  int? _sonrakiSesliIndeks(int yon) {
+    if (_liste.length <= 1) return null;
+    for (int step = 1; step <= _liste.length; step++) {
+      final idx = (_aktifIndeks + yon * step) % _liste.length;
+      final safeIdx = idx < 0 ? idx + _liste.length : idx;
+      if (_liste[safeIdx].sesUrl.isNotEmpty) return safeIdx;
+    }
+    return null;
+  }
+
+  Future<void> _hikayeyeGec(int yeniIndeks, {bool otomatikOynat = false}) async {
+    await _player.stop();
+    if (!mounted) return;
+    setState(() {
+      _aktifIndeks = yeniIndeks;
+      _caliyor = false;
+      _indirildi = false;
+      _pozisyon = Duration.zero;
+      _toplamSure = Duration.zero;
+    });
+    await _yerelDosyaKontrol();
+    if (otomatikOynat && _aktif.sesUrl.isNotEmpty && mounted) {
+      await _oynatDuraklat();
+    }
+  }
+
   Future<File> _yerelSesDosyasi() async {
     final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/hikaye_${widget.hikaye.id}.mp3');
+    return File('${dir.path}/hikaye_${_aktif.id}.mp3');
   }
 
   Future<void> _yerelDosyaKontrol() async {
@@ -657,11 +880,11 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   }
 
   Future<void> _sesIndir() async {
-    if (widget.hikaye.sesUrl.isEmpty) return;
+    if (_aktif.sesUrl.isEmpty) return;
     setState(() => _indiriliyor = true);
     try {
       final res = await http
-          .get(Uri.parse(widget.hikaye.sesUrl))
+          .get(Uri.parse(_aktif.sesUrl))
           .timeout(const Duration(seconds: 20));
       if (res.statusCode == 200) {
         final f = await _yerelSesDosyasi();
@@ -674,7 +897,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   }
 
   Future<void> _oynatDuraklat() async {
-    final mp3Var = widget.hikaye.sesUrl.isNotEmpty || _indirildi;
+    final mp3Var = _aktif.sesUrl.isNotEmpty || _indirildi;
     if (!mp3Var) return;
     if (_caliyor) {
       await _player.pause();
@@ -685,7 +908,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
         final f = await _yerelSesDosyasi();
         await _player.play(DeviceFileSource(f.path));
       } else {
-        await _player.play(UrlSource(widget.hikaye.sesUrl));
+        await _player.play(UrlSource(_aktif.sesUrl));
       }
       if (mounted) setState(() => _caliyor = true);
     }
@@ -696,6 +919,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
     setState(() {
       _uykuDakika = dk;
       _kalanUykuSaniye = dk * 60;
+      if (dk > 0) _otomatikDevam = true;
     });
     if (dk > 0) {
       _uykuTimer = Timer.periodic(const Duration(seconds: 1), (t) async {
@@ -720,21 +944,32 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
     }
   }
 
+  String _sureBicim(Duration d) {
+    final dk = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final sn = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$dk:$sn';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final h = widget.hikaye;
+    final h = _aktif;
     final sesHazir = h.sesUrl.isNotEmpty || _indirildi;
+    final maksMs = _toplamSure.inMilliseconds > 0 ? _toplamSure.inMilliseconds.toDouble() : 1.0;
+    final curMs = _pozisyon.inMilliseconds.clamp(0, maksMs.toInt()).toDouble();
 
     return Scaffold(
-      appBar: AppBar(title: Text(h.kategori), centerTitle: true),
+      appBar: AppBar(
+        title: Text('${h.kategori} (${_aktifIndeks + 1}/${_liste.length})'),
+        centerTitle: true,
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: SizedBox(
-              height: 175,
+              height: 190,
               width: double.infinity,
               child: _AnimasyonluSahneWidget(
                 sahne: h.sahne,
@@ -757,95 +992,121 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
           ),
           const SizedBox(height: 14),
 
-          // Robotik TTS kapatıldı — yalnızca gerçek ses kaydı varsa gösterilir
-          if (h.sesUrl.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.45),
+          if (sesHazir)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.4),
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.headphones_rounded, color: cs.primary, size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Sesli Dinle',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.headphones_rounded, color: Color(0xFFE5C158), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _otomatikDevam
+                              ? 'Sesli Anlatıcı • Sürekli Akış Açık'
+                              : 'Sesli Anlatıcı',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                        ),
                       ),
-                    ),
-                    if (sesHazir)
+                      IconButton(
+                        tooltip: 'Önceki Hikaye',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          final onceki = _sonrakiSesliIndeks(-1);
+                          if (onceki != null) _hikayeyeGec(onceki, otomatikOynat: _caliyor);
+                        },
+                        icon: const Icon(Icons.skip_previous_rounded),
+                      ),
                       FilledButton.icon(
                         onPressed: _oynatDuraklat,
                         icon: Icon(
-                          _caliyor
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+                          _caliyor ? Icons.pause_rounded : Icons.play_arrow_rounded,
                         ),
                         label: Text(_caliyor ? 'Duraklat' : 'Dinle'),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Sesli Dinle',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: cs.primary,
-                          ),
-                        ),
                       ),
+                      IconButton(
+                        tooltip: 'Sonraki Hikaye',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          final sonraki = _sonrakiSesliIndeks(1);
+                          if (sonraki != null) _hikayeyeGec(sonraki, otomatikOynat: _caliyor);
+                        },
+                        icon: const Icon(Icons.skip_next_rounded),
+                      ),
+                    ],
+                  ),
+                  if (_toplamSure.inMilliseconds > 0) ...[
+                    const SizedBox(height: 6),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                      ),
+                      child: Slider(
+                        value: curMs,
+                        min: 0,
+                        max: maksMs,
+                        activeColor: const Color(0xFFE5C158),
+                        onChanged: (v) async {
+                          await _player.seek(Duration(milliseconds: v.toInt()));
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(_sureBicim(_pozisyon), style: Theme.of(context).textTheme.labelSmall),
+                          Text(_sureBicim(_toplamSure), style: Theme.of(context).textTheme.labelSmall),
+                        ],
+                      ),
+                    ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    // Hız seçici
-                    ChoiceChip(
-                      label: Text('Hız ${_hiz}x'),
-                      selected: _hiz != 1.0,
-                      onSelected: (_) async {
-                        const hizlar = [0.8, 1.0, 1.25, 1.5];
-                        final sonraki =
-                            hizlar[(hizlar.indexOf(_hiz) + 1) % hizlar.length];
-                        setState(() => _hiz = sonraki);
-                        await _player.setPlaybackRate(_hiz);
-                      },
-                    ),
-                    // Uyku zamanlayıcısı
-                    ChoiceChip(
-                      avatar: const Icon(Icons.bedtime_rounded, size: 15),
-                      label: Text(
-                        _uykuDakika == 0
-                            ? 'Uyku Zamanlayıcı'
-                            : 'Uyku: ${(_kalanUykuSaniye / 60).ceil()} dk',
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilterChip(
+                        avatar: const Icon(Icons.playlist_play_rounded, size: 16),
+                        label: const Text('Sürekli Dinle'),
+                        selected: _otomatikDevam,
+                        onSelected: (v) => setState(() => _otomatikDevam = v),
                       ),
-                      selected: _uykuDakika > 0,
-                      onSelected: (_) {
-                        const sureler = [0, 5, 10, 15, 30];
-                        final sonraki = sureler[
-                            (sureler.indexOf(_uykuDakika) + 1) % sureler.length];
-                        _uykuZamanlayiciAyarla(sonraki);
-                      },
-                    ),
-                    if (h.sesUrl.isNotEmpty)
+                      ChoiceChip(
+                        label: Text('Hız ${_hiz}x'),
+                        selected: _hiz != 1.0,
+                        onSelected: (_) async {
+                          const hizlar = [0.8, 1.0, 1.25, 1.5];
+                          final sonraki = hizlar[(hizlar.indexOf(_hiz) + 1) % hizlar.length];
+                          setState(() => _hiz = sonraki);
+                          await _player.setPlaybackRate(_hiz);
+                        },
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.bedtime_rounded, size: 15),
+                        label: Text(
+                          _uykuDakika == 0
+                              ? 'Uyku Zamanlayıcı'
+                              : 'Uyku: ${(_kalanUykuSaniye / 60).ceil()} dk',
+                        ),
+                        selected: _uykuDakika > 0,
+                        onSelected: (_) {
+                          const sureler = [0, 5, 10, 15, 30];
+                          final sonraki = sureler[(sureler.indexOf(_uykuDakika) + 1) % sureler.length];
+                          _uykuZamanlayiciAyarla(sonraki);
+                        },
+                      ),
                       ActionChip(
                         avatar: _indiriliyor
                             ? const SizedBox(
@@ -854,35 +1115,22 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : Icon(
-                                _indirildi
-                                    ? Icons.offline_pin_rounded
-                                    : Icons.download_rounded,
+                                _indirildi ? Icons.offline_pin_rounded : Icons.download_rounded,
                                 size: 16,
                               ),
-                        label: Text(
-                          _indirildi ? 'Çevrimdışı Hazır' : 'İndir',
-                        ),
-                        onPressed:
-                            (_indirildi || _indiriliyor) ? null : _sesIndir,
+                        label: Text(_indirildi ? 'Çevrimdışı Hazır' : 'İndir'),
+                        onPressed: (_indirildi || _indiriliyor) ? null : _sesIndir,
                       ),
-                  ],
-                ),
-                if (!sesHazir)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Robotik ses yerine doğal insan anlatıcı kayıtları içerik panelinden eklendiğinde bu düğmelerle hız, uyku zamanlayıcısı ve çevrimdışı dinleme doğrudan çalışır.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    ],
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
 
           const SizedBox(height: 16),
           Text(
             h.metin,
-            style: const TextStyle(fontSize: 15.5, height: 1.7),
+            style: const TextStyle(fontSize: 15.5, height: 1.72),
           ),
           const SizedBox(height: 16),
           Container(
@@ -915,6 +1163,34 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
               ],
             ),
           ),
+          if (_liste.length > 1) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final prev = (_aktifIndeks - 1 + _liste.length) % _liste.length;
+                      _hikayeyeGec(prev, otomatikOynat: _caliyor);
+                    },
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    label: const Text('Önceki'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final next = (_aktifIndeks + 1) % _liste.length;
+                      _hikayeyeGec(next, otomatikOynat: _caliyor);
+                    },
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    label: const Text('Sonraki Kıssa'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -954,31 +1230,65 @@ class _AnimasyonluSahneWidgetState extends State<_AnimasyonluSahneWidget>
     super.dispose();
   }
 
+  String get _sahneGorsel {
+    switch (widget.sahne) {
+      case _SahneTuru.colHilal:
+        return 'assets/seher_banner.jpg';
+      case _SahneTuru.camiKubbe:
+        return 'assets/cami_banner.jpg';
+      case _SahneTuru.yildizliGece:
+        return 'assets/hero_cami_gece.jpg';
+      case _SahneTuru.zeytinBahcesi:
+        return 'assets/hikaye_banner.jpg';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, _) => CustomPaint(
-        painter: _SahnePainter(sahne: widget.sahne, faz: _ctrl.value),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              widget.arapcaHat,
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'MushafNaskh',
-                fontSize: 22,
-                color: Color(0xFFFFE594),
-                shadows: [
-                  Shadow(color: Colors.black54, blurRadius: 8),
-                ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          _sahneGorsel,
+          fit: BoxFit.cover,
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xFF061B15).withValues(alpha: 0.42),
+                const Color(0xFF061B15).withValues(alpha: 0.72),
+              ],
+            ),
+          ),
+        ),
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (_, _) => CustomPaint(
+            painter: _SahnePainter(sahne: widget.sahne, faz: _ctrl.value),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  widget.arapcaHat,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'MushafNaskh',
+                    fontSize: 23,
+                    color: Color(0xFFFFE594),
+                    shadows: [
+                      Shadow(color: Colors.black87, blurRadius: 10),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1013,7 +1323,7 @@ class _SahnePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: renkler,
+          colors: renkler.map((c) => c.withValues(alpha: 0.28)).toList(),
         ).createShader(rect),
     );
 

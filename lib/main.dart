@@ -58,31 +58,61 @@ class VakitApp extends StatefulWidget {
 /// Uygulama geneli erişilebilirlik & mod bildirimleri (Ayarlar'dan anlık güncellenir)
 final ValueNotifier<bool> buyukYaziModuNotifier = ValueNotifier<bool>(false);
 final ValueNotifier<bool> cocukModuNotifier = ValueNotifier<bool>(false);
+final ValueNotifier<bool> otoGunesKoyuNotifier = ValueNotifier<bool>(true);
+final ValueNotifier<ThemeMode?> gunesTemaNotifier = ValueNotifier<ThemeMode?>(null);
 
 class _VakitAppState extends State<VakitApp> {
-  ThemeMode _temaModu = ThemeMode.system;
+  ThemeMode _temaModu = ThemeMode.dark;
 
   @override
   void initState() {
     super.initState();
+    gunesTemaNotifier.addListener(_gunesTemasiniUygula);
     _temaYukle();
+  }
+
+  @override
+  void dispose() {
+    gunesTemaNotifier.removeListener(_gunesTemasiniUygula);
+    super.dispose();
+  }
+
+  void _gunesTemasiniUygula() {
+    if (!otoGunesKoyuNotifier.value) return;
+    final hedef = gunesTemaNotifier.value;
+    if (hedef != null && hedef != _temaModu && mounted) {
+      setState(() => _temaModu = hedef);
+    }
   }
 
   Future<void> _temaYukle() async {
     final prefs = await SharedPreferences.getInstance();
+    final otoGunes = prefs.getBool('oto_koyu_gunes_bati') ?? true;
+    otoGunesKoyuNotifier.value = otoGunes;
     final koyu = prefs.getBool('koyu_tema');
     buyukYaziModuNotifier.value = prefs.getBool('buyuk_yazi_modu') ?? false;
     cocukModuNotifier.value = prefs.getBool('cocuk_modu') ?? false;
-    if (koyu != null) {
+    if (otoGunes && gunesTemaNotifier.value != null) {
+      if (!mounted) return;
+      setState(() => _temaModu = gunesTemaNotifier.value!);
+    } else if (koyu != null) {
       if (!mounted) return;
       setState(() => _temaModu = koyu ? ThemeMode.dark : ThemeMode.light);
+    } else {
+      final h = DateTime.now().hour;
+      if (!mounted) return;
+      setState(() => _temaModu = (h >= 18 || h < 6) ? ThemeMode.dark : ThemeMode.light);
     }
+    // Üst Yönetici canlı filtreleme modülü ayarlarını arka planda yükle
+    FirebaseCanliServisi.moderasyonAyarlariGetir();
   }
 
   Future<void> _temaDegistir() async {
     final yeniKoyu = _temaModu != ThemeMode.dark;
+    otoGunesKoyuNotifier.value = false;
     setState(() => _temaModu = yeniKoyu ? ThemeMode.dark : ThemeMode.light);
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('oto_koyu_gunes_bati', false);
     await prefs.setBool('koyu_tema', yeniKoyu);
   }
 
@@ -512,6 +542,16 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final gunes = fmt.format(_bugunVakitleri.sunrise);
     final ogle = fmt.format(_bugunVakitleri.dhuhr);
     final ikindi = fmt.format(_bugunVakitleri.asr);
+        // Güneş batınca (Akşam ezanı sonrası / Güneş doğumu öncesi) otomatik Koyu Tema kontrolü
+    if (otoGunesKoyuNotifier.value) {
+      final simdiGunes = DateTime.now();
+      final geceMi = simdiGunes.isAfter(_bugunVakitleri.maghrib) ||
+          simdiGunes.isBefore(_bugunVakitleri.sunrise);
+      final hedefMod = geceMi ? ThemeMode.dark : ThemeMode.light;
+      if (gunesTemaNotifier.value != hedefMod) {
+        gunesTemaNotifier.value = hedefMod;
+      }
+    }
     final aksam = fmt.format(_bugunVakitleri.maghrib);
     final yatsi = fmt.format(_bugunVakitleri.isha);
 
@@ -802,7 +842,51 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Huzur Vakti'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.18),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.65),
+                ),
+              ),
+              child: const Icon(
+                Icons.nights_stay_rounded,
+                size: 16,
+                color: Color(0xFFE5C158),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Huzur Vakti',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                Text(
+                  _konumDurumu,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
         centerTitle: true,
         leading: IconButton(
           onPressed: () {
@@ -839,7 +923,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu),
+                builder: (_) => CamiForumEkrani(sehirAdi: _konumDurumu, lat: _lat, lng: _lng),
               ),
             ),
             icon: const Icon(Icons.forum_rounded),
@@ -858,170 +942,254 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: aktifTema.gradient,
+          Builder(
+            builder: (context) {
+              final saat = DateTime.now().hour;
+              final String heroGorsel;
+              if (saat >= 4 && saat < 10) {
+                heroGorsel = 'assets/seher_banner.jpg';
+              } else if (saat >= 10 && saat < 17) {
+                heroGorsel = 'assets/kudus_banner.jpg';
+              } else {
+                heroGorsel = 'assets/hero_cami_gece.jpg';
+              }
+              return Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: aktifTema.gradient,
+                  ),
+                  image: DecorationImage(
+                    image: AssetImage(heroGorsel),
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                    width: 1.35,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-              ),
-              child: CustomPaint(
-                painter: OzelGunHeroPainter(
-                  tip: aktifTema.tip,
-                  vurgu: aktifTema.vurgu,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      if (aktifTema.rozet != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: aktifTema.vurgu.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: aktifTema.vurgu.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                aktifTema.rozetIkon,
-                                size: 14,
-                                color: aktifTema.vurgu,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                aktifTema.rozet!,
-                                style: TextStyle(
-                                  color: aktifTema.vurgu,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xA6031410),
+                        Color(0x78062019),
+                        Color(0xD403110D),
                       ],
-                      Text(
-                        '${DateFormat('dd.MM.yyyy').format(DateTime.now())}  •  ${TakvimEkrani.hicriTarih(DateTime.now())}',
-                        style: const TextStyle(
-                          color: Color(0xFFE8D5A3),
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: ilerleme),
-                        duration: const Duration(milliseconds: 600),
-                        builder: (context, val, _) => Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox(
-                              width: 150,
-                              height: 150,
-                              child: CircularProgressIndicator(
-                                value: val,
-                                strokeWidth: 7,
-                                backgroundColor: Colors.white12,
-                                color: const Color(0xFFFFD54F),
+                    ),
+                  ),
+                  child: CustomPaint(
+                    painter: OzelGunHeroPainter(
+                      tip: aktifTema.tip,
+                      vurgu: aktifTema.vurgu,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                      child: Column(
+                        children: [
+                          if (aktifTema.rozet != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.36),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: aktifTema.vurgu.withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    aktifTema.rozetIkon,
+                                    size: 14,
+                                    color: aktifTema.vurgu,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    aktifTema.rozet!,
+                                    style: TextStyle(
+                                      color: aktifTema.vurgu,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Column(
-                              children: [
-                                Text(
-                                  _sonrakiVakitAdi,
-                                  style: const TextStyle(
-                                    color: Color(0xFFE8D5A3),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _sureFormatla(_kalanSure),
-                                  style: const TextStyle(
-                                    color: Color(0xFFF3CF6B),
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                                const Text(
-                                  'kaldı',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            const SizedBox(height: 8),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => sehirSeciciGoster(
-                          context: context,
-                          mevcutSehir: _konumDurumu,
-                          onSehirSecildi: _manuelSehirSec,
-                          onGpsSec: _konumuGuncelle,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: const Color(0xFFF0C75E)
-                                  .withValues(alpha: 0.45),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.32),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFFE5C158)
+                                    .withValues(alpha: 0.32),
+                              ),
+                            ),
+                            child: Text(
+                              '${DateFormat('dd.MM.yyyy').format(DateTime.now())}  •  ${TakvimEkrani.hicriTarih(DateTime.now())}',
+                              style: const TextStyle(
+                                color: Color(0xFFF3E2AE),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.location_on,
-                                size: 15,
-                                color: Color(0xFFFFD54F),
+                          const SizedBox(height: 14),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: ilerleme),
+                            duration: const Duration(milliseconds: 600),
+                            builder: (context, val, _) => Container(
+                              width: 162,
+                              height: 162,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0x7A041612),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFE5C158)
+                                        .withValues(alpha: 0.16),
+                                    blurRadius: 24,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _konumDurumu,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 152,
+                                    height: 152,
+                                    child: CircularProgressIndicator(
+                                      value: val,
+                                      strokeWidth: 7.5,
+                                      strokeCap: StrokeCap.round,
+                                      backgroundColor:
+                                          Colors.white.withValues(alpha: 0.14),
+                                      color: const Color(0xFFFFD54F),
+                                    ),
+                                  ),
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _sonrakiVakitAdi,
+                                        style: const TextStyle(
+                                          color: Color(0xFFF3E2AE),
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _sureFormatla(_kalanSure),
+                                        style: const TextStyle(
+                                          color: Color(0xFFFFDA6B),
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 1.0,
+                                          shadows: [
+                                            Shadow(
+                                              color: Color(0xAA000000),
+                                              blurRadius: 8,
+                                              offset: Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Text(
+                                        'kaldı',
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () => sehirSeciciGoster(
+                              context: context,
+                              mevcutSehir: _konumDurumu,
+                              onSehirSecildi: _manuelSehirSec,
+                              onGpsSec: _konumuGuncelle,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 15,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.42),
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: const Color(0xFFF0C75E)
+                                      .withValues(alpha: 0.55),
                                 ),
                               ),
-                              const SizedBox(width: 3),
-                              const Icon(
-                                Icons.keyboard_arrow_down,
-                                size: 16,
-                                color: Colors.white70,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.location_on_rounded,
+                                    size: 15,
+                                    color: Color(0xFFFFD54F),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _konumDurumu,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 17,
+                                    color: Color(0xFFF3E2AE),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
           if (ozelGun != null) ...[
             const SizedBox(height: 12),

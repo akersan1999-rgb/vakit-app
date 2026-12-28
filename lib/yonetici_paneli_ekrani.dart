@@ -19,6 +19,13 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   bool _baglaniyor = true;
   bool _yetkili = false;
   String _benimRol = 'cemaat';
+  Map<String, bool> _altYetkiler = {
+    'uyeler': true,
+    'forum': true,
+    'sikayetler': true,
+    'duyuruFoto': true,
+  };
+  String _yetkiliBolge = '';
   String _yetkiliCami = '';
   bool _girisYapiliyor = false;
   String? _girisHatasi;
@@ -122,27 +129,45 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final basYonetici = _benimRol == 'bas_yonetici';
 
+    final altSekmeList = <(Tab, Widget)>[
+      if (_altYetkiler['uyeler'] != false)
+        (const Tab(icon: Icon(Icons.people_alt_rounded, size: 18), text: 'Üyeler'), _uyelerSekmesi(cs)),
+      if (_altYetkiler['forum'] != false)
+        (const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumSekmesi(cs)),
+      if (_altYetkiler['sikayetler'] != false)
+        (const Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'), _sikayetSekmesi(cs)),
+    ];
+    if (altSekmeList.isEmpty) {
+      altSekmeList.add((const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumSekmesi(cs)));
+    }
+
     return DefaultTabController(
-      key: ValueKey(_benimRol),
-      length: basYonetici ? 4 : 3,
+      key: ValueKey('$_benimRol-${altSekmeList.length}'),
+      length: basYonetici ? 4 : altSekmeList.length,
       child: Scaffold(
       appBar: AppBar(
         title: Column(
           children: [
             Text(
-              basYonetici ? 'Baş Yönetici Paneli' : 'Cami Alt Yetkili Paneli',
+              basYonetici ? 'Üst Yönetici Paneli' : 'Alt Yönetici Paneli',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
             ),
             Text(
               basYonetici
-                  ? 'Tam Sistem Kontrolü • Bildirim, Forum & Yetkiler'
-                  : 'Yalnızca Üyeler & Forum Moderasyonu',
+                  ? 'Tam Sistem Kontrolü • Bildirim, Forum, Bakım & Yetkiler'
+                  : (_yetkiliBolge.isNotEmpty ? 'Bölge: $_yetkiliBolge' : 'Yetkilendirilen Ekranlar'),
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
             ),
           ],
         ),
         centerTitle: true,
         actions: [
+          if (basYonetici)
+            IconButton(
+              tooltip: 'Forumu Aç / Kapat (Bakım Modu)',
+              onPressed: _forumDurumDialog,
+              icon: const Icon(Icons.power_settings_new_rounded, color: Color(0xFFF5CF6B)),
+            ),
           IconButton(
             tooltip: 'Yeniden Bağlan',
             onPressed: () {
@@ -162,11 +187,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                         Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
                         Tab(icon: Icon(Icons.admin_panel_settings_rounded, size: 18), text: 'Üyeler'),
                       ]
-                    : const [
-                        Tab(icon: Icon(Icons.people_alt_rounded, size: 18), text: 'Üyeler'),
-                        Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
-                        Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
-                      ],
+                    : altSekmeList.map((e) => e.$1).toList(),
               ),
       ),
       body: _baglaniyor
@@ -256,11 +277,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                                     _sikayetlerSekmesi(cs, isDark),
                                     _uyelerVeYetkilerSekmesi(cs, isDark),
                                   ]
-                                : [
-                                    _uyelerVeYetkilerSekmesi(cs, isDark),
-                                    _forumMesajlariSekmesi(cs, isDark),
-                                    _sikayetlerSekmesi(cs, isDark),
-                                  ],
+                                : altSekmeList.map((e) => e.$2).toList(),
                           ),
                         ),
                       ],
@@ -716,7 +733,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             final engelli = durum == 'engellendi';
             final camiAdi = (m['camiAdi'] ?? 'Cami').toString();
             final kategori = (m['kategori'] ?? 'Sohbet').toString();
-            final yazar = (m['yazarAd'] ?? 'Cemaat Üyesi').toString();
+            final yazar = (m['yazarAd'] ?? 'Üye').toString();
             final metin = (m['metin'] ?? '').toString();
             final tarih = _tarihFormatla(null, m['istemciMs']);
 
@@ -1148,41 +1165,24 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                       if (basYonetici && !hedefBas && !kendim)
                         ActionChip(
                           avatar: const Icon(
-                            Icons.swap_horiz_rounded,
+                            Icons.location_city_rounded,
                             size: 16,
-                            color: Color(0xFFB45309),
+                            color: Color(0xFF0E7A61),
                           ),
                           label: const Text(
-                            'Baş Yöneticiliği Devret',
+                            'Bölge & Yetki Ayarla',
                             style: TextStyle(fontSize: 12),
                           ),
-                          onPressed: () async {
-                            final onay = await showDialog<bool>(
-                              context: context,
-                              builder: (dCtx) => AlertDialog(
-                                title: const Text('Baş Yöneticilik Devri'),
-                                content: Text(
-                                  '$ad ($eposta) kullanıcısını yeni Baş Yönetici yapmak istediğinize emin misiniz? Sizin rolünüz Alt Yönetici olacaktır.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(dCtx, false),
-                                    child: const Text('Vazgeç'),
-                                  ),
-                                  FilledButton(
-                                    onPressed: () => Navigator.pop(dCtx, true),
-                                    child: const Text('Devret'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (onay == true) {
-                              await FirebaseCanliServisi.basYoneticilikDevret(
-                                hedefUid: uid,
-                              );
-                              await _hazirla();
-                            }
-                          },
+                          onPressed: () => _altYoneticiBolgeYetkiDialog(
+                            uid: uid,
+                            ad: ad,
+                            mevcutIl: (u['yetkiliIl'] ?? '').toString(),
+                            mevcutIlce: (u['yetkiliIlce'] ?? '').toString(),
+                            mevcutCami: (u['yetkiliCami'] ?? '').toString(),
+                            mevcutYetkiler: u['altYetkiler'] is Map
+                                ? Map<String, dynamic>.from(u['altYetkiler'] as Map)
+                                : const {},
+                          ),
                         ),
                     ],
                   ),
@@ -1194,4 +1194,193 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
       },
     );
   }
+
+  Future<void> _forumDurumDialog() async {
+    bool aktif = true;
+    final msgCtrl = TextEditingController();
+    final mevcut = await FirebaseCanliServisi.forumDurumAkisi().first;
+    aktif = mevcut['forumAktif'] != false;
+    msgCtrl.text = (mevcut['bakimMesaji'] ?? '').toString();
+    if (!mounted) {
+      msgCtrl.dispose();
+      return;
+    }
+    await showDialog(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.power_settings_new_rounded, color: Color(0xFFE5C158)),
+              SizedBox(width: 8),
+              Expanded(child: Text('Cami Forumu Yayını')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(aktif ? 'Forum Yayında (Açık)' : 'Forum Bakım Modunda (Kapalı)'),
+                subtitle: const Text('Kapattığınızda yalnızca Üst Yöneticiler görebilir.'),
+                value: aktif,
+                onChanged: (v) => setD(() => aktif = v),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: msgCtrl,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Bakım / İyileştirme Mesajı (İsteğe Bağlı)',
+                  hintText: 'İyileştirme çalışması nedeniyle kısa süreliğine kapalıyız...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Vazgeç')),
+            FilledButton(
+              onPressed: () async {
+                await FirebaseCanliServisi.forumDurumGuncelle(
+                  forumAktif: aktif,
+                  bakimMesaji: msgCtrl.text.trim(),
+                );
+                if (dCtx.mounted) Navigator.pop(dCtx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        aktif
+                            ? 'Cami Forumu tekrar yayına açıldı.'
+                            : 'Cami Forumu bakım moduna alındı.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
+        ),
+      ),
+    );
+    msgCtrl.dispose();
+  }
+
+  Future<void> _altYoneticiBolgeYetkiDialog({
+    required String uid,
+    required String ad,
+    required String mevcutIl,
+    required String mevcutIlce,
+    required String mevcutCami,
+    required Map<String, dynamic> mevcutYetkiler,
+  }) async {
+    final ilCtrl = TextEditingController(text: mevcutIl);
+    final ilceCtrl = TextEditingController(text: mevcutIlce);
+    final camiCtrl = TextEditingController(text: mevcutCami);
+    bool yUyeler = mevcutYetkiler['uyeler'] != false;
+    bool yForum = mevcutYetkiler['forum'] != false;
+    bool ySikayet = mevcutYetkiler['sikayetler'] != false;
+    bool yFoto = mevcutYetkiler['duyuruFoto'] != false;
+
+    await showDialog(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Alt Yönetici • $ad'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: ilCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Yetkili İl (örn. Balıkesir)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: ilceCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Yetkili İlçe (örn. Bandırma)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: camiCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Yetkili Cami (boş = ilçedeki tüm camiler)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const Divider(height: 20),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Üyeler Sayfasını Görebilsin'),
+                  value: yUyeler,
+                  onChanged: (v) => setD(() => yUyeler = v ?? false),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Forum Moderasyonu (Sil / Sabitle)'),
+                  value: yForum,
+                  onChanged: (v) => setD(() => yForum = v ?? false),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Şikayet Kutusunu Görebilsin'),
+                  value: ySikayet,
+                  onChanged: (v) => setD(() => ySikayet = v ?? false),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Cami Duyurusu & Fotoğraf Paylaşımı'),
+                  value: yFoto,
+                  onChanged: (v) => setD(() => yFoto = v ?? false),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Vazgeç')),
+            FilledButton(
+              onPressed: () async {
+                await FirebaseCanliServisi.altYoneticiYetkiKaydet(
+                  hedefUid: uid,
+                  yetkiliIl: ilCtrl.text.trim(),
+                  yetkiliIlce: ilceCtrl.text.trim(),
+                  yetkiliCami: camiCtrl.text.trim(),
+                  altYetkiler: {
+                    'uyeler': yUyeler,
+                    'forum': yForum,
+                    'sikayetler': ySikayet,
+                    'duyuruFoto': yFoto,
+                  },
+                );
+                if (dCtx.mounted) Navigator.pop(dCtx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('$ad için bölge ve ekran yetkileri kaydedildi.')),
+                  );
+                }
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ilCtrl.dispose();
+    ilceCtrl.dispose();
+    camiCtrl.dispose();
+  }
+
 }

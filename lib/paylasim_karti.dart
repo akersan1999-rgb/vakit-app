@@ -18,7 +18,7 @@ Future<void> paylasimKartiGoster({
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (ctx) => _PaylasimKartiSheet(
       kategori: kategori,
@@ -53,12 +53,36 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
 
   static const _temalar = [
     (
+      'Hilal & Avlu',
+      [Color(0xFF07211A), Color(0xFF041410)],
+      Color(0xFFF0CB62),
+      Colors.white,
+      Color(0xFFF5E3A8),
+      'assets/hero_cami_gece.jpg',
+    ),
+    (
       'Kâbe Gecesi',
       [Color(0xFF07211A), Color(0xFF041410)],
       Color(0xFFE5C158),
       Colors.white,
       Color(0xFFF3DF9E),
       'assets/kabe_banner.jpg',
+    ),
+    (
+      'Mescid-i Aksa',
+      [Color(0xFF072226), Color(0xFF041316)],
+      Color(0xFFF2CC60),
+      Colors.white,
+      Color(0xFFF5E2A6),
+      'assets/kudus_banner.jpg',
+    ),
+    (
+      'Seher Vakti',
+      [Color(0xFF082724), Color(0xFF041514)],
+      Color(0xFFF4CE6A),
+      Colors.white,
+      Color(0xFFF5E5B2),
+      'assets/seher_banner.jpg',
     ),
     (
       'Mescid-i Nebevî',
@@ -128,15 +152,17 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final (_, renkler, vurgu, yaziRenk, altRenk, gorselYol) = _temalar[_temaIndex];
+    final (_, renkler, vurgu, yaziRenk, altRenk, gorselYol) =
+        _temalar[_temaIndex];
+    final acikTema = gorselYol.isEmpty && _temaIndex == _temalar.length - 1;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 42,
+            width: 44,
             height: 4,
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.outlineVariant,
@@ -149,65 +175,143 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
             style: Theme.of(context)
                 .textTheme
                 .titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            alignment: WrapAlignment.center,
-            children: List.generate(_temalar.length, (i) {
-              return ChoiceChip(
-                label: Text(_temalar[i].$1),
-                selected: _temaIndex == i,
-                onSelected: (_) => setState(() => _temaIndex = i),
-              );
-            }),
+          const SizedBox(height: 12),
+          // Görsel önizlemeli yatay tema şeridi
+          SizedBox(
+            height: 70,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _temalar.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (ctx, i) {
+                final (ad, tRenkler, tVurgu, _, _, tGorsel) = _temalar[i];
+                final secili = _temaIndex == i;
+                return GestureDetector(
+                  onTap: () => setState(() => _temaIndex = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 96,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: tRenkler,
+                      ),
+                      image: tGorsel.isNotEmpty
+                          ? DecorationImage(
+                              image: AssetImage(tGorsel),
+                              fit: BoxFit.cover,
+                              colorFilter: const ColorFilter.mode(
+                                Color(0x66041410),
+                                BlendMode.darken,
+                              ),
+                            )
+                          : null,
+                      border: Border.all(
+                        color: secili
+                            ? const Color(0xFFF5CF6B)
+                            : Colors.white.withValues(alpha: 0.18),
+                        width: secili ? 2.2 : 1.0,
+                      ),
+                    ),
+                    alignment: Alignment.bottomCenter,
+                    padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        ad,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: secili ? tVurgu : Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: secili ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 14),
           RepaintBoundary(
             key: _kartKey,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Container(
-                width: double.infinity,
+            child: Container(
+              width: double.infinity,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: renkler,
+                ),
+                image: gorselYol.isNotEmpty
+                    ? DecorationImage(
+                        image: AssetImage(gorselYol),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+                border: Border.all(
+                  color: vurgu.withValues(alpha: 0.72),
+                  width: 1.6,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.38),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: renkler,
-                  ),
-                  image: gorselYol.isNotEmpty
-                      ? DecorationImage(
-                          image: AssetImage(gorselYol),
-                          fit: BoxFit.cover,
-                          colorFilter: const ColorFilter.mode(
-                            Color(0xAD041410),
-                            BlendMode.darken,
-                          ),
-                        )
-                      : null,
-                  border: Border.all(
-                    color: vurgu.withValues(alpha: 0.6),
-                    width: 1.5,
-                  ),
+                  gradient: acikTema
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: gorselYol.isNotEmpty
+                              ? [
+                                  const Color(0x99041410),
+                                  const Color(0xB8041712),
+                                  const Color(0xCC03100C),
+                                ]
+                              : [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.16),
+                                ],
+                        ),
                 ),
                 child: CustomPaint(
                   painter: _KartMotifPainter(vurgu),
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
                     child: Column(
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 15,
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: vurgu.withValues(alpha: 0.16),
+                            color: acikTema
+                                ? vurgu.withValues(alpha: 0.12)
+                                : Colors.black.withValues(alpha: 0.34),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: vurgu.withValues(alpha: 0.45),
+                              color: vurgu.withValues(alpha: 0.55),
                             ),
                           ),
                           child: Text(
@@ -216,11 +320,11 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                               color: vurgu,
                               fontSize: 11,
                               letterSpacing: 1.4,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 20),
                         if (widget.arapca != null &&
                             widget.arapca!.trim().isNotEmpty) ...[
                           Text(
@@ -231,7 +335,7 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                               color: yaziRenk,
                               fontSize: 22,
                               height: 1.85,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -241,9 +345,18 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: yaziRenk,
-                            fontSize: 16,
-                            height: 1.55,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 16.5,
+                            height: 1.58,
+                            fontWeight: FontWeight.w600,
+                            shadows: acikTema
+                                ? null
+                                : const [
+                                    Shadow(
+                                      color: Color(0x99000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -253,28 +366,36 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                           style: TextStyle(
                             color: altRenk,
                             fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 20),
                         Container(
                           height: 1,
-                          width: 90,
-                          color: vurgu.withValues(alpha: 0.35),
+                          width: 96,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.transparent,
+                                vurgu.withValues(alpha: 0.55),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.mosque, size: 15, color: vurgu),
+                            Icon(Icons.mosque_rounded, size: 15, color: vurgu),
                             const SizedBox(width: 6),
                             Text(
                               'Huzur Vakti',
                               style: TextStyle(
                                 color: vurgu,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
                               ),
                             ),
                           ],
@@ -289,6 +410,7 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: FilledButton.icon(
               onPressed: _paylasiliyor ? null : _gorselPaylas,
               icon: _paylasiliyor
@@ -297,8 +419,11 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.share),
-              label: const Text('Görsel Kart Olarak Paylaş'),
+                  : const Icon(Icons.share_rounded),
+              label: const Text(
+                'Görsel Kart Olarak Paylaş',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -314,31 +439,32 @@ class _KartMotifPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = renk.withValues(alpha: 0.09)
+      ..color = renk.withValues(alpha: 0.11)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.1;
 
-    final c1 = Offset(size.width * 0.88, size.height * 0.14);
+    final c1 = Offset(size.width * 0.88, size.height * 0.15);
     for (int i = 0; i < 8; i++) {
       final a = i * math.pi / 4;
       canvas.drawCircle(
-        Offset(c1.dx + 24 * math.cos(a), c1.dy + 24 * math.sin(a)),
-        24,
+        Offset(c1.dx + 22 * math.cos(a), c1.dy + 22 * math.sin(a)),
+        22,
         p,
       );
     }
-    final c2 = Offset(size.width * 0.12, size.height * 0.88);
-    canvas.drawCircle(c2, 38, p);
-    canvas.drawCircle(c2, 24, p);
+    final c2 = Offset(size.width * 0.12, size.height * 0.87);
+    canvas.drawCircle(c2, 34, p);
+    canvas.drawCircle(c2, 20, p);
 
+    // Dış 24dp köşe yarıçapı ile tam eş merkezli iç çerçeve (köşe kırpılması sıfır)
     final border = Paint()
-      ..color = renk.withValues(alpha: 0.28)
+      ..color = renk.withValues(alpha: 0.34)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
+      ..strokeWidth = 1.15;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(10, 10, size.width - 20, size.height - 20),
-        const Radius.circular(18),
+        Rect.fromLTWH(9, 9, size.width - 18, size.height - 18),
+        const Radius.circular(16),
       ),
       border,
     );

@@ -447,13 +447,116 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
                       ),
                     ),
                     Text(
-                      'Hayatları, ibretlik kıssaları, mucizeleri ve sesli anlatımlar',
-                      style: TextStyle(color: Color(0xFFDDEAE3), fontSize: 11.5),
+                      "Kur'an'da adı geçen 25 Peygamber • Her hafta yenilenen seçki ve sesli anlatım",
+                      style: TextStyle(color: Color(0xFFDDEAE3), fontSize: 11),
                     ),
                   ],
                 ),
               ),
             ),
+          ),
+          Builder(
+            builder: (context) {
+              final now = DateTime.now();
+              final haftaNo = (now.difference(DateTime(now.year, 1, 1)).inDays ~/ 7) + 1;
+              final haftaninPey = _peygamberler[haftaNo % _peygamberler.length];
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (sCtx) => DraggableScrollableSheet(
+                      expand: false,
+                      initialChildSize: 0.72,
+                      maxChildSize: 0.92,
+                      builder: (_, sc) => ListView(
+                        controller: sc,
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                        children: [
+                          Text(
+                            '${haftaninPey.ad} — ${haftaninPey.lakap}',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(haftaninPey.hayati, style: const TextStyle(height: 1.55, fontSize: 14)),
+                          const SizedBox(height: 12),
+                          const Text('Kıssası', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFE5C158))),
+                          const SizedBox(height: 4),
+                          Text(haftaninPey.kissasi, style: const TextStyle(height: 1.55, fontSize: 14)),
+                          const SizedBox(height: 12),
+                          const Text('Mucizeleri', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFE5C158))),
+                          const SizedBox(height: 4),
+                          Text(haftaninPey.mucizeleri, style: const TextStyle(height: 1.55, fontSize: 14)),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Kaynak: ${haftaninPey.kaynak}',
+                            style: TextStyle(fontSize: 12, color: Theme.of(sCtx).colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E4D3B).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5C158),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$haftaNo. HAFTA',
+                            style: const TextStyle(
+                              color: Color(0xFF071A15),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Haftanın Peygamberi',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFE5C158),
+                                ),
+                              ),
+                              Text(
+                                '${haftaninPey.ad} — ${haftaninPey.lakap}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, color: Color(0xFFE5C158)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),

@@ -41,6 +41,45 @@ class DiniGunKaydi {
   });
 }
 
+class UzakHikayeKaydi {
+  final String id;
+  final String kategori;
+  final String baslik;
+  final String altBaslik;
+  final String arapcaHat;
+  final String metin;
+  final String ders;
+  final String kaynak;
+  final String sahne; // 'colHilal' | 'camiKubbe' | 'yildizliGece' | 'zeytinBahcesi'
+  final String sesUrl;
+
+  const UzakHikayeKaydi({
+    required this.id,
+    required this.kategori,
+    required this.baslik,
+    required this.altBaslik,
+    required this.arapcaHat,
+    required this.metin,
+    required this.ders,
+    required this.kaynak,
+    this.sahne = 'camiKubbe',
+    this.sesUrl = '',
+  });
+
+  factory UzakHikayeKaydi.fromJson(Map<String, dynamic> m) => UzakHikayeKaydi(
+        id: (m['id'] ?? '').toString(),
+        kategori: (m['kategori'] ?? 'İbretlik').toString(),
+        baslik: (m['baslik'] ?? '').toString(),
+        altBaslik: (m['altBaslik'] ?? m['ozet'] ?? 'İnternetten Güncel Kıssa').toString(),
+        arapcaHat: (m['arapcaHat'] ?? 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ').toString(),
+        metin: (m['metin'] ?? m['icerik'] ?? '').toString(),
+        ders: (m['ders'] ?? m['ibret'] ?? '').toString(),
+        kaynak: (m['kaynak'] ?? 'Huzur Vakti Arşivi').toString(),
+        sahne: (m['sahne'] ?? 'camiKubbe').toString(),
+        sesUrl: (m['sesUrl'] ?? '').toString(),
+      );
+}
+
 class UzakDuaKaydi {
   final String id;
   final String kategori;
@@ -86,6 +125,7 @@ class IcerikServisi {
 
   static bool internettenGuncel = false;
   static List<UzakDuaKaydi> ekDualar = [];
+  static List<UzakHikayeKaydi> ekHikayeler = [];
   static List<UzakDuaKaydi> hisnDualar = [];
   static List<(String, String)> hisnSesIndeksi = [];
   static List<(String, String)> ekSozler = [];
@@ -324,7 +364,8 @@ class IcerikServisi {
 
   static Future<void> guncelle({bool zorla = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    final bugunKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final now = DateTime.now();
+    final bugunKey = '${DateFormat('yyyy-MM-dd').format(now)}_h${now.hour ~/ 6}';
 
     // Önce önbellekteki veriyi hemen uygula
     final kayitli = prefs.getString(_cacheVeriKey);
@@ -551,6 +592,27 @@ class IcerikServisi {
           );
         }
         if (liste.isNotEmpty) diniGunler = liste;
+      }
+
+      final yeniHikayeler = <UzakHikayeKaydi>[];
+      if (map['ekHikayeler'] is List) {
+        yeniHikayeler.addAll(
+          (map['ekHikayeler'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(UzakHikayeKaydi.fromJson)
+              .where((h) => h.id.isNotEmpty && h.baslik.isNotEmpty && h.metin.isNotEmpty),
+        );
+      }
+      if (map['haftalikHikayeler'] is List) {
+        yeniHikayeler.addAll(
+          (map['haftalikHikayeler'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(UzakHikayeKaydi.fromJson)
+              .where((h) => h.id.isNotEmpty && h.baslik.isNotEmpty && h.metin.isNotEmpty),
+        );
+      }
+      if (yeniHikayeler.isNotEmpty) {
+        ekHikayeler = yeniHikayeler;
       }
 
       if (map['ozelPaylasimlar'] is List) {

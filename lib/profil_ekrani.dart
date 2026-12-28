@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_canli_servisi.dart';
+import 'moderasyon_servisi.dart';
 import 'hata_rapor_servisi.dart';
 import 'tema.dart';
 import 'yonetici_paneli_ekrani.dart';
@@ -38,6 +39,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   int _toplamZikir = 0;
   int _sonMushafSayfa = 1;
   int _toplamTavaf = 0;
+  int _seriGun = 0;
+  int _bugunKilinanSayi = 0;
+  int _toplamKaza = 0;
   String _telefon = '';
   bool _telefonDogrulandi = false;
   List<String> _katilinanCamiler = [];
@@ -98,6 +102,16 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       _toplamZikir = p.getInt('zikir_toplam') ?? 0;
       _sonMushafSayfa = p.getInt('mushaf_son_sayfa') ?? 1;
       _toplamTavaf = p.getInt('tavaf_toplam_v1') ?? 0;
+      _seriGun = p.getInt('namaz_seri_gun') ?? 0;
+      final bugunDt = DateTime.now();
+      final bugunKey =
+          '${bugunDt.year}-${bugunDt.month.toString().padLeft(2, '0')}-${bugunDt.day.toString().padLeft(2, '0')}';
+      _bugunKilinanSayi = (p.getStringList('namaz_takip_$bugunKey') ?? []).length;
+      int kazaTop = 0;
+      for (final kk in ['kaza_sabah', 'kaza_ogle', 'kaza_ikindi', 'kaza_aksam', 'kaza_yatsi', 'kaza_vitir']) {
+        kazaTop += p.getInt(kk) ?? 0;
+      }
+      _toplamKaza = kazaTop;
       final authTel = FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
       _telefonDogrulandi = (profil?['telefonDogrulandi'] == true) || authTel.isNotEmpty;
       _telefon = _telefonDogrulandi
@@ -121,6 +135,34 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   Future<void> _profiliKaydet() async {
     final ad = _adCtrl.text.trim();
     final bio = _bioCtrl.text.trim();
+    if (ad.isNotEmpty) {
+      final adKontrol = ModerasyonServisi.kontrolEt(ad, hizKontrolu: false);
+      if (!adKontrol.izinli) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFFB91C1C),
+              content: Text(adKontrol.sebep ?? 'Görünen isim topluluk kurallarına aykırı.'),
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (bio.isNotEmpty) {
+      final bioKontrol = ModerasyonServisi.kontrolEt(bio, hizKontrolu: false);
+      if (!bioKontrol.izinli) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFFB91C1C),
+              content: Text(bioKontrol.sebep ?? 'Profil notu topluluk kurallarına aykırı.'),
+            ),
+          );
+        }
+        return;
+      }
+    }
     final p = await SharedPreferences.getInstance();
     if (ad.isNotEmpty) {
       await p.setString('cami_forum_kullanici_adi_v1', ad);
@@ -521,9 +563,16 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Profilim & Hesabım',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified_user_rounded, size: 19, color: Color(0xFFE5C158)),
+            SizedBox(width: 8),
+            Text(
+              'Profilim & Manevi Takip',
+              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.2),
+            ),
+          ],
         ),
         centerTitle: true,
       ),
@@ -663,9 +712,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       bottom: -34,
                       child: GestureDetector(
                         onTap: () async {
-                          final urlCtrl = TextEditingController(
-                            text: _avatarGorsel.startsWith('https://') ? _avatarGorsel : '',
-                          );
+
                           final sec = await showModalBottomSheet<String>(
                             context: context,
                             isScrollControlled: true,
@@ -726,18 +773,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: urlCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Özel Profil Fotoğrafı URL (https://...)',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  FilledButton(
-                                    onPressed: () => Navigator.pop(ctx, urlCtrl.text.trim()),
-                                    child: const Text('Kaydet'),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Güvenlik gereği yalnızca cihazınızdan veya uygulama içi güvenli İslami görsellerden seçim yapılabilir.',
+                                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -938,7 +977,68 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
               _statKutu(context, 'Mushaf', 'S.$_sonMushafSayfa', Icons.menu_book_rounded),
               const SizedBox(width: 8),
               _statKutu(context, 'Tavaf', '$_toplamTavaf', Icons.loop_rounded),
+              const SizedBox(width: 8),
+              _statKutu(context, 'Seri', '$_seriGun Gün', Icons.local_fire_department_rounded),
             ],
+          ),
+
+          const SizedBox(height: 12),
+          // Günlük 5 Vakit İlerleme & Manevi Rozetlerim
+          HuzurKart(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.nights_stay_rounded, color: Color(0xFFE5C158), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Günlük 5 Vakit & Manevi Rozetler',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                      ),
+                    ),
+                    Text(
+                      '$_bugunKilinanSayi / 5 Vakit',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: (_bugunKilinanSayi / 5).clamp(0.0, 1.0),
+                    minHeight: 8,
+                    backgroundColor: cs.surfaceContainerHighest,
+                    color: const Color(0xFFE5C158),
+                  ),
+                ),
+                if (_toplamKaza > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Takip edilen kaza namazı: $_toplamKaza vakit',
+                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _rozetChip(context, 'Namaz İstikrarı', Icons.local_fire_department_rounded, _seriGun >= 1),
+                    _rozetChip(context, 'Zikir Ehli', Icons.fingerprint, _toplamZikir >= 33),
+                    _rozetChip(context, "Kur'an Dostu", Icons.menu_book_rounded, _sonMushafSayfa > 1),
+                    _rozetChip(context, 'Cami Gönüllüsü', Icons.mosque_rounded, _katilinanCamiler.isNotEmpty),
+                    _rozetChip(context, 'Dua Defteri', Icons.auto_stories_rounded, _duaDefteri.isNotEmpty),
+                  ],
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 14),
@@ -1405,6 +1505,43 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
     );
   }
 
+  Widget _rozetChip(BuildContext context, String ad, IconData ikon, bool acik) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: acik
+            ? const Color(0xFFE5C158).withValues(alpha: 0.16)
+            : cs.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: acik
+              ? const Color(0xFFE5C158).withValues(alpha: 0.65)
+              : cs.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            ikon,
+            size: 14,
+            color: acik ? const Color(0xFFE5C158) : cs.onSurfaceVariant,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            ad,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: acik ? FontWeight.w800 : FontWeight.w500,
+              color: acik ? cs.onSurface : cs.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _statKutu(
     BuildContext context,
     String etiket,
@@ -1548,6 +1685,13 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
     if (_kayitModu && ad.length < 3) {
       setState(() => _hataMesaji = 'Lütfen en az 3 harfli bir ad soyad veya görünen isim girin.');
       return;
+    }
+    if (_kayitModu) {
+      final adKontrol = ModerasyonServisi.kontrolEt(ad, hizKontrolu: false);
+      if (!adKontrol.izinli) {
+        setState(() => _hataMesaji = adKontrol.sebep ?? 'Seçilen isim topluluk kurallarına aykırı.');
+        return;
+      }
     }
     if (!mail.contains('@') || !mail.contains('.')) {
       setState(() => _hataMesaji = 'Lütfen geçerli bir e-posta adresi girin.');
