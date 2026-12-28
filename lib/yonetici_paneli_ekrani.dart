@@ -131,14 +131,14 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
 
     final altSekmeList = <(Tab, Widget)>[
       if (_altYetkiler['uyeler'] != false)
-        (const Tab(icon: Icon(Icons.people_alt_rounded, size: 18), text: 'Üyeler'), _uyelerSekmesi(cs)),
+        (const Tab(icon: Icon(Icons.people_alt_rounded, size: 18), text: 'Üyeler'), _uyelerVeYetkilerSekmesi(cs, isDark)),
       if (_altYetkiler['forum'] != false)
-        (const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumSekmesi(cs)),
+        (const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumMesajlariSekmesi(cs, isDark)),
       if (_altYetkiler['sikayetler'] != false)
-        (const Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'), _sikayetSekmesi(cs)),
+        (const Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'), _sikayetlerSekmesi(cs, isDark)),
     ];
     if (altSekmeList.isEmpty) {
-      altSekmeList.add((const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumSekmesi(cs)));
+      altSekmeList.add((const Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'), _forumMesajlariSekmesi(cs, isDark)));
     }
 
     return DefaultTabController(

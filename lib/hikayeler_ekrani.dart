@@ -544,7 +544,8 @@ class _HikayelerEkraniState extends State<HikayelerEkrani> {
                     MaterialPageRoute(
                       builder: (_) => _HikayeDetayEkrani(
                         hikaye: haftanin,
-                        cocukModu: widget.cocukModu,
+                        tumHikayeler: _tumHikayeler,
+                        baslangicIndeks: _tumHikayeler.indexOf(haftanin).clamp(0, _tumHikayeler.length - 1),
                       ),
                     ),
                   ),

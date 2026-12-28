@@ -136,7 +136,7 @@ class ModerasyonServisi {
     'sikeyim', 'sikerim', 'sikiy', 'siktim', 'sikti', 'siktigim',
     'sikmis', 'sikmisim', 'sikerler', 'sikiyim', 'sikiyorum', 'siksen',
     'sikem', 'siktirgit', 'amcik', 'amina', 'amini', 'aminda', 'amindan',
-    'aminiza', 'amindan', 'amlar', 'orospu', 'oruspu', 'orospucocugu',
+    'aminiza', 'amlar', 'orospu', 'oruspu', 'orospucocugu',
     'orospular', 'kahpe', 'kaltak', 'surtuk', 'pezevenk', 'gavat',
     'ibne', 'pust', 'gotveren', 'gotune', 'gotun', 'gotunu', 'gotum',
     'gotu', 'got', 'gotlek', 'yarrak', 'yarak', 'yarram', 'yarrami',
