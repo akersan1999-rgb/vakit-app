@@ -554,6 +554,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final koyu = Theme.of(context).brightness == Brightness.dark;
     final user = FirebaseAuth.instance.currentUser;
     final eposta = (user != null && !user.isAnonymous) ? (user.email ?? '') : '';
     final yoneticiMi = _rol == 'bas_yonetici' ||

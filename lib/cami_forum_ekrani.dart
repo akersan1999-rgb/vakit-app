@@ -464,7 +464,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           });
           _bulutDinle();
           if (kullaniciTetikledi) {
-            _ustBildirimGoster('5 km çevrenizde ${adlar.length} cami bulundu.', basari: true);
+            _ustBildirimGoster('5 km çevrenizde ${adlar.length} cami bulundu.');
           }
         }
       } else if (kullaniciTetikledi && mounted) {
@@ -574,9 +574,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                 return;
               }
               final mod = ModerasyonServisi.kontrolEt(hamAd);
-              if (!mod.uygunMu) {
+              if (!mod.izinli) {
                 ScaffoldMessenger.of(dCtx).showSnackBar(
-                  SnackBar(content: Text(mod.uyariMesaji ?? 'Uygunsuz cami adı tespit edildi.')),
+                  SnackBar(content: Text(mod.sebep ?? 'Uygunsuz cami adı tespit edildi.')),
                 );
                 return;
               }
