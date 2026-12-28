@@ -627,45 +627,109 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
 
     }
 
-    if (_katilinanCamiler.length >= _maxCamiKatilim) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'En fazla 5 camiye başvurabilirsiniz. Yeni cami için önce mevcut bir camiden ayrılın.',
-          ),
-        ),
-      );
-      _katilinanCamileriYonetSheetAc();
-      return;
-    }
-    setState(() => _katilinanCamiler.add(camiAdi));
     final prefs = await SharedPreferences.getInstance();
+    if (!_ustYoneticiMi) {
+      final simdiMs = DateTime.now().millisecondsSinceEpoch;
+      // 1. Aynı camiden ayrıldıktan sonra 24 saat tekrar katılım kilidi
+      final ayrilmaKey = 'cami_ayrilma_${camiAdi.toLowerCase().hashCode}';
+      final sonAyrilma = prefs.getInt(ayrilmaKey) ?? 0;
+      if (sonAyrilma > 0 && (simdiMs - sonAyrilma) < const Duration(hours: 24).inMilliseconds) {
+        final kalanSaat = (24 - ((simdiMs - sonAyrilma) / 3600000)).ceil().clamp(1, 24);
+        _ustBildirimGoster(
+          'Gir-çık koruması: Ayrıldığınız "$camiAdi" topluluğuna $kalanSaat saat geçmeden tekrar katılamazsınız.',
+          hata: true,
+        );
+        return;
+      }
+      // 2. Herhangi bir camiden ayrıldıktan sonra 6 saat genel bekleme
+      final sonGenelAyrilma = prefs.getInt('cami_son_ayrilma_genel_v1') ?? 0;
+      if (sonGenelAyrilma > 0 && (simdiMs - sonGenelAyrilma) < const Duration(hours: 6).inMilliseconds) {
+        final kalanSaat = (6 - ((simdiMs - sonGenelAyrilma) / 3600000)).ceil().clamp(1, 6);
+        _ustBildirimGoster(
+          'Cami değişikliği koruması: Yeni bir camiye katılmak için $kalanSaat saat beklemelisiniz.',
+          hata: true,
+        );
+        return;
+      }
+      // 3. Haftalık en fazla 3 cami değişikliği + gir-çık spamı otomatik 24 saat ban
+      final haftaOnce = simdiMs - const Duration(days: 7).inMilliseconds;
+      final degisimler = (prefs.getStringList('cami_degisim_ts_v1') ?? [])
+          .map((e) => int.tryParse(e) ?? 0)
+          .where((t) => t > haftaOnce)
+          .toList();
+      if (degisimler.length >= 3) {
+        final gunOnce = simdiMs - const Duration(hours: 24).inMilliseconds;
+        final son24 = degisimler.where((t) => t > gunOnce).length;
+        if (son24 >= 4) {
+          await FirebaseCanliServisi.otomatikBanKaydet(
+            sureSaat: 24,
+            kaliciMi: false,
+            sebep: 'Sürekli cami gir-çık (spam) girişimi',
+            ihlalSayisi: son24 + 1,
+          );
+          _ustBildirimGoster(
+            'Sürekli cami değiştirme/gir-çık tespit edildi. Forum erişiminiz 24 saat kısıtlandı.',
+            hata: true,
+          );
+          return;
+        }
+        _ustBildirimGoster(
+          '7 gün içinde en fazla 3 kez cami değişikliği yapabilirsiniz. Farklı şehirdeyseniz yalnızca Duyurular sekmesini salt okunur izleyebilirsiniz.',
+          hata: true,
+        );
+        return;
+      }
+      if (_katilinanCamiler.length >= _maxCamiKatilim) {
+        if (!mounted) return;
+        _ustBildirimGoster(
+          'En fazla 5 camiye katılabilirsiniz. Yeni cami için önce mevcut bir camiden ayrılın (6 saat bekleme uygulanır).',
+          hata: true,
+        );
+        _katilinanCamileriYonetSheetAc();
+        return;
+      }
+      degisimler.add(simdiMs);
+      await prefs.setStringList('cami_degisim_ts_v1', degisimler.map((e) => '$e').toList());
+    }
+
+    setState(() {
+      _katilinanCamiler.add(camiAdi);
+      _seciliCami = camiAdi;
+    });
     await prefs.setStringList(_katilinanlarKey, _katilinanCamiler);
     await FirebaseCanliServisi.kullaniciCamileriKaydet(_katilinanCamiler);
     _bulutDinle();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _uyeKabulEdildi
-                ? '$camiAdi topluluğuna katıldınız (${_katilinanCamiler.length}/$_maxCamiKatilim).'
-                : '$camiAdi için üyelik başvurunuz alındı (${_katilinanCamiler.length}/$_maxCamiKatilim). Yönetici onayından sonra kanallar açılacaktır.',
-          ),
-        ),
+      _ustBildirimGoster(
+        _uyeKabulEdildi || _ustYoneticiMi
+            ? '$camiAdi topluluğuna katıldınız (${_katilinanCamiler.length}/$_maxCamiKatilim).'
+            : '$camiAdi için üyelik başvurunuz alındı (${_katilinanCamiler.length}/$_maxCamiKatilim). Yönetici onayından sonra kanallar açılacaktır.',
       );
     }
   }
 
   Future<void> _camidenAyril(String camiAdi) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!_ustYoneticiMi) {
+      final simdiMs = DateTime.now().millisecondsSinceEpoch;
+      await prefs.setInt('cami_ayrilma_${camiAdi.toLowerCase().hashCode}', simdiMs);
+      await prefs.setInt('cami_son_ayrilma_genel_v1', simdiMs);
+      final degisimler = (prefs.getStringList('cami_degisim_ts_v1') ?? []);
+      degisimler.add('$simdiMs');
+      await prefs.setStringList('cami_degisim_ts_v1', degisimler);
+    }
     setState(() {
       _katilinanCamiler.remove(camiAdi);
       if (_seciliCami == camiAdi) _mesajlar = [];
     });
-    final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_katilinanlarKey, _katilinanCamiler);
     await FirebaseCanliServisi.kullaniciCamileriKaydet(_katilinanCamiler);
     _bulutDinle();
+    if (mounted && !_ustYoneticiMi) {
+      _ustBildirimGoster(
+        '$camiAdi topluluğundan ayrıldınız. Yeni camiye katılmak için 6 saat bekleme süresi uygulanır.',
+      );
+    }
   }
 
   void _katilinanCamileriYonetSheetAc() {
@@ -1480,15 +1544,28 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
 
     if (_duyuruKilitli) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF0E4D3B),
-            content: Text('Duyurular kanalına yalnızca yöneticiler mesaj yazabilir.'),
-          ),
-        );
-      }
+      _ustBildirimGoster(
+        'Duyurular kanalına yalnızca yetkilendirilmiş yöneticiler duyuru paylaşabilir.',
+        hata: true,
+      );
       return;
+    }
+
+    // Duyurular kanalı resmi format kuralı (selam/sohbet mesajı engeli)
+    if (_seciliKanal == 'Duyurular') {
+      final sade = txt.toLowerCase().replaceAll(RegExp(r'[^a-zçğıöşü\s]'), '').trim();
+      const yasakliSohbet = {
+        'selam', 'selamlar', 'slm', 'sa', 's a', 'as', 'a s', 'merhaba', 'mrb',
+        'gunaydin', 'günaydın', 'iyi aksamlar', 'iyi akşamlar', 'iyi geceler',
+        'naber', 'nasilsin', 'nasılsın', 'test', 'deneme', 'hey', 'alo',
+      };
+      if (yasakliSohbet.contains(sade) || txt.length < 25) {
+        _ustBildirimGoster(
+          'Duyurular kanalı sohbet değil, resmi cami duyuruları içindir. Lütfen en az 25 karakterli bilgilendirici bir duyuru metni yazın.',
+          hata: true,
+        );
+        return;
+      }
     }
 
     // 2. Yasaklama (ban) kontrolü

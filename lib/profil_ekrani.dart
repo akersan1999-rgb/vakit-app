@@ -661,6 +661,38 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             ),
             const SizedBox(height: 14),
           ],
+          // Gizlilik & İsteğe Bağlı Üyelik Bilgilendirme Kartı
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              color: koyu ? const Color(0xFF0E241E) : const Color(0xFFF3EFE4),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: HuzurTema.altin.withValues(alpha: koyu ? 0.32 : 0.42),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(Icons.privacy_tip_rounded, size: 18, color: Color(0xFFE5C158)),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Üyelik yalnızca Cami Forumu ve isteğe bağlı bulut yedeği içindir. Vakitler, Kur\'an, Dualar, Kıble ve Kaza araçlarını hiç hesap açmadan ve veri paylaşmadan kullanabilirsiniz.',
+                    style: TextStyle(
+                      fontSize: 11.8,
+                      height: 1.38,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           // Üst Profil Başlık Kartı (Obsidyen-Altın Estetik Cam Tasarım)
           Container(
             clipBehavior: Clip.antiAlias,

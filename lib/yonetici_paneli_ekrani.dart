@@ -796,35 +796,85 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                       decoration: engelli ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (yol.isNotEmpty)
-                        TextButton.icon(
-                          onPressed: () =>
-                              FirebaseCanliServisi.mesajDurumGuncelle(
-                            yol,
-                            engelli ? 'yayinda' : 'engellendi',
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (_) {
+                      final mRol = (m['rol'] ?? '').toString().toLowerCase();
+                      final mEposta = (m['yazarEposta'] ?? m['eposta'] ?? '').toString().trim().toLowerCase();
+                      final ustYoneticiMesaji = mRol.contains('üst yönetici') ||
+                          mRol.contains('ust yonetici') ||
+                          mRol.contains('baş yönetici') ||
+                          mRol.contains('bas_yonetici') ||
+                          FirebaseCanliServisi.kurucuMu(mEposta);
+                      final benUstYoneticiyim = _benimRol == 'bas_yonetici';
+                      final mudahaleYetkisiVar = benUstYoneticiyim || !ustYoneticiMesaji;
+
+                      if (!mudahaleYetkisiVar) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD4A024).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFD4A024).withValues(alpha: 0.35),
+                            ),
                           ),
-                          icon: Icon(
-                            engelli
-                                ? Icons.visibility_rounded
-                                : Icons.visibility_off_rounded,
-                            size: 17,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.shield_rounded, size: 13.5, color: Color(0xFFE5C158)),
+                              SizedBox(width: 5),
+                              Text(
+                                'Üst Yönetici Paylaşımı • Korunuyor',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFE5C158),
+                                ),
+                              ),
+                            ],
                           ),
-                          label: Text(engelli ? 'Yayına Al' : 'Gizle'),
-                        ),
-                      const Spacer(),
-                      if (yol.isNotEmpty)
-                        IconButton(
-                          tooltip: 'Kalıcı Sil',
-                          onPressed: () => FirebaseCanliServisi.mesajSil(yol),
-                          icon: Icon(
-                            Icons.delete_outline_rounded,
-                            color: cs.error,
-                          ),
-                        ),
-                    ],
+                        );
+                      }
+
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (yol.isNotEmpty)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                              onPressed: () => FirebaseCanliServisi.mesajDurumGuncelle(
+                                yol,
+                                engelli ? 'yayinda' : 'engellendi',
+                              ),
+                              icon: Icon(
+                                engelli
+                                    ? Icons.visibility_rounded
+                                    : Icons.visibility_off_rounded,
+                                size: 15,
+                              ),
+                              label: Text(engelli ? 'Yayına Al' : 'Gizle'),
+                            ),
+                          const SizedBox(width: 4),
+                          if (yol.isNotEmpty)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: cs.error,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                              onPressed: () => FirebaseCanliServisi.mesajSil(yol),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                              label: const Text('Sil'),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
