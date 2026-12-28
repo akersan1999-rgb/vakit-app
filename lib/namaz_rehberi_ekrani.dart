@@ -162,7 +162,7 @@ class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
       hukum: 'FARZ',
       farzMi: true,
       aciklama:
-          'Alın saç bitiminden çene altına ve bir kulak yumuşağından diğer kulak yumuşağına kadar yüzün tamamı kuru yer kalmayacak şekilde üç defa yıkanır.',
+          'Alın saç bitiminden çene altına ve bir kulak yumuşağından diğer kulak yumuşağına kadar yüzün tamamı kuru yer kalmayacak şekilde yıkanır (en az 1 defa yıkamak farz, 3 defa yıkamak sünnettir).',
       gorselYol: 'assets/rehber/abdest_5.jpg',
     ),
     _AbdestAdim(
@@ -171,7 +171,7 @@ class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
       hukum: 'FARZ',
       farzMi: true,
       aciklama:
-          'Önce sağ kol, ardından sol kol parmak uçlarından dirsekler de dâhil olmak üzere kuru yer kalmadan üçer defa yıkanır.',
+          'Önce sağ kol, ardından sol kol parmak uçlarından dirsekler de dâhil olmak üzere kuru yer kalmadan yıkanır (en az 1 defa yıkamak farz, 3 defa yıkamak sünnettir).',
       gorselYol: 'assets/rehber/abdest_6.jpg',
     ),
     _AbdestAdim(
@@ -198,7 +198,7 @@ class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
       hukum: 'FARZ',
       farzMi: true,
       aciklama:
-          'Önce sağ, sonra sol ayak parmak uçlarından başlanarak topuklar (aşık kemikleri) de dâhil olmak üzere üçer defa yıkanır; parmak araları sol elin serçe parmağıyla hilallenir.',
+          'Önce sağ, sonra sol ayak parmak uçlarından başlanarak topuklar (aşık kemikleri) de dâhil olmak üzere yıkanır (en az 1 defa yıkamak farz, 3 defa yıkamak sünnettir); parmak araları sol elin serçe parmağıyla hilallenir.',
       gorselYol: 'assets/rehber/abdest_9.jpg',
     ),
     _AbdestAdim(
@@ -797,19 +797,20 @@ class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
                 }),
                 const SizedBox(height: 6),
                 _BilgiKutusu(
-                  baslik: 'Gusül (Boy) Abdestinin 3 Farzı',
+                  baslik: 'Gusül (Boy) Abdestinin 3 Farzı ve Sünnet Miktarı',
                   maddeler: const [
-                    '1. Ağza su verip iyice çalkalamak (Mazmaza).',
-                    '2. Burna genze kadar su çekip temizlemek (İstinşak).',
-                    '3. İğne ucu kadar kuru yer kalmayacak şekilde bütün bedeni yıkamak.',
+                    '1. Ağza su verip iyice çalkalamak (Mazmaza): Farz olan en az 1 defa (oruçlu değilken boğaza kadar gargara ile), sünnet olan 3 defadır.',
+                    '2. Burna genze kadar su çekip temizlemek (İstinşak): Farz olan en az 1 defa (oruçlu değilken genzi yakacak kadar), sünnet olan 3 defadır.',
+                    '3. Bütün bedeni yıkamak: İğne ucu kadar kuru yer kalmayacak şekilde tüm bedeni en az 1 defa yıkamak farz; önce başa, sonra sağ omuza, sonra sol omuza üçer defa su dökmek sünnettir.',
+                    'Sünnete Uygun Alınışı: Besmele çekip niyet edilir, eller ve avret yerleri yıkanır, ardından namaz abdesti gibi abdest alınır (su birikiyorsa ayaklar en son yıkanır) ve bütün beden yıkanır.',
                   ],
                 ),
                 const SizedBox(height: 10),
                 _BilgiKutusu(
                   baslik: 'Teyemmümün 2 Farzı (Su Bulunamadığında)',
                   maddeler: const [
-                    '1. Teyemmüm etmeye niyet etmek.',
-                    '2. Elleri temiz toprağa (veya toprak cinsinden yüzeye) iki kez vurup ilkinde yüzü, ikincisinde sağ ve sol kolu dirseklerle beraber meshetmek.',
+                    '1. Teyemmüm etmeye kalben niyet etmek.',
+                    '2. Elleri temiz toprağa (veya toprak cinsinden yüzeye) iki kez vurup ilkinde yüzü bir defa, ikincisinde sağ ve sol kolu dirseklerle beraber birer defa meshetmek.',
                   ],
                 ),
               ],

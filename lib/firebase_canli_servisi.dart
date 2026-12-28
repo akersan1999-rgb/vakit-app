@@ -31,6 +31,9 @@ class FirebaseCanliServisi {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+      try {
+        await FirebaseAuth.instance.setLanguageCode('tr');
+      } catch (_) {}
       if (FirebaseAuth.instance.currentUser == null) {
         await FirebaseAuth.instance.signInAnonymously();
       }
@@ -922,11 +925,21 @@ class FirebaseCanliServisi {
   }
 
   /// Kullanıcının Firestore profilini ve Firebase Auth hesabını kalıcı olarak siler.
-  static Future<String?> hesabiKaliciSil() async {
+  /// Şifre verilirse yeniden kimlik doğrulaması (reauthenticate) yaparak "oturumu kapat" hatasını önler.
+  static Future<String?> hesabiKaliciSil({String? sifre}) async {
     try {
       if (!hazir) await baslat();
       final u = FirebaseAuth.instance.currentUser;
       if (u == null || u.isAnonymous) return 'Aktif bir üyelik hesabı bulunamadı.';
+      final email = (u.email ?? '').trim();
+      final parola = (sifre ?? '').trim();
+      if (email.isNotEmpty && parola.isNotEmpty) {
+        final cred = EmailAuthProvider.credential(
+          email: email,
+          password: parola,
+        );
+        await u.reauthenticateWithCredential(cred);
+      }
       try {
         await FirebaseFirestore.instance
             .collection('kullanicilar')
@@ -936,8 +949,11 @@ class FirebaseCanliServisi {
       await u.delete();
       return null; // null = başarıyla silindi
     } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        return 'Girdiğiniz şifre hatalı. Lütfen mevcut şifrenizi doğru girin.';
+      }
       if (e.code == 'requires-recent-login') {
-        return 'Güvenlik gereği hesabı silmeden önce oturumu kapatıp yeniden giriş yapmanız gerekiyor.';
+        return 'Güvenlik doğrulaması için lütfen mevcut şifrenizi girerek tekrar deneyin.';
       }
       return turkceHata(e);
     } catch (e) {

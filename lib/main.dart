@@ -750,6 +750,43 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     return '$saat:$dakika:$saniye';
   }
 
+  Widget _menuGrupBasligi(BuildContext context, IconData ikon, String baslik, String altBilgi) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 7, left: 2, right: 2),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5C158).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(ikon, size: 15, color: const Color(0xFFE5C158)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            baslik,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.1,
+                ),
+          ),
+          const Spacer(),
+          Text(
+            altBilgi,
+            style: TextStyle(
+              fontSize: 11,
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _menuKaresi({
     required BuildContext context,
     required IconData ikon,
@@ -761,37 +798,54 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final koyu = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: vurgulu
-          ? (koyu ? const Color(0xFF133329) : const Color(0xFFFDF8EA))
-          : cs.surfaceContainerHighest.withValues(alpha: koyu ? 0.65 : 0.7),
-      borderRadius: BorderRadius.circular(16),
+          ? (koyu ? const Color(0xFF122C24) : const Color(0xFFFDF8EA))
+          : (koyu ? const Color(0xFF131D20) : Colors.white),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: vurgulu
-                  ? const Color(0xFFE5C158).withValues(alpha: 0.45)
-                  : cs.outlineVariant.withValues(alpha: 0.35),
+                  ? const Color(0xFFE5C158).withValues(alpha: 0.5)
+                  : cs.outlineVariant.withValues(alpha: koyu ? 0.28 : 0.45),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: koyu ? 0.16 : 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: vurgulu
-                      ? const Color(0xFFE5C158).withValues(alpha: 0.16)
-                      : cs.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: vurgulu
+                        ? [
+                            const Color(0xFFE5C158).withValues(alpha: 0.24),
+                            const Color(0xFFD4A024).withValues(alpha: 0.10),
+                          ]
+                        : [
+                            cs.primary.withValues(alpha: 0.16),
+                            cs.primary.withValues(alpha: 0.06),
+                          ],
+                  ),
                 ),
                 child: Icon(
                   ikon,
-                  size: 19,
+                  size: 20,
                   color: vurgulu ? const Color(0xFFE5C158) : cs.primary,
                 ),
               ),
@@ -953,50 +1007,52 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               } else {
                 heroGorsel = 'assets/hero_cami_gece.jpg';
               }
-              return Container(
-                clipBehavior: Clip.antiAlias,
+              return DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(26),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: aktifTema.gradient,
-                  ),
-                  image: DecorationImage(
-                    image: AssetImage(heroGorsel),
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFFE5C158).withValues(alpha: 0.55),
-                    width: 1.35,
-                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
+                      color: Colors.black.withValues(alpha: 0.36),
+                      blurRadius: 20,
+                      offset: const Offset(0, 9),
                     ),
                   ],
                 ),
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xA6031410),
-                        Color(0x78062019),
-                        Color(0xD403110D),
-                      ],
-                    ),
-                  ),
-                  child: CustomPaint(
-                    painter: OzelGunHeroPainter(
-                      tip: aktifTema.tip,
-                      vurgu: aktifTema.vurgu,
-                    ),
-                    child: Padding(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          heroGorsel,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                        ),
+                      ),
+                      const Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0x9E031410),
+                                Color(0x70062019),
+                                Color(0xD403110D),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: OzelGunHeroPainter(
+                            tip: aktifTema.tip,
+                            vurgu: aktifTema.vurgu,
+                          ),
+                        ),
+                      ),
+                      Padding(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
                       child: Column(
                         children: [
@@ -1186,9 +1242,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                         ],
                       ),
                     ),
-                  ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(
+                              color: const Color(0xFFE5C158).withValues(alpha: 0.48),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              );
+              ),
+            );
             },
           ),
           if (ozelGun != null) ...[
@@ -1467,7 +1537,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
           ),
           const SizedBox(height: 14),
-          // Modern 4 Sütunlu Kompakt Menü Izgarası (3 Satır x 4 = 12 Dengeli Kısayol)
+          // 1. GRUP: İbadet & Vakitler
+          _menuGrupBasligi(context, Icons.mosque_rounded, 'İbadet & Vakitler', 'Günlük pratik'),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1517,7 +1588,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
-                ikon: Icons.calendar_today_rounded,
+                ikon: Icons.calendar_month_rounded,
                 baslik: 'İmsakiye',
                 onTap: () => Navigator.push(
                   context,
@@ -1530,10 +1601,23 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
+            ],
+          ),
+
+          // 2. GRUP: İlim & Rehber
+          _menuGrupBasligi(context, Icons.menu_book_rounded, 'İlim & Rehber', 'Temel bilgiler'),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.28,
+            children: [
               _menuKaresi(
                 context: context,
                 ikon: Icons.menu_book_rounded,
-                baslik: 'Namaz',
+                baslik: 'Namaz Rehberi',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const NamazRehberiEkrani()),
@@ -1550,6 +1634,15 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
+                ikon: Icons.graphic_eq_rounded,
+                baslik: 'Tecvid',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TecvidRehberiEkrani()),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
                 ikon: Icons.calculate_rounded,
                 baslik: 'Zekât',
                 onTap: () => Navigator.push(
@@ -1559,16 +1652,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
-                ikon: Icons.pause_circle_rounded,
-                baslik: 'Tecvid',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TecvidRehberiEkrani()),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.format_list_numbered_rounded,
+                ikon: Icons.stars_rounded,
                 baslik: 'Esmaül Hüsna',
                 onTap: () => Navigator.push(
                   context,
@@ -1579,7 +1663,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
-                ikon: Icons.event_rounded,
+                ikon: Icons.event_available_rounded,
                 baslik: 'Dini Günler',
                 onTap: () => Navigator.push(
                   context,
@@ -1588,10 +1672,24 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
+            ],
+          ),
+
+          // 3. GRUP: Maneviyat, Kıssa & Dua
+          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat, Kıssa & Dua', 'Dinle ve oku'),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.28,
+            children: [
               _menuKaresi(
                 context: context,
-                ikon: Icons.auto_stories_rounded,
+                ikon: Icons.headphones_rounded,
                 baslik: cocukModuNotifier.value ? 'Hikayeler' : 'Kıssalar',
+                vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -1603,7 +1701,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
-                ikon: Icons.menu_book_rounded,
+                ikon: Icons.history_edu_rounded,
                 baslik: 'Peygamberler',
                 onTap: () => Navigator.push(
                   context,
@@ -1625,6 +1723,34 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.volunteer_activism_rounded,
+                baslik: 'Mevlid Duası',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MevlidEkrani(
+                      baslangicSekme: 1,
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.record_voice_over_rounded,
+                baslik: 'Hutbe & Dua',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MevlidEkrani(
+                      baslangicSekme: cocukModuNotifier.value ? 1 : 3,
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
+                ),
+              ),
               if (!cocukModuNotifier.value)
                 _menuKaresi(
                   context: context,
@@ -1640,34 +1766,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     ),
                   ),
                 ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.record_voice_over_rounded,
-                baslik: 'Hutbe & Dua',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MevlidEkrani(
-                      baslangicSekme: cocukModuNotifier.value ? 1 : 3,
-                      cocukModu: cocukModuNotifier.value,
-                    ),
-                  ),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.volunteer_activism_rounded,
-                baslik: 'Mevlid Duası',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MevlidEkrani(
-                      baslangicSekme: 1,
-                      cocukModu: cocukModuNotifier.value,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 14),

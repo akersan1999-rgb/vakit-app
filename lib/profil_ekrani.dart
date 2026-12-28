@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -659,10 +660,30 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             ),
             const SizedBox(height: 14),
           ],
-          // Üst Profil Başlık Kartı (Kapak Görseli + Özelleştirilebilir Profil Fotoğrafı)
-          HuzurKart(
-            vurgulu: true,
-            padding: EdgeInsets.zero,
+          // Üst Profil Başlık Kartı (Obsidyen-Altın Estetik Cam Tasarım)
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: koyu
+                    ? const [Color(0xFF10181B), Color(0xFF0A1114)]
+                    : const [Color(0xFFFFFFFF), Color(0xFFF7F4EC)],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: HuzurTema.altin.withValues(alpha: koyu ? 0.36 : 0.44),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: koyu ? 0.32 : 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
             child: Column(
               children: [
                 Stack(
@@ -670,9 +691,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   alignment: Alignment.bottomCenter,
                   children: [
                     ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(23)),
                       child: SizedBox(
-                        height: 108,
+                        height: 126,
                         width: double.infinity,
                         child: Stack(
                           fit: StackFit.expand,
@@ -885,10 +906,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       ),
                       label: Text(
                         _rol == 'bas_yonetici'
-                            ? 'Baş Yönetici'
+                            ? 'Üst Yönetici'
                             : (_rol == 'yonetici'
-                                ? 'Yetkili Alt Yönetici'
-                                : (_yazmaIzni ? 'Onaylı Üye' : 'Cemaat Üyesi')),
+                                ? 'Alt Yönetici'
+                                : (_yazmaIzni ? 'Onaylı Üye' : 'Üye')),
                       ),
                     ),
                   ],
@@ -942,7 +963,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                 ),
                 title: Text(
                   _rol == 'bas_yonetici'
-                      ? 'Baş Yönetici Paneli'
+                      ? 'Üst Yönetici Paneli'
                       : 'Yetkili Yönetici Paneli',
                   style: const TextStyle(
                     color: Colors.white,
@@ -1206,7 +1227,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                   title: const Text('Cami Forumu Üyelik Onayı'),
                   subtitle: Text(
                     _rol == 'bas_yonetici'
-                        ? 'Baş Yönetici (Tam Yetkili)'
+                        ? 'Üst Yönetici (Tam Yetkili)'
                         : _rol == 'yonetici'
                             ? 'Alt Yönetici (Forum Yetkilisi)'
                             : _yazmaIzni
@@ -1438,38 +1459,93 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB91C1C),
-                            foregroundColor: Colors.white,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                            side: BorderSide(
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.55),
+                            ),
+                            backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
                           ),
                           onPressed: () async {
-                            final onay = await showDialog<bool>(
+                            final aktifKullanici = FirebaseAuth.instance.currentUser;
+                            final sifreGerekli = aktifKullanici != null &&
+                                !aktifKullanici.isAnonymous &&
+                                (aktifKullanici.email ?? '').isNotEmpty;
+                            final sifreCtrl = TextEditingController();
+                            final sonuc = await showDialog<String?>(
                               context: context,
                               builder: (dCtx) => AlertDialog(
-                                title: const Text('Hesabı Kalıcı Sil'),
-                                content: const Text(
-                                  'Üyelik hesabınız, bulut yedeğiniz ve tüm profil kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?',
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(22),
+                                ),
+                                title: const Row(
+                                  children: [
+                                    Icon(Icons.person_remove_rounded, color: Color(0xFFEF4444)),
+                                    SizedBox(width: 8),
+                                    Text('Hesabı Kalıcı Sil'),
+                                  ],
+                                ),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Üyelik hesabınız, bulut yedeğiniz ve tüm profil kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+                                      style: TextStyle(fontSize: 13.5, height: 1.45),
+                                    ),
+                                    if (sifreGerekli) ...[
+                                      const SizedBox(height: 14),
+                                      TextField(
+                                        controller: sifreCtrl,
+                                        obscureText: true,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Güvenlik için mevcut şifreniz',
+                                          prefixIcon: Icon(Icons.lock_outline_rounded, size: 18),
+                                          border: OutlineInputBorder(),
+                                          isDense: true,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 actions: [
                                   TextButton(
-                                    onPressed: () => Navigator.pop(dCtx, false),
+                                    onPressed: () => Navigator.pop(dCtx, null),
                                     child: const Text('Vazgeç'),
                                   ),
-                                  FilledButton(
+                                  FilledButton.icon(
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFFB91C1C),
+                                      backgroundColor: const Color(0xFFDC2626),
+                                      foregroundColor: Colors.white,
                                     ),
-                                    onPressed: () => Navigator.pop(dCtx, true),
-                                    child: const Text('Evet, Hesabı Sil'),
+                                    onPressed: () {
+                                      if (sifreGerekli && sifreCtrl.text.trim().isEmpty) {
+                                        ScaffoldMessenger.of(dCtx).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Lütfen mevcut şifrenizi girin.'),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      Navigator.pop(dCtx, sifreGerekli ? sifreCtrl.text.trim() : '__OK__');
+                                    },
+                                    icon: const Icon(Icons.verified_user_outlined, size: 16),
+                                    label: const Text('Doğrula ve Sil'),
                                   ),
                                 ],
                               ),
                             );
-                            if (onay != true) return;
+                            sifreCtrl.dispose();
+                            if (sonuc == null) return;
                             final eskiUid = FirebaseAuth.instance.currentUser?.uid;
-                            final hata =
-                                await FirebaseCanliServisi.hesabiKaliciSil();
+                            final hata = await FirebaseCanliServisi.hesabiKaliciSil(
+                              sifre: sonuc == '__OK__' ? null : sonuc,
+                            );
                             if (hata == null) {
                               await FirebaseCanliServisi.yerelHesapOnbelleginiTemizle(
                                 eskiUid: eskiUid,
@@ -1490,7 +1566,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                               );
                             }
                           },
-                          icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                          icon: const Icon(Icons.person_remove_rounded, size: 18),
                           label: const Text('Hesabı Sil'),
                         ),
                       ),
@@ -1726,7 +1802,8 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
           email: mail,
           password: sifre,
         );
-        await cred.user?.sendEmailVerification();
+        await FirebaseAuth.instance.setLanguageCode('tr');
+      await cred.user?.sendEmailVerification();
         await FirebaseCanliServisi.kullaniciProfiliKaydet(
           kullaniciAdi: ad,
           cinsiyet: 'belirtilmedi',
@@ -1788,7 +1865,18 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
     try {
       await FirebaseAuth.instance.currentUser?.reload();
       final u = FirebaseAuth.instance.currentUser;
+      if (u != null) {
+        try {
+          await u.getIdToken(true);
+        } catch (_) {}
+      }
       if (u != null && u.emailVerified) {
+        try {
+          await FirebaseFirestore.instance
+              .collection('kullanicilar')
+              .doc(u.uid)
+              .set({'epostaDogrulandi': true}, SetOptions(merge: true));
+        } catch (_) {}
         await FirebaseCanliServisi.bulutVerileriniGeriYukle();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1812,7 +1900,7 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
   }
 
   Future<void> _sifremiUnuttum() async {
-    final mail = _epostaCtrl.text.trim();
+    final mail = _epostaCtrl.text.trim().toLowerCase();
     if (!mail.contains('@') || !mail.contains('.')) {
       setState(() => _hataMesaji = 'Şifre sıfırlama bağlantısı için önce e-posta adresinizi yazın.');
       return;
@@ -1822,11 +1910,12 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
       _hataMesaji = null;
     });
     try {
+      await FirebaseAuth.instance.setLanguageCode('tr');
       await FirebaseAuth.instance.sendPasswordResetEmail(email: mail);
       if (mounted) {
         setState(() {
           _bilgiMesaji =
-              'Şifre sıfırlama bağlantısı $mail adresine gönderildi. Gelen kutunuzu kontrol edin.';
+              'Türkçe şifre sıfırlama bağlantısı $mail adresine gönderildi. Gelen kutunuzda görünmezse Gereksiz (Spam) klasörünü de kontrol edin.';
         });
       }
     } catch (e) {

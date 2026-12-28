@@ -325,13 +325,18 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     });
   }
 
-  Future<void> _gpsCamileriYukle() async {
+  bool get _ustYoneticiMi {
+    final u = FirebaseAuth.instance.currentUser;
+    return (u != null && FirebaseCanliServisi.kurucuMu(u.email)) ||
+        _kullaniciRol == 'bas_yonetici';
+  }
+
+  Future<void> _gpsCamileriYukle({bool kullaniciTetikledi = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final onbellek = prefs.getStringList('gps_camiler_v1') ?? [];
     if (onbellek.isNotEmpty && mounted) {
       setState(() {
         _gpsCamiler = onbellek;
-        // Rastgele cami otomatik seçilmez; kullanıcı GPS listesinden kendi seçip doğrulamalıdır.
         if (_katilinanCamiler.isNotEmpty && !_katilinanCamiler.contains(_seciliCami)) {
           _seciliCami = _katilinanCamiler.first;
         }
@@ -340,52 +345,262 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     }
     try {
       if (mounted) setState(() => _gpsCamilerYukleniyor = true);
-      final perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) {
-        if (mounted) setState(() => _gpsCamilerYukleniyor = false);
+      final servisAcik = await Geolocator.isLocationServiceEnabled();
+      if (!servisAcik) {
+        if (kullaniciTetikledi && mounted) {
+          _ustBildirimGoster(
+            'Telefonunuzun Konum (GPS) servisi kapalı. Lütfen konumu açıp tekrar deneyin.',
+            hata: true,
+          );
+        }
         return;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 8),
-        ),
-      );
-      final query =
-          '[out:json][timeout:10];(node["amenity"="place_of_worship"]["religion"="muslim"](around:4000,${pos.latitude},${pos.longitude});way["amenity"="place_of_worship"]["religion"="muslim"](around:4000,${pos.latitude},${pos.longitude}););out center 40;';
-      final res = await http
-          .post(
-            Uri.parse('https://overpass-api.de/api/interpreter'),
-            body: {'data': query},
-          )
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final els = (data['elements'] as List? ?? []);
-        final adlar = <String>[];
-        for (final el in els) {
-          final tags = (el['tags'] as Map?) ?? {};
-          final ad = (tags['name'] ?? '').toString().trim();
-          if (ad.isNotEmpty && !adlar.contains(ad)) adlar.add(ad);
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied) {
+        if (kullaniciTetikledi && mounted) {
+          _ustBildirimGoster(
+            'Yakındaki 5 km camileri taramak için konum izni gereklidir.',
+            hata: true,
+          );
         }
-        if (adlar.isNotEmpty) {
-          await prefs.setStringList('gps_camiler_v1', adlar);
-          if (mounted) {
-            setState(() {
-              _gpsCamiler = adlar;
-              if (_katilinanCamiler.isNotEmpty && !_katilinanCamiler.contains(_seciliCami)) {
-                _seciliCami = _katilinanCamiler.first;
-              }
-            });
-            _bulutDinle();
+        return;
+      }
+      if (perm == LocationPermission.deniedForever) {
+        if (kullaniciTetikledi && mounted) {
+          _ustBildirimGoster(
+            'Konum izni kalıcı olarak reddedilmiş. Uygulama Ayarları üzerinden konum iznini açın.',
+            hata: true,
+          );
+          await Geolocator.openAppSettings();
+        }
+        return;
+      }
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+      } catch (_) {
+        pos = await Geolocator.getLastKnownPosition();
+      }
+      if (pos == null) {
+        if (kullaniciTetikledi && mounted) {
+          _ustBildirimGoster(
+            'GPS konumu alınamadı. Açık alanda tekrar deneyin veya cami adını manuel ekleyin.',
+            hata: true,
+          );
+        }
+        return;
+      }
+
+      final query =
+          '[out:json][timeout:12];(node["amenity"="place_of_worship"]["religion"="muslim"](around:5000,${pos.latitude},${pos.longitude});way["amenity"="place_of_worship"]["religion"="muslim"](around:5000,${pos.latitude},${pos.longitude}););out center 50;';
+      final adlar = <String>[];
+      const ucler = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+      ];
+      for (final endpoint in ucler) {
+        try {
+          final res = await http
+              .post(
+                Uri.parse(endpoint),
+                headers: const {
+                  'User-Agent': 'HuzurVakti/10.14 (aspardeveloper@gmail.com)',
+                  'Accept': 'application/json',
+                },
+                body: {'data': query},
+              )
+              .timeout(const Duration(seconds: 12));
+          if (res.statusCode == 200) {
+            final data = jsonDecode(res.body) as Map<String, dynamic>;
+            final els = (data['elements'] as List? ?? []);
+            for (final el in els) {
+              final tags = (el['tags'] as Map?) ?? {};
+              final ad = (tags['name'] ?? '').toString().trim();
+              if (ad.isNotEmpty && !adlar.contains(ad)) adlar.add(ad);
+            }
+            if (adlar.isNotEmpty) break;
+          }
+        } catch (_) {}
+      }
+
+      if (adlar.isEmpty) {
+        try {
+          final nomRes = await http
+              .get(
+                Uri.parse(
+                  'https://nominatim.openstreetmap.org/search?format=json&q=cami&limit=25&bounded=1&viewbox=${pos.longitude - 0.05},${pos.latitude + 0.05},${pos.longitude + 0.05},${pos.latitude - 0.05}',
+                ),
+                headers: const {
+                  'User-Agent': 'HuzurVakti/10.14 (aspardeveloper@gmail.com)',
+                },
+              )
+              .timeout(const Duration(seconds: 10));
+          if (nomRes.statusCode == 200) {
+            final liste = jsonDecode(nomRes.body) as List? ?? [];
+            for (final item in liste) {
+              final raw = (item['display_name'] ?? '').toString().split(',').first.trim();
+              if (raw.isNotEmpty && !adlar.contains(raw)) adlar.add(raw);
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (adlar.isNotEmpty) {
+        await prefs.setStringList('gps_camiler_v1', adlar);
+        if (mounted) {
+          setState(() {
+            _gpsCamiler = adlar;
+            if (_katilinanCamiler.isNotEmpty && !_katilinanCamiler.contains(_seciliCami)) {
+              _seciliCami = _katilinanCamiler.first;
+            }
+          });
+          _bulutDinle();
+          if (kullaniciTetikledi) {
+            _ustBildirimGoster('5 km çevrenizde ${adlar.length} cami bulundu.', basari: true);
           }
         }
+      } else if (kullaniciTetikledi && mounted) {
+        _ustBildirimGoster(
+          '5 km çevrede haritada kayıtlı cami dönmedi. "+ Cami Ekle" ile caminizi ekleyebilirsiniz.',
+          hata: true,
+        );
       }
     } catch (_) {
+      if (kullaniciTetikledi && mounted) {
+        _ustBildirimGoster(
+          'Cami taraması sırasında bağlantı hatası oluştu. "+ Cami Ekle" ile devam edebilirsiniz.',
+          hata: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _gpsCamilerYukleniyor = false);
     }
+  }
+
+  Future<void> _manuelCamiEkleDialog() async {
+    final u = FirebaseAuth.instance.currentUser;
+    final ustYonetici = _ustYoneticiMi;
+    if (!ustYonetici && (u == null || u.isAnonymous || !u.emailVerified)) {
+      _ustBildirimGoster(
+        'Cami eklemek için önce e-posta hesabınızla giriş yapıp doğrulayın.',
+        hata: true,
+      );
+      _uyelikDogrulamaSheetAc();
+      return;
+    }
+    if (!ustYonetici && _katilinanCamiler.length >= 5) {
+      _ustBildirimGoster(
+        'En fazla 5 camiye katılabilirsiniz. Yeni cami eklemek için birinden ayrılın.',
+        hata: true,
+      );
+      return;
+    }
+
+    final adCtrl = TextEditingController();
+    final ilceCtrl = TextEditingController();
+    final sonuc = await showDialog<String?>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            Icon(
+              ustYonetici ? Icons.admin_panel_settings_rounded : Icons.mosque_rounded,
+              color: const Color(0xFFE5C158),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                ustYonetici ? 'Cami Ekle / Aç (Üst Yönetici)' : 'Cami Ekle (5 km Çevre)',
+                style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ustYonetici
+                  ? 'Üst Yönetici olarak GPS kısıtına takılmadan Türkiye genelindeki herhangi bir camiyi doğrudan ekleyip forumunu açabilirsiniz.'
+                  : '5 km çevrenizdeki cami haritada çıkmadıysa adını ve ilçe/mahalle bilgisini girerek ekleyebilirsiniz (toplam 5 cami sınırı geçerlidir).',
+              style: const TextStyle(fontSize: 12.8, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: adCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Cami Adı (örn: Haydar Çavuş Camii)',
+                prefixIcon: Icon(Icons.mosque_outlined, size: 18),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ilceCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'İlçe / Şehir (isteğe bağlı, örn: Bandırma)',
+                prefixIcon: Icon(Icons.location_city_rounded, size: 18),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, null),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              final hamAd = adCtrl.text.trim();
+              if (hamAd.length < 3) {
+                ScaffoldMessenger.of(dCtx).showSnackBar(
+                  const SnackBar(content: Text('Lütfen geçerli bir cami adı girin.')),
+                );
+                return;
+              }
+              final mod = ModerasyonServisi.kontrolEt(hamAd);
+              if (!mod.uygunMu) {
+                ScaffoldMessenger.of(dCtx).showSnackBar(
+                  SnackBar(content: Text(mod.uyariMesaji ?? 'Uygunsuz cami adı tespit edildi.')),
+                );
+                return;
+              }
+              final ilce = ilceCtrl.text.trim();
+              final tamAd = ilce.isEmpty ? hamAd : '$hamAd ($ilce)';
+              Navigator.pop(dCtx, tamAd);
+            },
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Ekle ve Aç'),
+          ),
+        ],
+      ),
+    );
+    adCtrl.dispose();
+    ilceCtrl.dispose();
+    if (sonuc == null || sonuc.isEmpty) return;
+
+    if (!_gpsCamiler.contains(sonuc)) {
+      final prefs = await SharedPreferences.getInstance();
+      final guncel = [sonuc, ..._gpsCamiler];
+      await prefs.setStringList('gps_camiler_v1', guncel);
+      if (mounted) setState(() => _gpsCamiler = guncel);
+    }
+    await _camiyeKatil(sonuc);
   }
 
   Future<void> _camiyeKatil(String camiAdi) async {
@@ -398,12 +613,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     if (!yoneticiMi) {
       if (u == null || u.isAnonymous || !u.emailVerified) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Hemen katılım kapalıdır. Önce e-posta hesabınızla giriş yapıp e-postanızı doğrulayın.',
-            ),
-          ),
+        _ustBildirimGoster(
+          'Hemen katılım kapalıdır. Önce e-posta hesabınızla giriş yapıp e-postanızı doğrulayın.',
+          hata: true,
         );
         _uyelikDogrulamaSheetAc();
         return;
@@ -2758,23 +2970,29 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         ),
                         child: Column(
                           children: [
-                            const Icon(
-                              Icons.my_location_rounded,
+                            Icon(
+                              _ustYoneticiMi
+                                  ? Icons.admin_panel_settings_rounded
+                                  : Icons.my_location_rounded,
                               size: 40,
-                              color: Color(0xFFE5C158),
+                              color: const Color(0xFFE5C158),
                             ),
                             const SizedBox(height: 10),
-                            const Text(
-                              'GPS ile Caminizi Seçin ve Doğrulayın',
+                            Text(
+                              _ustYoneticiMi
+                                  ? 'Üst Yönetici — Tüm Camilere Tam Erişim'
+                                  : '5 km Çevrenizdeki Caminizi Seçin',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Rastgele cami atanmaz. Bulunduğunuz konumdaki camilerden kendi caminizi seçip onaylamanız gerekir. Bu ekranda ekran görüntüsü ve ekran kaydı koruması aktiftir.',
+                              _ustYoneticiMi
+                                  ? 'Üst Yönetici olarak GPS zorunluluğundan muafsınız. Aşağıdan 5 km çevreyi tarayabilir veya dilediğiniz camiyi doğrudan ekleyip yönetebilirsiniz.'
+                                  : 'Bulunduğunuz konumun 5 km çevresindeki camiler taranır. Caminiz haritada yoksa "+ Cami Ekle" ile (5 cami sınırı içinde) ekleyebilirsiniz.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12.8,
@@ -2782,22 +3000,38 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                 height: 1.42,
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            const SizedBox(height: 12),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
-                                OutlinedButton.icon(
-                                  onPressed: _gpsCamileriYukle,
-                                  icon: const Icon(Icons.gps_fixed_rounded, size: 16),
-                                  label: const Text('GPS Konumunu Doğrula'),
-                                ),
-                                if (_katilinanCamiler.isNotEmpty) ...[
-                                  const SizedBox(width: 8),
-                                  TextButton(
-                                    onPressed: _katilinanCamileriYonetSheetAc,
-                                    child: Text('Camilerim (${_katilinanCamiler.length})'),
+                                FilledButton.icon(
+                                  onPressed: _manuelCamiEkleDialog,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _ustYoneticiMi
+                                        ? const Color(0xFFD4A024)
+                                        : cs.primary,
+                                    foregroundColor: _ustYoneticiMi
+                                        ? const Color(0xFF0A1412)
+                                        : cs.onPrimary,
                                   ),
-                                ],
+                                  icon: const Icon(Icons.add_location_alt_rounded, size: 17),
+                                  label: Text(
+                                    _ustYoneticiMi ? 'Cami Ekle / Aç (Üst Yönetici)' : 'Cami Ekle',
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => _gpsCamileriYukle(kullaniciTetikledi: true),
+                                  icon: const Icon(Icons.gps_fixed_rounded, size: 16),
+                                  label: const Text('5 km Tara (GPS)'),
+                                ),
+                                if (_katilinanCamiler.isNotEmpty)
+                                  TextButton.icon(
+                                    onPressed: _katilinanCamileriYonetSheetAc,
+                                    icon: const Icon(Icons.mosque_rounded, size: 16),
+                                    label: Text('Camilerim (${_katilinanCamiler.length})'),
+                                  ),
                               ],
                             ),
                           ],
@@ -2811,7 +3045,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                           padding: EdgeInsets.all(24),
                           child: Center(child: CircularProgressIndicator()),
                         )
-                      else if (_gpsCamiler.isEmpty)
+                      else if (_gpsCamiler.isEmpty && !_ustYoneticiMi)
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -2819,7 +3053,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: const Text(
-                            'Yakın camiler henüz alınamadı. Lütfen konum iznini açıp "GPS Konumunu Doğrula" butonuna dokunun.',
+                            '5 km çevrenizdeki camileri görmek için "5 km Tara (GPS)" butonuna dokunun veya "+ Cami Ekle" ile caminizi ekleyin.',
                             textAlign: TextAlign.center,
                           ),
                         )
