@@ -305,6 +305,18 @@ out center 35;
       });
     } else {
       sonuc.sort((a, b) => a.mesafeMetre.compareTo(b.mesafeMetre));
+      // Cami Forumu ile %100 aynı sırayı paylaşması için ortak önbelleğe yaz
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final ortakAdlar = sonuc
+            .map((e) => e.ad.trim())
+            .where((a) => a.isNotEmpty && a != 'Cami / Mescit')
+            .toSet()
+            .toList();
+        if (ortakAdlar.isNotEmpty) {
+          await prefs.setStringList('gps_camiler_v1', ortakAdlar);
+        }
+      } catch (_) {}
       setState(() {
         _camiler = sonuc;
         _yukleniyor = false;

@@ -100,6 +100,21 @@ class DuaSesServisi {
     return const [];
   }
 
+  static String? _hocaDuaSesUrl(String id, String baslik) {
+    final k = '${id}_$baslik'.toLowerCase();
+    const temel = 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler';
+    if (k.contains('sifa') || k.contains('şifa') || k.contains('hasta') || k.contains('huzur')) {
+      return '$temel/dua_hoca_sifa_ve_huzur.mp3';
+    }
+    if (k.contains('sabah') || k.contains('aksam') || k.contains('akşam')) {
+      return '$temel/dua_hoca_sabah_aksam.mp3';
+    }
+    if (k.contains('yemek') || k.contains('sofra') || k.contains('bereket')) {
+      return '$temel/dua_hoca_yemek_bereket.mp3';
+    }
+    return null;
+  }
+
   static String? _bilinenHisnSesUrl(String id) {
     const map = {
       'seyyidul_istigfar': '79.mp3',
@@ -162,7 +177,10 @@ class DuaSesServisi {
     }
     final hisnUrl = sesUrl.isNotEmpty
         ? sesUrl
-        : (_bilinenHisnSesUrl(id) ?? _arapcaIleHisnSesiBul(arapca) ?? '');
+        : (_hocaDuaSesUrl(id, baslik) ??
+            _bilinenHisnSesUrl(id) ??
+            _arapcaIleHisnSesiBul(arapca) ??
+            '');
     if (hisnUrl.isNotEmpty) {
       return [hisnUrl];
     }

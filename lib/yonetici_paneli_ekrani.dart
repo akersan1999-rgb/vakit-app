@@ -86,7 +86,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
           _girisYapiliyor = false;
           if (!izinli) {
             _girisHatasi =
-                'Bu hesap yönetici yetkisine sahip değil. Yalnızca Baş Yönetici ve yetkilendirdiği alt yöneticiler girebilir.';
+                'Bu hesap yönetici yetkisine sahip değil. Yalnızca Üst Yönetici ve yetkilendirdiği alt yöneticiler girebilir.';
           }
         });
       }
@@ -182,7 +182,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             : TabBar(
                 tabs: basYonetici
                     ? const [
-                        Tab(icon: Icon(Icons.bug_report_rounded, size: 18), text: 'Bildirim'),
+                        Tab(icon: Icon(Icons.notifications_active_rounded, size: 18), text: 'Bildirim'),
                         Tab(icon: Icon(Icons.forum_rounded, size: 18), text: 'Forum'),
                         Tab(icon: Icon(Icons.flag_rounded, size: 18), text: 'Şikayet'),
                         Tab(icon: Icon(Icons.admin_panel_settings_rounded, size: 18), text: 'Üyeler'),
@@ -244,7 +244,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                                   children: [
                                     Text(
                                       _benimRol == 'bas_yonetici'
-                                          ? 'Baş Yönetici • Tam Sistem Yetkisi'
+                                          ? 'Üst Yönetici • Tam Sistem Yetkisi'
                                           : 'Alt Yönetici • Yalnızca Forum Yetkisi',
                                       style: const TextStyle(
                                         color: Colors.white,
@@ -434,13 +434,13 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Yalnızca Baş Yöneticiye Açık',
+                  'Yalnızca Üst Yöneticiye Açık',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Sistem geri bildirimleri ve genel uygulama yönetimi yalnızca Baş Yönetici tarafından kontrol edilir. Alt Yöneticiler sadece Forum, Şikayet ve Üye yazma izinleri sekmelerinde yetkilidir.',
+                  'Sistem geri bildirimleri ve genel uygulama yönetimi yalnızca Üst Yönetici tarafından kontrol edilir. Alt Yöneticiler sadece Forum, Şikayet ve Üye yazma izinleri sekmelerinde yetkilidir.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -964,7 +964,25 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        final tumUyeler = snap.data ?? [];
+        final hamUyeler = snap.data ?? [];
+        // Aynı e-posta ile eski/silinmiş oturumdan kalan mükerrer kayıtları tekilleştir
+        final Map<String, Map<String, dynamic>> tekilHarita = {};
+        int _oncelik(Map<String, dynamic> k) {
+          final r = (k['rol'] ?? 'cemaat').toString();
+          int p = r == 'bas_yonetici' ? 300 : (r == 'yonetici' ? 200 : 100);
+          if (k['yazmaIzni'] == true) p += 20;
+          if ((k['uid'] ?? '').toString() == benimUid) p += 50;
+          return p;
+        }
+        for (final k in hamUyeler) {
+          final ep = (k['eposta'] ?? '').toString().trim().toLowerCase();
+          final anahtar = ep.isEmpty ? (k['uid'] ?? '').toString() : ep;
+          final mevcut = tekilHarita[anahtar];
+          if (mevcut == null || _oncelik(k) > _oncelik(mevcut)) {
+            tekilHarita[anahtar] = k;
+          }
+        }
+        final tumUyeler = tekilHarita.values.toList();
         final uyeler = basYonetici
             ? tumUyeler
             : tumUyeler.where((k) {
@@ -996,8 +1014,8 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 ),
                 child: Text(
                   basYonetici
-                      ? 'Baş Yönetici olarak giriş yaptınız. Tüm üyeleri görebilir, yazma izni verebilir, susturabilir, Alt Yönetici atayabilir veya Baş Yöneticiliği devredebilirsiniz.'
-                      : (_yetkiliCami.isEmpty ? 'Alt Yönetici olarak giriş yaptınız. Baş Yönetici size bir cami atadığında yalnızca o caminin üyelerini ve mesajlarını yönetebilirsiniz.' : 'Yetkili Cami: $_yetkiliCami • Yalnızca bu camiye başvuran üyeleri onaylayabilir ve mesajlarını yönetebilirsiniz.'),
+                      ? 'Üst Yönetici olarak giriş yaptınız. Tüm üyeleri görebilir, yazma izni verebilir, susturabilir, Alt Yönetici atayabilir veya Üst Yöneticiliği devredebilirsiniz.'
+                      : (_yetkiliCami.isEmpty ? 'Alt Yönetici olarak giriş yaptınız. Üst Yönetici size bir cami atadığında yalnızca o caminin üyelerini ve mesajlarını yönetebilirsiniz.' : 'Yetkili Cami: $_yetkiliCami • Yalnızca bu camiye başvuran üyeleri onaylayabilir ve mesajlarını yönetebilirsiniz.'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1018,7 +1036,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             final hedefBas = rol == 'bas_yonetici';
 
             final rolEtiketi = rol == 'bas_yonetici'
-                ? 'BAŞ YÖNETİCİ'
+                ? 'ÜST YÖNETİCİ'
                 : (rol == 'yonetici' ? 'ALT YÖNETİCİ' : 'ÜYE');
             final rolRenk = rol == 'bas_yonetici'
                 ? const Color(0xFFB45309)
@@ -1067,7 +1085,11 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                               ),
                             ),
                             Text(
-                              '$eposta • ${cinsiyet == "hanim" ? "Hanımlar Bölümü" : "Erkekler Bölümü"}',
+                              rol == 'bas_yonetici'
+                                  ? '$eposta • Tüm Bölümler (Üst Yönetici)'
+                                  : (rol == 'yonetici'
+                                      ? '$eposta • Yetkili Yönetici'
+                                      : '$eposta • ${cinsiyet == "hanim" ? "Hanımlar Bölümü" : "Erkekler Bölümü"}'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: cs.onSurfaceVariant,

@@ -705,7 +705,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [Color(0x22061C16), Color(0xBB061C16)],
+                                  colors: [Color(0x18061C16), Color(0x78061C16)],
                                 ),
                               ),
                             ),
@@ -814,13 +814,30 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                           clipBehavior: Clip.none,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
+                              padding: const EdgeInsets.all(3.5),
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Color(0xFFE5C158),
+                                color: koyu ? const Color(0xFF10181B) : Colors.white,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: koyu ? 0.40 : 0.16),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
                               ),
-                              child: CircleAvatar(
-                            radius: 36,
+                              child: Container(
+                                padding: const EdgeInsets.all(2.4),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [Color(0xFFF3D478), Color(0xFFB8891F)],
+                                  ),
+                                ),
+                                child: CircleAvatar(
+                            radius: 38,
                             backgroundColor: _avatarRenkleri[_avatarRenkIndex],
                             backgroundImage: _avatarGorsel.startsWith('file:')
                                 ? FileImage(File(_avatarGorsel.substring(5))) as ImageProvider
@@ -839,19 +856,20 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                     ),
                                   )
                                 : null,
+                                ),
                               ),
                             ),
                             Positioned(
-                              right: -2,
-                              bottom: -2,
+                              right: 0,
+                              bottom: 0,
                               child: Container(
-                                padding: const EdgeInsets.all(5),
+                                padding: const EdgeInsets.all(5.5),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFE5C158),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: const Color(0xFF071A15),
-                                    width: 2,
+                                    color: koyu ? const Color(0xFF10181B) : Colors.white,
+                                    width: 2.2,
                                   ),
                                 ),
                                 child: const Icon(
@@ -869,10 +887,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                 ),
                 const SizedBox(height: 42),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
                   child: Column(
                     children: [
-                const SizedBox(height: 10),
+                const SizedBox(height: 44),
                 const Text(
                   'السَّلَامُ عَلَيْكُمْ',
                   style: TextStyle(

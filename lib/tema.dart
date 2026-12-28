@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Huzur Vakti tek merkezli tasarım ve tema sistemi.
 /// Renk paleti: Derin Zümrüt (#0B3D2E), Sıcak Altın (#C59B27), Ferah Krem (#FAF6EE).
@@ -48,6 +49,11 @@ class HuzurTema {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
       ),
       cardTheme: CardThemeData(
         color: kremKart,

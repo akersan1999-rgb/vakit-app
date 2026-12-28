@@ -288,13 +288,44 @@ class _TavafSayEkraniState extends State<TavafSayEkrani>
               });
             },
             child: SizedBox(
-              width: 248,
-              height: 248,
-              child: CustomPaint(
-                painter: _KabeTavafPainter(
-                  savtIlerleme: ilerleme,
-                  koseOrani: kose.aci,
-                ),
+              width: 256,
+              height: 256,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _KabeTavafPainter(
+                        savtIlerleme: ilerleme,
+                        koseOrani: kose.aci,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 118,
+                    height: 118,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: HuzurTema.altinParlak.withValues(alpha: 0.85),
+                        width: 2.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: HuzurTema.altinParlak.withValues(alpha: 0.28),
+                          blurRadius: 22,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/kabe_banner.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

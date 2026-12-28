@@ -102,7 +102,7 @@ class HataRaporServisi {
                 Row(
                   children: [
                     Icon(
-                      Icons.bug_report_rounded,
+                      Icons.support_agent_rounded,
                       color: Theme.of(ctx).colorScheme.primary,
                     ),
                     const SizedBox(width: 8),

@@ -419,12 +419,25 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
               )
               .timeout(const Duration(seconds: 12));
           if (res.statusCode == 200) {
-            final data = jsonDecode(res.body) as Map<String, dynamic>;
+            final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
             final els = (data['elements'] as List? ?? []);
+            final sirali = <(String, double)>[];
             for (final el in els) {
               final tags = (el['tags'] as Map?) ?? {};
               final ad = (tags['name'] ?? '').toString().trim();
-              if (ad.isNotEmpty && !adlar.contains(ad)) adlar.add(ad);
+              if (ad.isEmpty) continue;
+              final cLat = (el['lat'] as num?)?.toDouble() ??
+                  ((el['center'] as Map?)?['lat'] as num?)?.toDouble();
+              final cLng = (el['lon'] as num?)?.toDouble() ??
+                  ((el['center'] as Map?)?['lon'] as num?)?.toDouble();
+              final mesafe = (cLat != null && cLng != null)
+                  ? Geolocator.distanceBetween(pos.latitude, pos.longitude, cLat, cLng)
+                  : 99999.0;
+              sirali.add((ad, mesafe));
+            }
+            sirali.sort((a, b) => a.$2.compareTo(b.$2));
+            for (final item in sirali) {
+              if (!adlar.contains(item.$1)) adlar.add(item.$1);
             }
             if (adlar.isNotEmpty) break;
           }

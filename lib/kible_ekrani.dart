@@ -282,7 +282,7 @@ class _KibleEkraniState extends State<KibleEkrani> {
                                     ),
                                     child: ClipOval(
                                       child: Image.asset(
-                                        'assets/rehber/kabe_madalyon.jpg',
+                                        'assets/kabe_banner.jpg',
                                         fit: BoxFit.cover,
                                       ),
                                     ),

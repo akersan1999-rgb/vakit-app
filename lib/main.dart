@@ -191,34 +191,58 @@ class _AnaIskeletState extends State<AnaIskelet> {
           const KibleEkrani(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _seciliSekme,
-        onDestinationSelected: (i) => setState(() => _seciliSekme = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.access_time_outlined),
-            selectedIcon: Icon(Icons.access_time_filled_rounded),
-            label: 'Vakitler',
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: const Color(0xFFE5C158).withValues(alpha: widget.koyuMod ? 0.22 : 0.30),
+              width: 0.9,
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: "Kur'an",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.volunteer_activism_outlined),
-            selectedIcon: Icon(Icons.volunteer_activism_rounded),
-            label: 'Dualar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.checklist),
-            label: 'Kaza',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.explore),
-            label: 'Kıble',
-          ),
-        ],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: widget.koyuMod ? 0.34 : 0.08),
+              blurRadius: 18,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: NavigationBar(
+          height: 66,
+          elevation: 0,
+          selectedIndex: _seciliSekme,
+          onDestinationSelected: (i) {
+            HapticFeedback.selectionClick();
+            setState(() => _seciliSekme = i);
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.schedule_outlined, size: 22),
+              selectedIcon: Icon(Icons.schedule_rounded, size: 23),
+              label: 'Vakitler',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined, size: 22),
+              selectedIcon: Icon(Icons.menu_book_rounded, size: 23),
+              label: "Kur'an",
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.volunteer_activism_outlined, size: 22),
+              selectedIcon: Icon(Icons.volunteer_activism_rounded, size: 23),
+              label: 'Dualar',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.task_alt_outlined, size: 22),
+              selectedIcon: Icon(Icons.task_alt_rounded, size: 23),
+              label: 'Kaza',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined, size: 22),
+              selectedIcon: Icon(Icons.explore_rounded, size: 23),
+              label: 'Kıble',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1052,9 +1076,12 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           ),
                         ),
                       ),
-                      Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-                      child: Column(
+                      SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           if (aktifTema.rozet != null) ...[
                             Container(
@@ -1241,6 +1268,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           ),
                         ],
                       ),
+                    ),
                     ),
                     Positioned.fill(
                       child: IgnorePointer(
@@ -1537,7 +1565,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
           ),
           const SizedBox(height: 14),
-          // 1. GRUP: İbadet & Vakitler
+          // 1. GRUP: İbadet & Vakitler (4)
           _menuGrupBasligi(context, Icons.mosque_rounded, 'İbadet & Vakitler', 'Günlük pratik'),
           GridView.count(
             crossAxisCount: 4,
@@ -1554,9 +1582,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const HutbelerEkrani(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const HutbelerEkrani()),
                 ),
               ),
               _menuKaresi(
@@ -1565,9 +1591,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 baslik: 'Camiler',
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => CamilerEkrani(lat: _lat, lng: _lng),
-                  ),
+                  MaterialPageRoute(builder: (_) => CamilerEkrani(lat: _lat, lng: _lng)),
                 ),
               ),
               _menuKaresi(
@@ -1604,20 +1628,20 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ],
           ),
 
-          // 2. GRUP: İlim & Rehber
+          // 2. GRUP: İlim & Rehber (4)
           _menuGrupBasligi(context, Icons.menu_book_rounded, 'İlim & Rehber', 'Temel bilgiler'),
           GridView.count(
-            crossAxisCount: 3,
+            crossAxisCount: 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 1.28,
+            childAspectRatio: 0.96,
             children: [
               _menuKaresi(
                 context: context,
                 ikon: Icons.menu_book_rounded,
-                baslik: 'Namaz Rehberi',
+                baslik: 'Namaz',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const NamazRehberiEkrani()),
@@ -1650,40 +1674,18 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   MaterialPageRoute(builder: (_) => const ZekatEkrani()),
                 ),
               ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.stars_rounded,
-                baslik: 'Esmaül Hüsna',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
-                  ),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.event_available_rounded,
-                baslik: 'Dini Günler',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 1),
-                  ),
-                ),
-              ),
             ],
           ),
 
-          // 3. GRUP: Maneviyat, Kıssa & Dua
-          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat, Kıssa & Dua', 'Dinle ve oku'),
+          // 3. GRUP: Maneviyat, Kıssa & Dua (4 — Tekrarsız Birleştirilmiş)
+          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat & Arşiv', 'Dinle ve oku'),
           GridView.count(
-            crossAxisCount: 3,
+            crossAxisCount: 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 1.28,
+            childAspectRatio: 0.96,
             children: [
               _menuKaresi(
                 context: context,
@@ -1710,8 +1712,19 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               ),
               _menuKaresi(
                 context: context,
-                ikon: Icons.auto_stories_rounded,
-                baslik: 'Mevlid',
+                ikon: Icons.stars_rounded,
+                baslik: 'Esma & Günler',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
+                  ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.volunteer_activism_rounded,
+                baslik: cocukModuNotifier.value ? 'Mevlid & Dua' : 'Mevlid & Cenaze',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
@@ -1723,49 +1736,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
               ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.volunteer_activism_rounded,
-                baslik: 'Mevlid Duası',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MevlidEkrani(
-                      baslangicSekme: 1,
-                      cocukModu: cocukModuNotifier.value,
-                    ),
-                  ),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.record_voice_over_rounded,
-                baslik: 'Hutbe & Dua',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MevlidEkrani(
-                      baslangicSekme: cocukModuNotifier.value ? 1 : 3,
-                      cocukModu: cocukModuNotifier.value,
-                    ),
-                  ),
-                ),
-              ),
-              if (!cocukModuNotifier.value)
-                _menuKaresi(
-                  context: context,
-                  ikon: Icons.article_rounded,
-                  baslik: 'Cenaze',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const MevlidEkrani(
-                        baslangicSekme: 2,
-                        cocukModu: false,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 14),
