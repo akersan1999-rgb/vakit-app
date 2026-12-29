@@ -2292,7 +2292,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
     final globalNo = _ayetler[index].$1;
     try {
       setState(() => _calanIndex = index);
-      await kariSesOynat(_player, _kariKodu, globalNo, sonrakiGlobalNo: (index + 1 < _ayetler.length) ? _ayetler[index + 1].globalNo : null);
+      await kariSesOynat(_player, _kariKodu, globalNo, sonrakiGlobalNo: (index + 1 < _ayetler.length) ? _ayetler[index + 1].$1 : null);
       await _player.setPlaybackRate(_hiz);
     } catch (_) {
       if (mounted) {
@@ -2770,7 +2770,7 @@ class _CuzDetayEkraniState extends State<CuzDetayEkrani> {
     if (sayaciSifirla) _mevcutTekrarSayac = 0;
     final globalNo = _ayetler[index].$1;
     setState(() => _calanIndex = index);
-    await kariSesOynat(_player, _kariKodu, globalNo, sonrakiGlobalNo: (index + 1 < _ayetler.length) ? _ayetler[index + 1].globalNo : null);
+    await kariSesOynat(_player, _kariKodu, globalNo, sonrakiGlobalNo: (index + 1 < _ayetler.length) ? _ayetler[index + 1].$1 : null);
     await _player.setPlaybackRate(_hiz);
   }
 

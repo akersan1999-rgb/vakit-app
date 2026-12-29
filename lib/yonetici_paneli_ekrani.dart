@@ -1566,7 +1566,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                     title: const Text('Bölge & Yetki Ayarla'),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _altYoneticiYetkiDialog(
+                      _altYoneticiBolgeYetkiDialog(
                         uid: uid,
                         ad: ad,
                         mevcutIl: (u['yetkiliIl'] ?? '').toString(),

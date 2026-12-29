@@ -662,7 +662,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   IconData _havaIkonu(int? kod) {
     if (kod == null) return Icons.cloud_outlined;
     if (kod == 0) return Icons.wb_sunny_rounded;
-    if (kod <= 3) return Icons.partly_cloudy_day_rounded;
+    if (kod <= 3) return Icons.wb_cloudy_rounded;
     if (kod == 45 || kod == 48) return Icons.foggy;
     if ((kod >= 51 && kod <= 67) || (kod >= 80 && kod <= 82)) return Icons.water_drop_rounded;
     if ((kod >= 71 && kod <= 77) || kod == 85 || kod == 86) return Icons.ac_unit_rounded;
