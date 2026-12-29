@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
+import 'dua_ses_servisi.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -942,18 +943,30 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
   Future<void> _oynatDuraklat() async {
     final mp3Var = _aktif.sesUrl.isNotEmpty || _indirildi;
     if (!mp3Var) return;
-    if (_caliyor) {
-      await _player.pause();
-      if (mounted) setState(() => _caliyor = false);
-    } else {
-      await _player.setPlaybackRate(_hiz);
-      if (_indirildi) {
-        final f = await _yerelSesDosyasi();
-        await _player.play(DeviceFileSource(f.path));
+    try {
+      if (_caliyor) {
+        await _player.pause();
+        if (mounted) setState(() => _caliyor = false);
       } else {
-        await _player.play(UrlSource(_aktif.sesUrl));
+        await DuaSesServisi.durdur();
+        await _player.setPlaybackRate(_hiz);
+        if (_player.state == PlayerState.paused) {
+          await _player.resume();
+        } else if (_indirildi) {
+          final f = await _yerelSesDosyasi();
+          await _player.play(DeviceFileSource(f.path));
+        } else {
+          await _player.play(UrlSource(_aktif.sesUrl));
+        }
+        if (mounted) setState(() => _caliyor = true);
       }
-      if (mounted) setState(() => _caliyor = true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _caliyor = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ses oynatılamadı. İnternet bağlantınızı kontrol edin.')),
+        );
+      }
     }
   }
 

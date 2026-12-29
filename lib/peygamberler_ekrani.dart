@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
+import 'dua_ses_servisi.dart';
 import 'package:flutter/material.dart';
 
 class _PeygamberBilgi {
@@ -36,6 +38,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
   String _arama = '';
   String _filtre = 'Tümü';
   final AudioPlayer _sesCalar = AudioPlayer();
+  StreamSubscription<void>? _bitisSub;
   String? _calanPeygamber;
 
   static const Map<String, String> _peygamberSesleri = {
@@ -68,6 +71,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
 
   @override
   void dispose() {
+    _bitisSub?.cancel();
     _sesCalar.dispose();
     super.dispose();
   }
@@ -75,18 +79,21 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
   Future<void> _peygamberSesToggle(String ad, String url) async {
     try {
       if (_calanPeygamber == ad) {
+        await _bitisSub?.cancel();
         await _sesCalar.stop();
         if (mounted) setState(() => _calanPeygamber = null);
         return;
       }
+      await DuaSesServisi.durdur();
+      await _bitisSub?.cancel();
       await _sesCalar.stop();
       if (mounted) setState(() => _calanPeygamber = ad);
-      await _sesCalar.play(UrlSource(url));
-      _sesCalar.onPlayerComplete.first.then((_) {
+      _bitisSub = _sesCalar.onPlayerComplete.listen((_) {
         if (mounted && _calanPeygamber == ad) {
           setState(() => _calanPeygamber = null);
         }
       });
+      await _sesCalar.play(UrlSource(url));
     } catch (_) {
       if (mounted) {
         setState(() => _calanPeygamber = null);

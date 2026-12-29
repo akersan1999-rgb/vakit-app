@@ -521,6 +521,14 @@ class _DualarEkraniState extends State<DualarEkrani> {
   @override
   void initState() {
     super.initState();
+    _tesbihPlayer.setPlayerMode(PlayerMode.lowLatency);
+    _tesbihPlayer.setAudioContext(AudioContext(
+      android: const AudioContextAndroid(
+        contentType: AndroidContentType.sonification,
+        usageType: AndroidUsageType.assistanceSonification,
+        audioFocus: AndroidAudioFocus.none,
+      ),
+    ));
     _yukle();
   }
 

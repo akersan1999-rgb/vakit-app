@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
+import 'dua_ses_servisi.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'tema.dart';
@@ -348,6 +349,8 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
       return;
     }
     try {
+      await _player.stop();
+      await DuaSesServisi.durdur();
       await _player.stop();
       await _player.play(UrlSource(url));
       if (mounted) {

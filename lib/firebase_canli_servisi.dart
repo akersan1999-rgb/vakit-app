@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'moderasyon_servisi.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -818,6 +819,10 @@ class FirebaseCanliServisi {
       'tavaf_toplam_v1',
       'namaz_seri_gun',
       'namaz_seri_son_tarih',
+      'tema_palet_stili_v1',
+      'koyu_tema',
+      'oto_koyu_gunes_bati',
+      'ozel_gun_tema_onizleme',
     };
     if (sabitler.contains(k)) return true;
     const onekler = [
@@ -863,7 +868,7 @@ class FirebaseCanliServisi {
 
   /// Kullanıcının Firestore'daki profil ve kişisel verilerini (camiler, zikir, kaza, seri, dua defteri, mushaf)
   /// cihaza geri yükler. Oturum kapatılıp tekrar açıldığında veriler kaybolmaz.
-  static Future<bool> bulutVerileriniGeriYukle() async {
+  static Future<bool> bulutVerileriniGeriYukle({bool zorla = false}) async {
     try {
       if (!hazir) await baslat();
       final u = FirebaseAuth.instance.currentUser;
@@ -901,9 +906,24 @@ class FirebaseCanliServisi {
 
       final rawBulut = data['bulutVeri'];
       if (rawBulut is Map) {
+        const artanSayaclar = {
+          'zikir_toplam',
+          'tavaf_toplam_v1',
+          'namaz_seri_gun',
+          'mushaf_son_sayfa',
+        };
         for (final entry in rawBulut.entries) {
           final k = entry.key.toString();
           final v = entry.value;
+          final yereldeVar = prefs.containsKey(k);
+          // İlerleme sayaçlarında her zaman büyük olanı koru — yerel ilerleme asla geri sarılmaz!
+          if (artanSayaclar.contains(k) && v is int) {
+            final mevcut = prefs.getInt(k) ?? 0;
+            await prefs.setInt(k, math.max(mevcut, v));
+            continue;
+          }
+          // Zorunlu geri yükleme (yeni giriş) değilse ve cihazda güncel kayıt varsa üzerine yazma
+          if (!zorla && yereldeVar) continue;
           if (v is bool) {
             await prefs.setBool(k, v);
           } else if (v is int) {

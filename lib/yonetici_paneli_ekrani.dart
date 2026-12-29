@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'tema.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
@@ -59,6 +60,15 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   final TextEditingController _epostaCtrl = TextEditingController();
   final TextEditingController _sifreCtrl = TextEditingController();
 
+  late final Stream<List<Map<String, dynamic>>> _geriBildirimStream =
+      FirebaseCanliServisi.tumGeriBildirimlerAkisi();
+  late final Stream<List<Map<String, dynamic>>> _forumStream =
+      FirebaseCanliServisi.tumForumMesajlariAkisi();
+  late final Stream<List<Map<String, dynamic>>> _sikayetStream =
+      FirebaseCanliServisi.tumSikayetlerAkisi();
+  late final Stream<List<Map<String, dynamic>>> _kullanicilarStream =
+      FirebaseCanliServisi.tumKullanicilarAkisi();
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +84,15 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
       final profil = await FirebaseCanliServisi.kullaniciProfiliGetir();
       rol = (profil?['rol'] ?? (FirebaseCanliServisi.kurucuMu(user.email) ? 'bas_yonetici' : 'cemaat')).toString();
       _yetkiliCami = (profil?['yetkiliCami'] ?? '').toString().trim();
+      _yetkiliBolge = (profil?['yetkiliBolge'] ?? '').toString().trim();
+      if (profil?['altYetkiler'] is Map) {
+        final rawY = profil!['altYetkiler'] as Map;
+        _altYetkiler = {
+          'uyeler': rawY['uyeler'] != false,
+          'forum': rawY['forum'] != false,
+          'sikayetler': rawY['sikayetler'] != false,
+        };
+      }
       izinli = rol == 'bas_yonetici' || rol == 'yonetici';
     }
     if (mounted) {
@@ -106,6 +125,16 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
               (FirebaseCanliServisi.kurucuMu(eposta) ? 'bas_yonetici' : 'cemaat'))
           .toString();
       final izinli = rol == 'bas_yonetici' || rol == 'yonetici';
+      _yetkiliCami = (profil?['yetkiliCami'] ?? '').toString().trim();
+      _yetkiliBolge = (profil?['yetkiliBolge'] ?? '').toString().trim();
+      if (profil?['altYetkiler'] is Map) {
+        final rawY = profil!['altYetkiler'] as Map;
+        _altYetkiler = {
+          'uyeler': rawY['uyeler'] != false,
+          'forum': rawY['forum'] != false,
+          'sikayetler': rawY['sikayetler'] != false,
+        };
+      }
       if (mounted) {
         setState(() {
           _yetkili = izinli;
@@ -215,6 +244,9 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         bottom: !_yetkili
             ? null
             : TabBar(
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
                 tabs: basYonetici
                     ? const [
                         Tab(icon: Icon(Icons.analytics_rounded, size: 17), text: 'İzleme'),
@@ -240,9 +272,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: _benimRol == 'bas_yonetici'
-                                  ? [const Color(0xFF0E3D30), const Color(0xFF174E3E)]
-                                  : [const Color(0xFF122C26), const Color(0xFF183A31)],
+                              colors: HuzurTema.anaGradyan(),
                             ),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
@@ -492,7 +522,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
       );
     }
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirebaseCanliServisi.tumGeriBildirimlerAkisi(),
+      stream: _geriBildirimStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -756,7 +786,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                       : null,
                   isDense: true,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF132520) : Colors.white,
+                  fillColor: isDark ? cs.surfaceContainerLow : Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
@@ -800,7 +830,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         ),
         Expanded(
           child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: FirebaseCanliServisi.tumForumMesajlariAkisi(),
+            stream: _forumStream,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -1012,7 +1042,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
 
   Widget _sikayetlerSekmesi(ColorScheme cs, bool isDark) {
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirebaseCanliServisi.tumSikayetlerAkisi(),
+      stream: _sikayetStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -1166,7 +1196,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                   : null,
               isDense: true,
               filled: true,
-              fillColor: isDark ? const Color(0xFF132520) : Colors.white,
+              fillColor: isDark ? cs.surfaceContainerLow : Colors.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
@@ -1176,7 +1206,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         ),
         Expanded(
           child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: FirebaseCanliServisi.tumKullanicilarAkisi(),
+            stream: _kullanicilarStream,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -1628,7 +1658,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
 
   Widget _izlemeMerkeziSekmesi(ColorScheme cs, bool isDark) {
     return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: FirebaseCanliServisi.tumKullanicilarAkisi(),
+      stream: _kullanicilarStream,
       builder: (context, uyeSnap) {
         final uyeler = uyeSnap.data ?? [];
         final toplamUye = uyeler.length;
@@ -1655,11 +1685,11 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         final maxCami = topCamiler.isNotEmpty ? topCamiler.first.value : 1;
 
         return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: FirebaseCanliServisi.tumGeriBildirimlerAkisi(),
+          stream: _geriBildirimStream,
           builder: (context, fbSnap) {
             final bildirimSay = (fbSnap.data ?? []).length;
             return StreamBuilder<List<Map<String, dynamic>>>(
-              stream: FirebaseCanliServisi.tumSikayetlerAkisi(),
+              stream: _sikayetStream,
               builder: (context, sikSnap) {
                 final sikayetSay = (sikSnap.data ?? []).length;
                 final toplamBelge = toplamUye + bildirimSay + sikayetSay;

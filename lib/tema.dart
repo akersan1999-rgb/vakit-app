@@ -27,6 +27,34 @@ class HuzurTema {
     ('yakut', 'Endülüs Bordo', Color(0xFF4E1626), Color(0xFFE5C158)),
   ];
 
+  /// Seçili tema paletine göre tüm ekranlarda ortak kullanılacak ana koyu gradyan.
+  static List<Color> anaGradyan([String? stil]) {
+    switch (stil ?? temaPaletiNotifier.value) {
+      case 'safir':
+        return const [Color(0xFF13365D), Color(0xFF091B30)];
+      case 'kehribar':
+        return const [Color(0xFF5A391B), Color(0xFF2B1A0C)];
+      case 'yakut':
+        return const [Color(0xFF5B1B2E), Color(0xFF2B0B15)];
+      default:
+        return const [Color(0xFF0E4537), Color(0xFF08261E)];
+    }
+  }
+
+  /// Seçili tema paletine göre koyu mod kart zemini.
+  static Color aktifKoyuKart([String? stil]) {
+    switch (stil ?? temaPaletiNotifier.value) {
+      case 'safir':
+        return const Color(0xFF0E2038);
+      case 'kehribar':
+        return const Color(0xFF281C11);
+      case 'yakut':
+        return const Color(0xFF2A1018);
+      default:
+        return geceKart;
+    }
+  }
+
   static ThemeData acikTemaStili(String stil) {
     if (stil == 'zumrut') return acikTema;
     final es = temaStilleri.firstWhere(
@@ -465,15 +493,14 @@ class _HuzurKartState extends State<HuzurKart> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final koyu = Theme.of(context).brightness == Brightness.dark;
     final zemin = widget.vurgulu
-        ? (koyu ? const Color(0xFF16352B) : const Color(0xFFFDF8EA))
-        : (koyu ? HuzurTema.geceKart : HuzurTema.kremKart);
+        ? (koyu ? Color.alphaBlend(cs.primary.withValues(alpha: 0.08), cs.surfaceContainerLow) : const Color(0xFFFDF8EA))
+        : (koyu ? cs.surfaceContainerLow : HuzurTema.kremKart);
     final kenar = widget.vurgulu
-        ? (koyu ? HuzurTema.altinParlak : HuzurTema.altin)
-        : (koyu
-            ? HuzurTema.altinParlak.withValues(alpha: 0.20)
-            : HuzurTema.altin.withValues(alpha: 0.22));
+        ? cs.secondary.withValues(alpha: koyu ? 0.65 : 0.75)
+        : cs.outlineVariant.withValues(alpha: koyu ? 0.45 : 0.55);
 
     final icerik = AnimatedContainer(
       duration: const Duration(milliseconds: 240),

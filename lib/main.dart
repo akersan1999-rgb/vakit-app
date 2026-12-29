@@ -90,9 +90,14 @@ class _VakitAppState extends State<VakitApp> {
 
   Future<void> _temaYukle() async {
     final prefs = await SharedPreferences.getInstance();
-    final otoGunes = prefs.getBool('oto_koyu_gunes_bati') ?? true;
-    otoGunesKoyuNotifier.value = otoGunes;
+    final kayitliPalet = prefs.getString('tema_palet_stili_v1');
+    if (kayitliPalet != null && kayitliPalet.isNotEmpty) {
+      temaPaletiNotifier.value = kayitliPalet;
+    }
     final koyu = prefs.getBool('koyu_tema');
+    // Kullanıcı daha önce elle tema seçtiyse (koyu != null) otomatik güneş geçişini varsayılan kapalı tut
+    final otoGunes = prefs.getBool('oto_koyu_gunes_bati') ?? (koyu == null);
+    otoGunesKoyuNotifier.value = otoGunes;
     buyukYaziModuNotifier.value = prefs.getBool('buyuk_yazi_modu') ?? false;
     cocukModuNotifier.value = prefs.getBool('cocuk_modu') ?? false;
     if (otoGunes && gunesTemaNotifier.value != null) {
@@ -389,10 +394,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF0E3A2D), Color(0xFF071D17)],
+                colors: HuzurTema.anaGradyan(),
               ),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
@@ -893,7 +898,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final cs = Theme.of(context).colorScheme;
     final koyu = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: koyu ? const Color(0xFF10241E) : const Color(0xFFFDFBF4),
+      color: koyu ? cs.surfaceContainerLow : Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -903,13 +908,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: const Color(0xFFE5C158).withValues(alpha: koyu ? 0.42 : 0.52),
-              width: 1.0,
+              color: cs.outlineVariant.withValues(alpha: koyu ? 0.50 : 0.65),
+              width: 0.9,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: koyu ? 0.18 : 0.05),
-                blurRadius: 6,
+                color: Colors.black.withValues(alpha: koyu ? 0.16 : 0.04),
+                blurRadius: 5,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -922,24 +927,12 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 height: 38,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: vurgulu
-                        ? [
-                            const Color(0xFFE5C158).withValues(alpha: 0.24),
-                            const Color(0xFFD4A024).withValues(alpha: 0.10),
-                          ]
-                        : [
-                            cs.primary.withValues(alpha: 0.16),
-                            cs.primary.withValues(alpha: 0.06),
-                          ],
-                  ),
+                  color: cs.primary.withValues(alpha: koyu ? 0.16 : 0.10),
                 ),
                 child: Icon(
                   ikon,
                   size: 20,
-                  color: vurgulu ? const Color(0xFFE5C158) : cs.primary,
+                  color: cs.primary,
                 ),
               ),
               const SizedBox(height: 6),
@@ -951,6 +944,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 11,
+                      color: cs.onSurface,
                     ),
               ),
             ],
@@ -1080,7 +1074,20 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             tooltip: 'Profilim & Hesabım',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ProfilEkrani()),
+              MaterialPageRoute(
+                builder: (_) => ProfilEkrani(
+                  onTemaDegisti: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    final oto = prefs.getBool('oto_koyu_gunes_bati') ?? false;
+                    otoGunesKoyuNotifier.value = oto;
+                    if (oto) {
+                      final h = DateTime.now().hour;
+                      gunesTemaNotifier.value =
+                          (h >= 18 || h < 6) ? ThemeMode.dark : ThemeMode.light;
+                    }
+                  },
+                ),
+              ),
             ),
             icon: const Icon(Icons.account_circle_outlined),
           ),
@@ -1411,8 +1418,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF145343), Color(0xFF0A3329)],
+                gradient: LinearGradient(
+                  colors: HuzurTema.anaGradyan(),
                 ),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
@@ -1498,10 +1505,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                     padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
                     decoration: BoxDecoration(
                       gradient: aktif
-                          ? const LinearGradient(
+                          ? LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Color(0xFF0E4738), Color(0xFF08271F)],
+                              colors: HuzurTema.anaGradyan(),
                             )
                           : null,
                       borderRadius: BorderRadius.circular(13),
@@ -1814,7 +1821,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           ),
           const SizedBox(height: 14),
           // 1. GRUP: İbadet & Vakitler (4)
-          _menuGrupBasligi(context, Icons.mosque_rounded, 'İbadet & Vakitler', 'Günlük pratik'),
+          _menuGrupBasligi(context, Icons.mosque_rounded, 'İbadet & Vakitler', ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1877,7 +1884,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           ),
 
           // 2. GRUP: İlim & Rehber (4)
-          _menuGrupBasligi(context, Icons.menu_book_rounded, 'İlim & Rehber', 'Temel bilgiler'),
+          _menuGrupBasligi(context, Icons.menu_book_rounded, 'İlim & Rehber', ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1926,7 +1933,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           ),
 
           // 3. GRUP: Maneviyat, Kıssa & Dua (4 — Tekrarsız Birleştirilmiş)
-          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat & Arşiv', 'Dinle ve oku'),
+          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat & Arşiv', ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1991,10 +1998,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF0A2E25), Color(0xFF13483A)],
+                colors: HuzurTema.anaGradyan(),
               ),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
@@ -2121,13 +2128,13 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 ),
                 decoration: BoxDecoration(
                   gradient: aktif
-                      ? const LinearGradient(
-                          colors: [Color(0xFF0E4537), Color(0xFF082820)],
+                      ? LinearGradient(
+                          colors: HuzurTema.anaGradyan(),
                         )
                       : null,
                   color: aktif
                       ? null
-                      : (koyu ? const Color(0xFF10241E) : const Color(0xFFFDFBF4)),
+                      : (koyu ? cs.surfaceContainerLow : Colors.white),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: aktif

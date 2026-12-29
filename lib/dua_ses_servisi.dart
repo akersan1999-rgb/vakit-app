@@ -316,6 +316,16 @@ class DuaSesServisi {
       }
 
       try {
+        await _player.setAudioContext(AudioContext(
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: false,
+            contentType: AndroidContentType.speech,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ));
+        await _player.stop();
         final cached = await _onbellekDosyasi(url);
         if (cached != null && await cached.exists() && await cached.length() > 1000) {
           await _player.play(DeviceFileSource(cached.path));

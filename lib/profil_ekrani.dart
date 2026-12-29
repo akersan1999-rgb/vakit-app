@@ -102,7 +102,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
           (p.getInt('profil_avatar_renk_v1') ?? 0).clamp(0, _avatarRenkleri.length - 1);
       _rol = (profil?['rol'] ?? 'cemaat').toString();
       _yazmaIzni = profil?['yazmaIzni'] == true;
-      _otomatikAksamKoyu = p.getBool('otomatik_aksam_koyu_v1') ?? false;
+      _otomatikAksamKoyu = p.getBool('oto_koyu_gunes_bati') ?? false;
       _toplamZikir = p.getInt('zikir_toplam') ?? 0;
       _sonMushafSayfa = p.getInt('mushaf_son_sayfa') ?? 1;
       _toplamTavaf = p.getInt('tavaf_toplam_v1') ?? 0;
@@ -670,7 +670,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
             decoration: BoxDecoration(
-              color: koyu ? const Color(0xFF0E241E) : const Color(0xFFF3EFE4),
+              color: koyu ? cs.surfaceContainerLow : const Color(0xFFF3EFE4),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: HuzurTema.altin.withValues(alpha: koyu ? 0.32 : 0.42),
@@ -747,7 +747,8 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       final yeni = (_kapakIndex + 1) % _kapaklar.length;
                       setState(() => _kapakIndex = yeni);
                       final p = await SharedPreferences.getInstance();
-                      await p.setInt('profil_kapak_v1', yeni);
+                      await p.setInt('profil_kapak_index', yeni);
+                      FirebaseCanliServisi.bulutVerileriniYedekle();
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -815,6 +816,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                                               final dir = await getApplicationDocumentsDirectory();
                                               final hedef = File('${dir.path}/profil_avatar.jpg');
                                               await File(picked.path).copy(hedef.path);
+                                              await FileImage(hedef).evict();
                                               if (ctx.mounted) Navigator.pop(ctx, 'file:${hedef.path}');
                                             }
                                           } catch (_) {}
@@ -846,6 +848,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                             setState(() => _avatarGorsel = sec);
                             final p = await SharedPreferences.getInstance();
                             await p.setString('profil_avatar_gorsel', sec);
+                            FirebaseCanliServisi.bulutVerileriniYedekle();
                           }
                         },
                         child: Stack(
@@ -864,7 +867,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                               child: CircleAvatar(
                                 radius: 36,
                                 backgroundColor: _avatarRenkleri[_avatarRenkIndex],
-                                backgroundImage: _avatarGorsel.startsWith('file:')
+                                backgroundImage: (_avatarGorsel.startsWith('file:') && File(_avatarGorsel.substring(5)).existsSync())
                                     ? FileImage(File(_avatarGorsel.substring(5))) as ImageProvider
                                     : (_avatarGorsel.startsWith('assets/')
                                         ? AssetImage(_avatarGorsel) as ImageProvider
@@ -1313,7 +1316,8 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                         onChanged: (v) async {
                           setState(() => _otomatikAksamKoyu = v);
                           final p = await SharedPreferences.getInstance();
-                          await p.setBool('otomatik_aksam_koyu_v1', v);
+                          await p.setBool('oto_koyu_gunes_bati', v);
+                          FirebaseCanliServisi.bulutVerileriniYedekle();
                           widget.onTemaDegisti?.call();
                         },
                         title: const Text(
