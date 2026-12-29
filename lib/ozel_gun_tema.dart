@@ -287,3 +287,165 @@ class OzelGunHeroPainter extends CustomPainter {
   bool shouldRepaint(covariant OzelGunHeroPainter oldDelegate) =>
       oldDelegate.tip != tip || oldDelegate.vurgu != vurgu;
 }
+
+
+/// Özel günlerde (Cuma, Ramazan, Kadir, Kandil, Bayram) ana kart üzerinde
+/// pırıldayan yıldızlar, süzülen altın nur zerreleri ve hafifçe salınan Osmanlı
+/// feneri efekti oluşturan pil dostu canlı animasyon katmanı.
+class OzelGunCanliEfektKatmani extends StatefulWidget {
+  final OzelGunTemaTipi tip;
+  final Color vurgu;
+
+  const OzelGunCanliEfektKatmani({
+    super.key,
+    required this.tip,
+    required this.vurgu,
+  });
+
+  @override
+  State<OzelGunCanliEfektKatmani> createState() =>
+      _OzelGunCanliEfektKatmaniState();
+}
+
+class _OzelGunCanliEfektKatmaniState extends State<OzelGunCanliEfektKatmani>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    );
+    if (widget.tip != OzelGunTemaTipi.normal) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OzelGunCanliEfektKatmani oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tip == OzelGunTemaTipi.normal) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.tip == OzelGunTemaTipi.normal) {
+      return CustomPaint(
+        painter: OzelGunHeroPainter(tip: widget.tip, vurgu: widget.vurgu),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, _) => CustomPaint(
+        painter: _OzelGunCanliPainter(
+          tip: widget.tip,
+          vurgu: widget.vurgu,
+          t: _ctrl.value,
+        ),
+      ),
+    );
+  }
+}
+
+class _OzelGunCanliPainter extends CustomPainter {
+  final OzelGunTemaTipi tip;
+  final Color vurgu;
+  final double t;
+
+  const _OzelGunCanliPainter({
+    required this.tip,
+    required this.vurgu,
+    required this.t,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Temel cami silüeti, hilal ve fener çizimi
+    OzelGunHeroPainter(tip: tip, vurgu: vurgu).paint(canvas, size);
+
+    final faz = t * 2 * math.pi;
+
+    // 1. Yumuşak altın nur haleleri (nefes alan parıltı)
+    final nabiz = 0.06 + 0.05 * (0.5 + 0.5 * math.sin(faz));
+    final halePaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          vurgu.withValues(alpha: nabiz * 2.2),
+          vurgu.withValues(alpha: 0.0),
+        ],
+      ).createShader(
+        Rect.fromCircle(
+          center: Offset(size.width * 0.84, size.height * 0.24),
+          radius: size.width * 0.36,
+        ),
+      );
+    canvas.drawCircle(
+      Offset(size.width * 0.84, size.height * 0.24),
+      size.width * 0.36,
+      halePaint,
+    );
+
+    // 2. Pırıldayan altın yıldızlar & yukarı süzülen nur zerreleri
+    const noktalar = [
+      (0.14, 0.26, 2.2, 0.0),
+      (0.28, 0.16, 1.8, 1.1),
+      (0.45, 0.22, 2.5, 2.3),
+      (0.62, 0.14, 1.9, 3.4),
+      (0.76, 0.32, 2.4, 4.2),
+      (0.90, 0.42, 1.7, 5.1),
+      (0.36, 0.48, 1.6, 1.8),
+      (0.55, 0.38, 2.0, 2.9),
+      (0.18, 0.62, 1.5, 4.7),
+      (0.70, 0.58, 1.8, 0.6),
+    ];
+
+    for (final p in noktalar) {
+      final parilti = 0.20 + 0.72 * (0.5 + 0.5 * math.sin(faz + p.$4));
+      final yukariKayma = ((t + p.$4 / 6.28) % 1.0) * 18.0;
+      final cx = size.width * p.$1 + math.sin(faz + p.$4) * 4.0;
+      final cy = (size.height * p.$2) - yukariKayma;
+      final starPaint = Paint()..color = vurgu.withValues(alpha: parilti * 0.75);
+      canvas.drawCircle(Offset(cx, cy), p.$3, starPaint);
+
+      // İnce dört köşe ışıltı haçı
+      final cizgiPaint = Paint()
+        ..color = vurgu.withValues(alpha: parilti * 0.45)
+        ..strokeWidth = 0.9;
+      final kol = p.$3 * 2.4;
+      canvas.drawLine(Offset(cx - kol, cy), Offset(cx + kol, cy), cizgiPaint);
+      canvas.drawLine(Offset(cx, cy - kol), Offset(cx, cy + kol), cizgiPaint);
+    }
+
+    // 3. Ramazan / Kadir / Kandil için fener ışığı parıltısı
+    if (tip == OzelGunTemaTipi.ramazan ||
+        tip == OzelGunTemaTipi.kadir ||
+        tip == OzelGunTemaTipi.kandil) {
+      final salinim = math.sin(faz) * 4.5;
+      final fenerMerkez = Offset(size.width * 0.12 + salinim, 62);
+      final fenerIsik = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            vurgu.withValues(alpha: 0.28 + 0.12 * math.sin(faz * 2).abs()),
+            vurgu.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: fenerMerkez, radius: 34));
+      canvas.drawCircle(fenerMerkez, 34, fenerIsik);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OzelGunCanliPainter old) =>
+      old.t != t || old.tip != tip || old.vurgu != vurgu;
+}

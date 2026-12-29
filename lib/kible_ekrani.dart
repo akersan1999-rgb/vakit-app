@@ -87,7 +87,14 @@ class _KibleEkraniState extends State<KibleEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kıble Pusulası'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.explore_rounded, size: 19, color: Color(0xFFE5C158)),
+            SizedBox(width: 8),
+            Text('Kıble Pusulası', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          ],
+        ),
         centerTitle: true,
         actions: [
           IconButton(
@@ -160,22 +167,27 @@ class _KibleEkraniState extends State<KibleEkrani> {
                     vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    gradient: hizali
-                        ? const LinearGradient(
-                            colors: [Color(0xFF0B5D4B), Color(0xFF138A6E)],
-                          )
-                        : null,
-                    color: hizali ? null : cs.surfaceContainerHighest,
+                    gradient: LinearGradient(
+                      colors: hizali
+                          ? const [Color(0xFF0B5D4B), Color(0xFF158E72)]
+                          : (koyu
+                              ? const [Color(0xFF112621), Color(0xFF0A1A16)]
+                              : const [Color(0xFFF6F1E4), Color(0xFFEBE2CC)]),
+                    ),
                     borderRadius: BorderRadius.circular(30),
-                    boxShadow: hizali
-                        ? [
-                            BoxShadow(
-                              color: const Color(0xFF0B5D4B).withValues(alpha: 0.4),
-                              blurRadius: 16,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
+                    border: Border.all(
+                      color: (hizali ? const Color(0xFFFDE68A) : const Color(0xFFE5C158))
+                          .withValues(alpha: hizali ? 0.85 : 0.42),
+                      width: hizali ? 1.6 : 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (hizali ? const Color(0xFF138A6E) : const Color(0xFFE5C158))
+                            .withValues(alpha: hizali ? 0.45 : 0.14),
+                        blurRadius: hizali ? 20 : 10,
+                        spreadRadius: hizali ? 2 : 0,
+                      ),
+                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -349,8 +361,15 @@ class _KibleEkraniState extends State<KibleEkrani> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest,
+                    gradient: LinearGradient(
+                      colors: koyu
+                          ? const [Color(0xFF10241F), Color(0xFF0A1916)]
+                          : const [Color(0xFFFFFFFF), Color(0xFFF6F1E5)],
+                    ),
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFE5C158).withValues(alpha: 0.30),
+                    ),
                   ),
                   child: Row(
                     children: [

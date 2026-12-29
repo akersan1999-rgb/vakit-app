@@ -544,7 +544,17 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ayarlar & Hakkında'), centerTitle: true),
+      appBar: AppBar(
+        centerTitle: true,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.tune_rounded, size: 19, color: Color(0xFFE5C158)),
+            SizedBox(width: 8),
+            Text('Ayarlar & Hakkında', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          ],
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -598,39 +608,104 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                   onTap: _kariSeciciGoster,
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.nights_stay_outlined),
-                  title: const Text('Tema Renk Stili (4 İslami Palet)'),
-                  subtitle: ValueListenableBuilder<String>(
-                    valueListenable: temaPaletiNotifier,
-                    builder: (_, kod, _) => Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: HuzurTema.temaStilleri.map((st) {
-                          final secili = st.$1 == kod;
-                          return ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            avatar: CircleAvatar(
-                              radius: 8,
-                              backgroundColor: st.$3,
-                              child: secili
-                                  ? const Icon(Icons.check, size: 11, color: Color(0xFFE5C158))
-                                  : null,
-                            ),
-                            label: Text(st.$2, style: const TextStyle(fontSize: 11.5)),
-                            selected: secili,
-                            onSelected: (_) async {
-                              temaPaletiNotifier.value = st.$1;
-                              final p = await SharedPreferences.getInstance();
-                              await p.setString('tema_palet_stili_v1', st.$1);
-                            },
-                          );
-                        }).toList(),
+                ValueListenableBuilder<String>(
+                  valueListenable: temaPaletiNotifier,
+                  builder: (_, kod, _) {
+                    final seciliStil = HuzurTema.temaStilleri.firstWhere(
+                      (st) => st.$1 == kod,
+                      orElse: () => HuzurTema.temaStilleri.first,
+                    );
+                    return ListTile(
+                      leading: CircleAvatar(
+                        radius: 15,
+                        backgroundColor: seciliStil.$3,
+                        child: const Icon(Icons.palette_rounded, size: 15, color: Color(0xFFE5C158)),
                       ),
-                    ),
-                  ),
+                      title: const Text(
+                        'Tema Renk Paleti',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text('Aktif: ${seciliStil.$2} • Değiştirmek için dokunun'),
+                      trailing: const Icon(Icons.keyboard_arrow_down_rounded),
+                      onTap: () async {
+                        final isDark = Theme.of(context).brightness == Brightness.dark;
+                        await showModalBottomSheet<void>(
+                          context: context,
+                          showDragHandle: true,
+                          backgroundColor: isDark ? const Color(0xFF0E1E1A) : Colors.white,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                          ),
+                          builder: (ctx) => SafeArea(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Row(
+                                    children: [
+                                      Icon(Icons.palette_rounded, color: Color(0xFFE5C158), size: 20),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'İslami Tema Renk Paleti Seçin',
+                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ...HuzurTema.temaStilleri.map((st) {
+                                    final aktif = st.$1 == kod;
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      decoration: BoxDecoration(
+                                        color: aktif
+                                            ? st.$3.withValues(alpha: 0.16)
+                                            : (isDark
+                                                ? Colors.white.withValues(alpha: 0.04)
+                                                : Colors.black.withValues(alpha: 0.03)),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: aktif
+                                              ? const Color(0xFFE5C158)
+                                              : Colors.transparent,
+                                          width: 1.4,
+                                        ),
+                                      ),
+                                      child: ListTile(
+                                        leading: CircleAvatar(
+                                          radius: 16,
+                                          backgroundColor: st.$3,
+                                          child: aktif
+                                              ? const Icon(Icons.check_rounded, size: 16, color: Color(0xFFE5C158))
+                                              : null,
+                                        ),
+                                        title: Text(
+                                          st.$2,
+                                          style: TextStyle(
+                                            fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                                          ),
+                                        ),
+                                        trailing: aktif
+                                            ? const Icon(Icons.check_circle_rounded, color: Color(0xFFE5C158))
+                                            : const Icon(Icons.chevron_right_rounded, size: 18),
+                                        onTap: () async {
+                                          temaPaletiNotifier.value = st.$1;
+                                          final p = await SharedPreferences.getInstance();
+                                          await p.setString('tema_palet_stili_v1', st.$1);
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                        },
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(

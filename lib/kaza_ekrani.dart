@@ -293,7 +293,14 @@ class _KazaEkraniState extends State<KazaEkrani> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Kaza Takibi'),
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.event_available_rounded, size: 19, color: Color(0xFFE5C158)),
+              SizedBox(width: 8),
+              Text('Kaza Takibi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            ],
+          ),
           centerTitle: true,
           actions: [
             IconButton(
@@ -443,15 +450,23 @@ class _KazaEkraniState extends State<KazaEkrani> {
                       itemBuilder: (context, index) {
                         final (anahtar, ad) = _vakitler[index];
                         final kalan = _borclar[anahtar] ?? 0;
+                        final koyuKart = Theme.of(context).brightness == Brightness.dark;
                         return Container(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                           decoration: BoxDecoration(
-                            color: cs.surfaceContainerHighest,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: koyuKart
+                                  ? const [Color(0xFF10241F), Color(0xFF0A1A16)]
+                                  : const [Color(0xFFFFFFFF), Color(0xFFF6F1E6)],
+                            ),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: kalan > 0
-                                  ? cs.primary.withValues(alpha: 0.35)
-                                  : cs.outlineVariant.withValues(alpha: 0.45),
+                                  ? const Color(0xFFE5C158).withValues(alpha: 0.55)
+                                  : const Color(0xFFE5C158).withValues(alpha: 0.22),
+                              width: kalan > 0 ? 1.3 : 1.0,
                             ),
                           ),
                           child: Column(

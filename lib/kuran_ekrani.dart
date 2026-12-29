@@ -1012,7 +1012,17 @@ class _KuranEkraniState extends State<KuranEkrani> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text("Kur'an & Tecvidli Mushaf"),
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_book_rounded, size: 19, color: Color(0xFFE5C158)),
+              SizedBox(width: 8),
+              Text(
+                "Kur'an & Tecvidli Mushaf",
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+              ),
+            ],
+          ),
           centerTitle: true,
           bottom: const TabBar(
             tabs: [
@@ -1122,38 +1132,90 @@ class _KuranEkraniState extends State<KuranEkrani> {
                                   const SizedBox(height: 8),
                               itemBuilder: (context, i) {
                                 final s = filtreli[i];
-                                return Card(
-                                  elevation: 0,
-                                  color: cs.surfaceContainerHighest,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: Theme.of(context).brightness == Brightness.dark
+                                          ? const [Color(0xFF10241F), Color(0xFF0C1B17)]
+                                          : const [Color(0xFFFFFFFF), Color(0xFFF6F2E7)],
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFFE5C158).withValues(alpha: 0.30),
+                                    ),
                                   ),
                                   child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor: cs.primaryContainer,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 4,
+                                    ),
+                                    leading: Container(
+                                      width: 40,
+                                      height: 40,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: const LinearGradient(
+                                          colors: [Color(0xFF0B5D4B), Color(0xFF0F7660)],
+                                        ),
+                                        border: Border.all(
+                                          color: const Color(0xFFE5C158),
+                                          width: 1.5,
+                                        ),
+                                      ),
                                       child: Text(
                                         '${s.numara}',
-                                        style: TextStyle(
-                                          color: cs.onPrimaryContainer,
-                                          fontWeight: FontWeight.bold,
+                                        style: const TextStyle(
+                                          color: Color(0xFFFDE68A),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
                                         ),
                                       ),
                                     ),
                                     title: Text(
                                       '${s.turkceAd} Suresi',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
                                       ),
                                     ),
                                     subtitle: Text(
                                       '${s.ayetSayisi} ayet • Tecvidli & Sesli',
-                                    ),
-                                    trailing: Text(
-                                      s.arapcaAd,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: cs.onSurfaceVariant,
                                       ),
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          s.arapcaAd,
+                                          style: const TextStyle(
+                                            fontSize: 17.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFE5C158),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0B5D4B).withValues(alpha: 0.25),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.play_arrow_rounded,
+                                            size: 16,
+                                            color: Color(0xFFE5C158),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                     onTap: () => _sureAc(s),
                                   ),
@@ -1208,6 +1270,48 @@ class _KuranEkraniState extends State<KuranEkrani> {
                             backgroundColor: Colors.white24,
                             color: const Color(0xFFFFD54F),
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        Builder(
+                          builder: (ctx) {
+                            int siradakiCuz = 1;
+                            for (int c = 1; c <= 30; c++) {
+                              if (!_tamamlananCuzler.contains(c)) {
+                                siradakiCuz = c;
+                                break;
+                              }
+                            }
+                            return SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          CuzDetayEkrani(cuzNo: siradakiCuz),
+                                    ),
+                                  );
+                                },
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE5C158),
+                                  foregroundColor: const Color(0xFF07231C),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.headphones_rounded, size: 19),
+                                label: Text(
+                                  '$siradakiCuz. Cüzü Sesli Dinle & Takip Et',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),

@@ -698,13 +698,8 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
           ),
           // Üst Profil Başlık Kartı (Tek Bütün Kesintisiz Zümrüt-Altın Tasarım)
           Container(
-            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: HuzurTema.altin.withValues(alpha: 0.52),
-                width: 1.2,
-              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: koyu ? 0.36 : 0.14),
@@ -713,7 +708,16 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                 ),
               ],
             ),
-            child: Stack(
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: HuzurTema.altin.withValues(alpha: 0.58),
+                width: 1.3,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
               children: [
                 Positioned.fill(
                   child: Image.asset(_kapaklar[_kapakIndex], fit: BoxFit.cover),
@@ -769,10 +773,14 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-                  child: Column(
-                    children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                       GestureDetector(
                         onTap: () async {
                           final sec = await showModalBottomSheet<String>(
@@ -980,8 +988,10 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
                       ],
                     ],
                   ),
+                )
                 ),
               ],
+            )
             ),
           ),
 

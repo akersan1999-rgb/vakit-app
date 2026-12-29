@@ -1036,4 +1036,84 @@ class FirebaseCanliServisi {
       return turkceHata(e);
     }
   }
+
+  /// Üst ve Alt Yöneticilerin kendi aralarında güvenli biçimde haberleştiği özel sohbet akışı.
+  static Stream<List<Map<String, dynamic>>> yoneticiSohbetAkisi() {
+    if (!hazir) return Stream.value(const []);
+    return FirebaseFirestore.instance
+        .collection('yonetici_sohbet')
+        .orderBy('olusturulmaMs', descending: true)
+        .limit(80)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) {
+              final m = Map<String, dynamic>.from(d.data());
+              m['id'] = d.id;
+              return m;
+            }).toList());
+  }
+
+  /// Yönetici özel sohbetine mesaj gönderir (yalnızca bas_yonetici veya yonetici).
+  static Future<bool> yoneticiSohbetGonder({
+    required String metin,
+    required String gonderenAd,
+    required String rol,
+  }) async {
+    try {
+      final temiz = metin.trim();
+      if (temiz.isEmpty || temiz.length > 1000) return false;
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return false;
+      if (rol != 'bas_yonetici' && rol != 'yonetici' && !kurucuMu(u.email)) {
+        return false;
+      }
+      await FirebaseFirestore.instance.collection('yonetici_sohbet').add({
+        'uid': u.uid,
+        'eposta': u.email ?? '',
+        'gonderenAd': gonderenAd.trim().isEmpty ? 'Yönetici' : gonderenAd.trim(),
+        'rol': kurucuMu(u.email) ? 'bas_yonetici' : rol,
+        'metin': temiz,
+        'olusturulmaMs': DateTime.now().millisecondsSinceEpoch,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Üst Yönetici için yönetici sohbet mesajı silme.
+  static Future<bool> yoneticiSohbetMesajSil(String docId) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || !kurucuMu(u.email)) return false;
+      await FirebaseFirestore.instance
+          .collection('yonetici_sohbet')
+          .doc(docId)
+          .delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Giriş yapmış kullanıcının günlük namaz serisini kendi Firestore profiline eşitler.
+  static Future<void> namazSeriBulutaKaydet({
+    required int seriGun,
+    required int bugunKilinan,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return;
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .set({
+        'namazSeriGun': seriGun,
+        'bugunKilinanVakit': bugunKilinan,
+        'sonSeriGuncellemeMs': DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
 }

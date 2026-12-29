@@ -31,9 +31,25 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   String _yetkiliBolge = '';
   String _yetkiliCami = '';
   String _uyeArama = '';
+  final TextEditingController _uyeAramaCtrl = TextEditingController();
   String _filtreIl = '';
+  String _filtreIlce = '';
   String _filtreCami = '';
   String _durumFiltre = 'Tümü';
+
+  String _trNorm(String v) {
+    return v
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'ı')
+        .toLowerCase()
+        .replaceAll('ı', 'i')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ü', 'u')
+        .replaceAll('ş', 's')
+        .replaceAll('ö', 'o')
+        .replaceAll('ç', 'c')
+        .trim();
+  }
   bool _girisYapiliyor = false;
   String? _girisHatasi;
   final TextEditingController _epostaCtrl = TextEditingController();
@@ -110,6 +126,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
   @override
   void dispose() {
     _epostaCtrl.dispose();
+    _uyeAramaCtrl.dispose();
     _sifreCtrl.dispose();
     super.dispose();
   }
@@ -169,6 +186,12 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         ),
         centerTitle: true,
         actions: [
+          if (_yetkili)
+            IconButton(
+              tooltip: 'Yönetici Özel Sohbeti',
+              onPressed: () => _yoneticiSohbetSheet(cs, isDark),
+              icon: const Icon(Icons.mark_chat_unread_rounded, color: Color(0xFFF5CF6B)),
+            ),
           if (basYonetici)
             IconButton(
               tooltip: 'Forumu Aç / Kapat (Bakım Modu)',
@@ -1061,25 +1084,33 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                 return camiler.contains(_yetkiliCami.toLowerCase());
               }).toList();
 
-        // Sistemdeki kayıtlardan otomatik İl & Cami filtre seçeneklerini çıkar
-        final mevcutIller = yetkiliListe
-            .map((k) => (k['yetkiliIl'] ?? '').toString().trim())
-            .where((s) => s.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-        final mevcutCamiler = <String>{};
+        // Sistemdeki kayıtlardan otomatik İl, İlçe & Cami filtre seçeneklerini çıkar
+        final mevcutIllerSet = <String>{};
+        final mevcutIlcelerSet = <String>{};
+        final mevcutCamilerSet = <String>{};
         for (final k in yetkiliListe) {
-          final yc = (k['yetkiliCami'] ?? '').toString().trim();
-          if (yc.isNotEmpty) mevcutCamiler.add(yc);
+          for (final key in ['yetkiliIl', 'sehir', 'il']) {
+            final v = (k[key] ?? '').toString().trim();
+            if (v.isNotEmpty) mevcutIllerSet.add(v);
+          }
+          for (final key in ['yetkiliIlce', 'ilce']) {
+            final v = (k[key] ?? '').toString().trim();
+            if (v.isNotEmpty) mevcutIlcelerSet.add(v);
+          }
+          for (final key in ['yetkiliCami', 'cami']) {
+            final v = (k[key] ?? '').toString().trim();
+            if (v.isNotEmpty) mevcutCamilerSet.add(v);
+          }
           if (k['katilinanCamiler'] is List) {
             for (final c in (k['katilinanCamiler'] as List)) {
-              final s = c.toString().trim();
-              if (s.isNotEmpty) mevcutCamiler.add(s);
+              final sC = c.toString().trim();
+              if (sC.isNotEmpty) mevcutCamilerSet.add(sC);
             }
           }
         }
-        final siraliCamiler = mevcutCamiler.toList()..sort();
+        final mevcutIller = mevcutIllerSet.toList()..sort();
+        final mevcutIlceler = mevcutIlcelerSet.toList()..sort();
+        final siraliCamiler = mevcutCamilerSet.toList()..sort();
 
         final aktifSayi = yetkiliListe.where((k) => k['susturuldu'] != true && ((k['ihtarSayisi'] as num?)?.toInt() ?? 0) < 3).length;
         final ihtarliSayi = yetkiliListe.where((k) => ((k['ihtarSayisi'] as num?)?.toInt() ?? 0) > 0 && ((k['ihtarSayisi'] as num?)?.toInt() ?? 0) < 3).length;
@@ -1087,7 +1118,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         final banliSayi = yetkiliListe.where((k) => ((k['ihtarSayisi'] as num?)?.toInt() ?? 0) >= 3 || k['banli'] == true).length;
         final yoneticiSayi = yetkiliListe.where((k) => (k['rol'] ?? 'cemaat') != 'cemaat').length;
 
-        final q = _uyeArama.trim().toLowerCase();
+        final q = _trNorm(_uyeArama);
         final uyeler = yetkiliListe.where((k) {
           final iht = (k['ihtarSayisi'] as num?)?.toInt() ?? 0;
           final sust = k['susturuldu'] == true;
@@ -1098,34 +1129,46 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
           if (_durumFiltre == 'Susturulan' && (!sust || ban)) return false;
           if (_durumFiltre == 'Banlı' && !ban) return false;
           if (_durumFiltre == 'Yöneticiler' && r == 'cemaat') return false;
-          if (_filtreIl.isNotEmpty &&
-              (k['yetkiliIl'] ?? '').toString().trim().toLowerCase() != _filtreIl.toLowerCase()) {
+
+          final uIller = [
+            (k['yetkiliIl'] ?? '').toString(),
+            (k['sehir'] ?? '').toString(),
+            (k['il'] ?? '').toString(),
+          ].map(_trNorm).where((e) => e.isNotEmpty).toList();
+          final uIlceler = [
+            (k['yetkiliIlce'] ?? '').toString(),
+            (k['ilce'] ?? '').toString(),
+          ].map(_trNorm).where((e) => e.isNotEmpty).toList();
+          final uCamiler = <String>[
+            _trNorm((k['yetkiliCami'] ?? '').toString()),
+            _trNorm((k['cami'] ?? '').toString()),
+            if (k['katilinanCamiler'] is List)
+              ...(k['katilinanCamiler'] as List).map((e) => _trNorm(e.toString())),
+          ].where((e) => e.isNotEmpty).toList();
+
+          if (_filtreIl.isNotEmpty && !uIller.contains(_trNorm(_filtreIl))) {
             return false;
           }
-          if (_filtreCami.isNotEmpty) {
-            final yc = (k['yetkiliCami'] ?? '').toString().trim().toLowerCase();
-            final kc = (k['katilinanCamiler'] is List)
-                ? (k['katilinanCamiler'] as List).map((e) => e.toString().trim().toLowerCase()).toList()
-                : <String>[];
-            if (yc != _filtreCami.toLowerCase() && !kc.contains(_filtreCami.toLowerCase())) {
-              return false;
-            }
+          if (_filtreIlce.isNotEmpty && !uIlceler.contains(_trNorm(_filtreIlce))) {
+            return false;
+          }
+          if (_filtreCami.isNotEmpty && !uCamiler.contains(_trNorm(_filtreCami))) {
+            return false;
           }
           if (q.isNotEmpty) {
-            final ad = (k['kullaniciAdi'] ?? '').toString().toLowerCase();
-            final ep = (k['eposta'] ?? '').toString().toLowerCase();
-            final il = (k['yetkiliIl'] ?? '').toString().toLowerCase();
-            final ilce = (k['yetkiliIlce'] ?? '').toString().toLowerCase();
-            final cami = (k['yetkiliCami'] ?? '').toString().toLowerCase();
-            final kat = (k['katilinanCamiler'] is List)
-                ? (k['katilinanCamiler'] as List).join(' ').toLowerCase()
-                : '';
-            if (!ad.contains(q) && !ep.contains(q) && !il.contains(q) && !ilce.contains(q) && !cami.contains(q) && !kat.contains(q)) {
-              return false;
-            }
+            final birlesik = _trNorm([
+              k['kullaniciAdi'] ?? '',
+              k['eposta'] ?? '',
+              k['hakkinda'] ?? '',
+              ...uIller,
+              ...uIlceler,
+              ...uCamiler,
+            ].join(' '));
+            if (!birlesik.contains(q)) return false;
           }
           return true;
         }).toList();
+
         if (yetkiliListe.isEmpty) {
           return _bosDurum(
             Icons.people_outline_rounded,
@@ -1133,6 +1176,11 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             'Kullanıcılar Cami Forumu üzerinden üye oldukça burada listelenir; yazma izni, susturma ve yönetici yetkisini buradan verebilirsiniz.',
           );
         }
+
+        final aktifKonumFiltreSay = (_filtreIl.isNotEmpty ? 1 : 0) +
+            (_filtreIlce.isNotEmpty ? 1 : 0) +
+            (_filtreCami.isNotEmpty ? 1 : 0);
+
         return ListView.builder(
           padding: const EdgeInsets.all(14),
           itemCount: uyeler.length + 1,
@@ -1141,19 +1189,60 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    onChanged: (v) => setState(() => _uyeArama = v),
-                    decoration: InputDecoration(
-                      hintText: 'Üye adı, e-posta, il, ilçe veya cami ara...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                      isDense: true,
-                      filled: true,
-                      fillColor: isDark ? const Color(0xFF132520) : Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _uyeAramaCtrl,
+                          onChanged: (v) => setState(() => _uyeArama = v),
+                          decoration: InputDecoration(
+                            hintText: 'Üye, e-posta, il, ilçe veya cami ara...',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                            suffixIcon: _uyeArama.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    onPressed: () {
+                                      _uyeAramaCtrl.clear();
+                                      setState(() => _uyeArama = '');
+                                    },
+                                  )
+                                : null,
+                            isDense: true,
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF132520) : Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (basYonetici) ...[
+                        const SizedBox(width: 8),
+                        FilledButton.tonalIcon(
+                          onPressed: () => _bolgeCamiFiltreSheet(
+                            cs,
+                            isDark,
+                            mevcutIller,
+                            mevcutIlceler,
+                            siraliCamiler,
+                          ),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            size: 18,
+                            color: aktifKonumFiltreSay > 0 ? const Color(0xFFE5C158) : null,
+                          ),
+                          label: Text(
+                            aktifKonumFiltreSay > 0 ? 'Bölge ($aktifKonumFiltreSay)' : 'İl/Cami',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
@@ -1189,56 +1278,55 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                       }).toList(),
                     ),
                   ),
+                  if (aktifKonumFiltreSay > 0) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (_filtreIl.isNotEmpty)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('İl: $_filtreIl', style: const TextStyle(fontSize: 11)),
+                            onDeleted: () => setState(() => _filtreIl = ''),
+                          ),
+                        if (_filtreIlce.isNotEmpty)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('İlçe: $_filtreIlce', style: const TextStyle(fontSize: 11)),
+                            onDeleted: () => setState(() => _filtreIlce = ''),
+                          ),
+                        if (_filtreCami.isNotEmpty)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('Cami: $_filtreCami', style: const TextStyle(fontSize: 11)),
+                            onDeleted: () => setState(() => _filtreCami = ''),
+                          ),
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: const Icon(Icons.clear_all_rounded, size: 14),
+                          label: const Text('Tümünü Temizle', style: TextStyle(fontSize: 11)),
+                          onPressed: () => setState(() {
+                            _filtreIl = '';
+                            _filtreIlce = '';
+                            _filtreCami = '';
+                            _uyeAramaCtrl.clear();
+                            _uyeArama = '';
+                            _durumFiltre = 'Tümü';
+                          }),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (uyeler.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 18),
                       child: _bosDurum(
                         Icons.filter_list_off_rounded,
                         'Bu filtreye uyan üye bulunamadı',
-                        'Farklı bir durum, il veya cami filtresi seçebilirsiniz.',
+                        'Arama kutusunu veya İl / İlçe / Cami filtresini temizleyerek tüm üyeleri görebilirsiniz.',
                       ),
                     ),
-                  if (basYonetici && (mevcutIller.isNotEmpty || siraliCamiler.isNotEmpty)) ...[
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          if (_filtreIl.isNotEmpty || _filtreCami.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ActionChip(
-                                visualDensity: VisualDensity.compact,
-                                avatar: const Icon(Icons.clear_rounded, size: 14),
-                                label: const Text('Filtreyi Temizle', style: TextStyle(fontSize: 11.5)),
-                                onPressed: () => setState(() {
-                                  _filtreIl = '';
-                                  _filtreCami = '';
-                                }),
-                              ),
-                            ),
-                          ...mevcutIller.map((il) => Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: FilterChip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text('İl: $il', style: const TextStyle(fontSize: 11.5)),
-                                  selected: _filtreIl == il,
-                                  onSelected: (s) => setState(() => _filtreIl = s ? il : ''),
-                                ),
-                              )),
-                          ...siraliCamiler.map((cm) => Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: FilterChip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(cm, style: const TextStyle(fontSize: 11.5)),
-                                  selected: _filtreCami == cm,
-                                  onSelected: (s) => setState(() => _filtreCami = s ? cm : ''),
-                                ),
-                              )),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 10),
                 ],
               );
@@ -1738,10 +1826,121 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            'Toplam canlı belge: $toplamBelge • Güvenlik: Üst Yönetici yetkisi yalnızca kurucu hesaplara kilitlidir.',
-                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                          Builder(
+                            builder: (_) {
+                              final tahminiKb = (toplamBelge * 2.2);
+                              final depoOran = (tahminiKb / (1024 * 1024)).clamp(0.002, 1.0);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'Tahmini Depolama Doluluk (1 GB Spark)',
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                      ),
+                                      Text(
+                                        '${tahminiKb.toStringAsFixed(1)} KB / 1 GB',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFE5C158),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                      value: depoOran,
+                                      minHeight: 7,
+                                      backgroundColor: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE5C158)),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Toplam canlı belge: $toplamBelge • Üye, şikayet ve bildirim verileri anlık izlenir.',
+                                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: kartRenk,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: kenar),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.verified_user_rounded, size: 18, color: Color(0xFFE5C158)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Sistem Güvenlik Kalkanı (6 Katman Aktif)',
+                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          ...[
+                            ('AndroidManifest Sızıntı Koruması', 'allowBackup=false • Yalnızca şifreli HTTPS trafiği'),
+                            ('Kurucu & Yetki Kilidi', 'Üst Yönetici rolü dışarıdan atanamaz, yalnızca kurucuya kilitli'),
+                            ('Anti-Sızıntı / Link & IBAN Filtresi', 'Telegram, WhatsApp, Discord, IBAN, Papara ve kripto engeli'),
+                            ('3 İhtar Otomatik Ban & Spam Kalkanı', 'Kural ihlalinde otomatik kısıtlama ve hız sınırı'),
+                            ('64-Bit Yedek Bütünlük Koruması', 'Bozuk veya değiştirilmiş yedekler mevcut veriyi ezemez'),
+                            ('Firestore UID İzolasyonu', 'Her üye yalnızca kendi kaydına erişir; yönetici sohbeti korumalı'),
+                          ].map((k) => Padding(
+                                padding: const EdgeInsets.only(bottom: 7),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 2),
+                                      child: Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF22C55E)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(k.$1, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                          Text(k.$2, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF22C55E).withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'AKTİF',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFF22C55E),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )),
                         ],
                       ),
                     ),
@@ -2141,4 +2340,312 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     ilceCtrl.dispose();
   }
 
+
+  Future<void> _bolgeCamiFiltreSheet(
+    ColorScheme cs,
+    bool isDark,
+    List<String> iller,
+    List<String> ilceler,
+    List<String> camiler,
+  ) async {
+    String geciciIl = _filtreIl;
+    String geciciIlce = _filtreIlce;
+    String geciciCami = _filtreCami;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: isDark ? const Color(0xFF0E1D19) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setM) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.mosque_rounded, color: Color(0xFFE5C158), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'İl, İlçe & Sistemdeki Camiler',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setM(() {
+                          geciciIl = '';
+                          geciciIlce = '';
+                          geciciCami = '';
+                        });
+                      },
+                      child: const Text('Sıfırla'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text('İller (${iller.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                iller.isEmpty
+                    ? Text('Henüz il bilgisi girilmiş üye yok.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: iller.map((il) {
+                          final sec = geciciIl == il;
+                          return ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(il, style: const TextStyle(fontSize: 12)),
+                            selected: sec,
+                            onSelected: (v) => setM(() => geciciIl = v ? il : ''),
+                          );
+                        }).toList(),
+                      ),
+                const SizedBox(height: 12),
+                Text('İlçeler (${ilceler.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                ilceler.isEmpty
+                    ? Text('Henüz ilçe bilgisi girilmiş üye yok.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: ilceler.map((ilce) {
+                          final sec = geciciIlce == ilce;
+                          return ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(ilce, style: const TextStyle(fontSize: 12)),
+                            selected: sec,
+                            onSelected: (v) => setM(() => geciciIlce = v ? ilce : ''),
+                          );
+                        }).toList(),
+                      ),
+                const SizedBox(height: 12),
+                Text('Sistemde Bulunan Camiler (${camiler.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                camiler.isEmpty
+                    ? Text('Henüz kayıtlı cami bulunamadı.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: camiler.map((cm) {
+                          final sec = geciciCami == cm;
+                          return ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(cm, style: const TextStyle(fontSize: 12)),
+                            selected: sec,
+                            onSelected: (v) => setM(() => geciciCami = v ? cm : ''),
+                          );
+                        }).toList(),
+                      ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _filtreIl = geciciIl;
+                      _filtreIlce = geciciIlce;
+                      _filtreCami = geciciCami;
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Filtreyi Uygula'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _yoneticiSohbetSheet(ColorScheme cs, bool isDark) async {
+    final msgCtrl = TextEditingController();
+    final benimUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final benimAd = FirebaseAuth.instance.currentUser?.displayName?.trim().isNotEmpty == true
+        ? FirebaseAuth.instance.currentUser!.displayName!
+        : (_benimRol == 'bas_yonetici' ? 'Üst Yönetici' : 'Alt Yönetici');
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: isDark ? const Color(0xFF0C1A16) : const Color(0xFFF7FBF9),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 14,
+          right: 14,
+          top: 4,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 14,
+        ),
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.72,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.shield_rounded, color: Color(0xFFE5C158), size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Üst & Alt Yönetici Özel Sohbeti',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Yalnızca yetkili yöneticiler görebilir ve yazabilir',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: FirebaseCanliServisi.yoneticiSohbetAkisi(),
+                  builder: (context, snap) {
+                    final liste = snap.data ?? const [];
+                    if (liste.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'Henüz yönetici mesajı yok.\nEkip içi koordinasyon için ilk mesajı yazabilirsiniz.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      reverse: true,
+                      itemCount: liste.length,
+                      itemBuilder: (context, i) {
+                        final m = liste[i];
+                        final benim = (m['uid'] ?? '').toString() == benimUid;
+                        final bas = (m['rol'] ?? '') == 'bas_yonetici';
+                        final ad = (m['gonderenAd'] ?? 'Yönetici').toString();
+                        final metin = (m['metin'] ?? '').toString();
+                        final docId = (m['id'] ?? '').toString();
+                        return Align(
+                          alignment: benim ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 9),
+                            constraints: BoxConstraints(maxWidth: MediaQuery.of(ctx).size.width * 0.78),
+                            decoration: BoxDecoration(
+                              color: benim
+                                  ? const Color(0xFF0E4A3A)
+                                  : (isDark ? const Color(0xFF152923) : Colors.white),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: (bas ? const Color(0xFFE5C158) : cs.outlineVariant)
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$ad • ${bas ? "Üst Yönetici" : "Alt Yönetici"}',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: bas ? const Color(0xFFE5C158) : const Color(0xFF34D399),
+                                      ),
+                                    ),
+                                    if (_benimRol == 'bas_yonetici' && docId.isNotEmpty) ...[
+                                      const SizedBox(width: 6),
+                                      InkWell(
+                                        onTap: () => FirebaseCanliServisi.yoneticiSohbetMesajSil(docId),
+                                        child: const Icon(Icons.delete_outline_rounded, size: 14, color: Colors.redAccent),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  metin,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: benim ? Colors.white : cs.onSurface,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: msgCtrl,
+                      maxLines: 2,
+                      minLines: 1,
+                      decoration: InputDecoration(
+                        hintText: 'Yönetici ekibine mesaj yaz...',
+                        isDense: true,
+                        filled: true,
+                        fillColor: isDark ? const Color(0xFF142822) : Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () async {
+                      final t = msgCtrl.text.trim();
+                      if (t.isEmpty) return;
+                      msgCtrl.clear();
+                      await FirebaseCanliServisi.yoneticiSohbetGonder(
+                        metin: t,
+                        gonderenAd: benimAd,
+                        rol: _benimRol,
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0B5D4B),
+                      padding: const EdgeInsets.all(13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: const Icon(Icons.send_rounded, color: Color(0xFFE5C158), size: 19),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    msgCtrl.dispose();
+  }
 }

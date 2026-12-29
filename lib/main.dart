@@ -519,6 +519,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       final yeniSeri = (sonTamGun == dunKey) ? _seriGun + 1 : 1;
       await prefs.setInt('namaz_seri_gun', yeniSeri);
       await prefs.setString('namaz_seri_son_tam_gun', bugunKey);
+      FirebaseCanliServisi.namazSeriBulutaKaydet(
+        seriGun: yeniSeri,
+        bugunKilinan: _bugunKilinanlar.length,
+      );
       if (mounted) {
         setState(() => _seriGun = yeniSeri);
         _besVakitTebrikGoster(yeniSeri);
@@ -1070,11 +1074,9 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                         ),
                       ),
                       Positioned.fill(
-                        child: CustomPaint(
-                          painter: OzelGunHeroPainter(
-                            tip: aktifTema.tip,
-                            vurgu: aktifTema.vurgu,
-                          ),
+                        child: OzelGunCanliEfektKatmani(
+                          tip: aktifTema.tip,
+                          vurgu: aktifTema.vurgu,
                         ),
                       ),
                       SizedBox(

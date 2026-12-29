@@ -753,7 +753,14 @@ class _DualarEkraniState extends State<DualarEkrani> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Dualar & Zikirmatik'),
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFFE5C158)),
+              SizedBox(width: 8),
+              Text('Dualar & Zikirmatik', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            ],
+          ),
           centerTitle: true,
           actions: [
             IconButton(
@@ -883,31 +890,71 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                         arapca: d.arapca,
                                         sesUrl: d.sesUrl,
                                       ))
-                                        IconButton(
-                                          visualDensity: VisualDensity.compact,
-                                          tooltip: DuaSesServisi.calanId == d.id
-                                              ? 'Durdur'
-                                              : 'Hoca tilavetiyle dinle',
-                                          onPressed: () async {
-                                            await DuaSesServisi.calVeyaDurdur(
-                                              id: d.id,
-                                              baslik: d.baslik,
-                                              arapca: d.arapca,
-                                              sesUrl: d.sesUrl,
-                                              onBitti: () {
-                                                if (mounted) setState(() {});
-                                              },
-                                            );
-                                            if (mounted) setState(() {});
-                                          },
-                                          icon: Icon(
-                                            DuaSesServisi.calanId == d.id
-                                                ? Icons.stop_circle_rounded
-                                                : Icons.volume_up_rounded,
-                                            size: 21,
-                                            color: DuaSesServisi.calanId == d.id
-                                                ? const Color(0xFFD97706)
-                                                : cs.primary,
+                                        Padding(
+                                          padding: const EdgeInsets.only(right: 4),
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(20),
+                                            onTap: () async {
+                                              await DuaSesServisi.calVeyaDurdur(
+                                                id: d.id,
+                                                baslik: d.baslik,
+                                                arapca: d.arapca,
+                                                sesUrl: d.sesUrl,
+                                                onBitti: () {
+                                                  if (mounted) setState(() {});
+                                                },
+                                              );
+                                              if (mounted) setState(() {});
+                                            },
+                                            child: AnimatedContainer(
+                                              duration: const Duration(milliseconds: 220),
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 11,
+                                                vertical: 6,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: DuaSesServisi.calanId == d.id
+                                                      ? const [Color(0xFFD97706), Color(0xFFB45309)]
+                                                      : const [Color(0xFF0B5D4B), Color(0xFF0F7660)],
+                                                ),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: Border.all(
+                                                  color: const Color(0xFFE5C158).withValues(alpha: 0.7),
+                                                ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: (DuaSesServisi.calanId == d.id
+                                                            ? const Color(0xFFD97706)
+                                                            : const Color(0xFF0B5D4B))
+                                                        .withValues(alpha: 0.30),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    DuaSesServisi.calanId == d.id
+                                                        ? Icons.pause_rounded
+                                                        : Icons.play_arrow_rounded,
+                                                    size: 16,
+                                                    color: const Color(0xFFFDE68A),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    DuaSesServisi.calanId == d.id ? 'Durdur' : 'Dinle',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       IconButton(
@@ -1159,14 +1206,34 @@ class _DualarEkraniState extends State<DualarEkrani> {
                     style: Theme.of(context)
                         .textTheme
                         .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w900),
+                        ?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.2,
+                        ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Hedef $hedef  •  $tur. Tur',
-                    style: TextStyle(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: Theme.of(context).brightness == Brightness.dark
+                            ? const [Color(0xFF102822), Color(0xFF0A1B17)]
+                            : const [Color(0xFFF3EFE2), Color(0xFFEAE3CE)],
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      'Hedef: $hedef  •  Kalan: ${hedef - (_sayac % hedef)}  •  $tur. Tur',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFFDE68A)
+                            : const Color(0xFF0B5D4B),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -1197,9 +1264,19 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                 parlakRenk: _tesbihTemalari[_tesbihTema].$4,
                               ),
                             ),
+                            SizedBox(
+                              width: 196,
+                              height: 196,
+                              child: CircularProgressIndicator(
+                                value: hedef > 0 ? ((_sayac % hedef) / hedef).clamp(0.0, 1.0) : 0.0,
+                                strokeWidth: 4.5,
+                                backgroundColor: const Color(0xFFE5C158).withValues(alpha: 0.14),
+                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE5C158)),
+                              ),
+                            ),
                             Container(
-                              width: 170,
-                              height: 170,
+                              width: 174,
+                              height: 174,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 gradient: RadialGradient(
@@ -1210,15 +1287,18 @@ class _DualarEkraniState extends State<DualarEkrani> {
                                   ],
                                 ),
                                 border: Border.all(
-                                  color: _tesbihTemalari[_tesbihTema]
-                                      .$4
-                                      .withValues(alpha: 0.65),
-                                  width: 2,
+                                  color: const Color(0xFFE5C158).withValues(alpha: 0.85),
+                                  width: 2.2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.35),
-                                    blurRadius: 18,
+                                    color: _tesbihTemalari[_tesbihTema].$2.withValues(alpha: 0.42),
+                                    blurRadius: 24,
+                                    spreadRadius: 2,
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.38),
+                                    blurRadius: 16,
                                     offset: const Offset(0, 8),
                                   ),
                                 ],
