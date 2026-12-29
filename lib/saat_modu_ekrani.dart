@@ -34,7 +34,7 @@ class _SaatModuEkraniState extends State<SaatModuEkrani> {
   static const _saatPlayWebUrl =
       'https://play.google.com/store/apps/details?id=com.ersanak.huzurvakti.wear';
   static const _saatApkUrl =
-      'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/huzur-vakti-saat.apk';
+      'https://github.com/akersan1999-rgb/huzur-vakti-saat/releases/latest/download/huzur-vakti-saat.apk';
 
   @override
   void initState() {
