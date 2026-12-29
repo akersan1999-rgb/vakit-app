@@ -189,7 +189,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
             : TabBar(
                 tabs: basYonetici
                     ? const [
-                        Tab(icon: Icon(Icons.monitoring_rounded, size: 17), text: 'İzleme'),
+                        Tab(icon: Icon(Icons.analytics_rounded, size: 17), text: 'İzleme'),
                         Tab(icon: Icon(Icons.notifications_active_rounded, size: 17), text: 'Bildirim'),
                         Tab(icon: Icon(Icons.forum_rounded, size: 17), text: 'Forum'),
                         Tab(icon: Icon(Icons.flag_rounded, size: 17), text: 'Şikayet'),
@@ -1587,11 +1587,11 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
         final maxCami = topCamiler.isNotEmpty ? topCamiler.first.value : 1;
 
         return StreamBuilder<List<Map<String, dynamic>>>(
-          stream: FirebaseCanliServisi.geriBildirimlerAkisi(),
+          stream: FirebaseCanliServisi.tumGeriBildirimlerAkisi(),
           builder: (context, fbSnap) {
             final bildirimSay = (fbSnap.data ?? []).length;
             return StreamBuilder<List<Map<String, dynamic>>>(
-              stream: FirebaseCanliServisi.sikayetlerAkisi(),
+              stream: FirebaseCanliServisi.tumSikayetlerAkisi(),
               builder: (context, sikSnap) {
                 final sikayetSay = (sikSnap.data ?? []).length;
                 final toplamBelge = toplamUye + bildirimSay + sikayetSay;

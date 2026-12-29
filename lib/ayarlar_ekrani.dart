@@ -13,6 +13,7 @@ import 'hata_rapor_servisi.dart';
 import 'main.dart';
 import 'kuran_ekrani.dart';
 import 'ozel_gun_tema.dart';
+import 'tema.dart';
 import 'saat_modu_ekrani.dart';
 import 'sehirler.dart';
 

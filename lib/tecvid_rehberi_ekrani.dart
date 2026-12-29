@@ -187,7 +187,7 @@ class TecvidRehberiEkrani extends StatelessWidget {
       hukum: 'Okuyana & Dinleyene Secde Vaciptir',
       renk: Color(0xFF9333EA),
       aciklama:
-          'Kur\'an-ı Kerim'de 14 yerde bulunan secde ayetlerinin sonunda yer alır. Bu ayet okunduğunda veya dinlendiğinde 1 kez tilâvet secdesi yapılır.',
+          'Kur\'an-ı Kerim\'de 14 yerde bulunan secde ayetlerinin sonunda yer alır. Bu ayet okunduğunda veya dinlendiğinde 1 kez tilâvet secdesi yapılır.',
       ornek: 'Alak 19 • وَاسْجُدْ وَاقْتَرِبْ ۩',
     ),
     _VakifDurak(

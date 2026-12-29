@@ -1119,9 +1119,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                   ],
                 ),
                 content: Text(
-                  '$ihtarMsg
-
-Lütfen topluluk kurallarına riayet edin. 3. ihtarda forum erişiminiz otomatik olarak kısıtlanır.',
+                  '$ihtarMsg\n\nLütfen topluluk kurallarına riayet edin. 3. ihtarda forum erişiminiz otomatik olarak kısıtlanır.',
                   style: const TextStyle(height: 1.45),
                 ),
                 actions: [
