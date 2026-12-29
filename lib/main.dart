@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
@@ -118,12 +119,14 @@ class _VakitAppState extends State<VakitApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<String>(
+      valueListenable: temaPaletiNotifier,
+      builder: (context, paletKod, _) => MaterialApp(
       title: 'Huzur Vakti',
       debugShowCheckedModeBanner: false,
       themeMode: _temaModu,
-      theme: HuzurTema.acikTema,
-      darkTheme: HuzurTema.koyuTema,
+      theme: HuzurTema.acikTemaStili(paletKod),
+      darkTheme: HuzurTema.koyuTemaStili(paletKod),
       builder: (context, child) {
         return ValueListenableBuilder<bool>(
           valueListenable: buyukYaziModuNotifier,
@@ -143,6 +146,7 @@ class _VakitAppState extends State<VakitApp> {
       home: AnaIskelet(
         koyuMod: _temaModu == ThemeMode.dark,
         onTemaDegistir: _temaDegistir,
+      ),
       ),
     );
   }
@@ -821,27 +825,24 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     final cs = Theme.of(context).colorScheme;
     final koyu = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: vurgulu
-          ? (koyu ? const Color(0xFF122C24) : const Color(0xFFFDF8EA))
-          : (koyu ? const Color(0xFF131D20) : Colors.white),
-      borderRadius: BorderRadius.circular(18),
+      color: koyu ? const Color(0xFF10241E) : const Color(0xFFFDFBF4),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: vurgulu
-                  ? const Color(0xFFE5C158).withValues(alpha: 0.5)
-                  : cs.outlineVariant.withValues(alpha: koyu ? 0.28 : 0.45),
+              color: const Color(0xFFE5C158).withValues(alpha: koyu ? 0.42 : 0.52),
+              width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: koyu ? 0.16 : 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
+                color: Colors.black.withValues(alpha: koyu ? 0.18 : 0.05),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
@@ -1149,13 +1150,19 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                               height: 162,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0x7A041612),
+                                gradient: const RadialGradient(
+                                  colors: [Color(0xAA0C3A2E), Color(0xCC041612)],
+                                ),
+                                border: Border.all(
+                                  color: const Color(0xFFE5C158).withValues(alpha: 0.42),
+                                  width: 1.4,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: const Color(0xFFE5C158)
-                                        .withValues(alpha: 0.16),
-                                    blurRadius: 24,
-                                    spreadRadius: 2,
+                                        .withValues(alpha: 0.24),
+                                    blurRadius: 26,
+                                    spreadRadius: 3,
                                   ),
                                 ],
                               ),
@@ -1372,36 +1379,57 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ),
             child: Row(
               children: vakitListesi.map((item) {
-                final (vakit, ad, _, zaman) = item;
+                final (vakit, ad, ikon, zaman) = item;
                 final aktif = vakit == suAnki;
                 return Expanded(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
+                    duration: const Duration(milliseconds: 260),
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
                     decoration: BoxDecoration(
-                      color: aktif
-                          ? const Color(0xFFE5C158).withValues(alpha: 0.2)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: aktif
+                          ? const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF0E4738), Color(0xFF08271F)],
+                            )
+                          : null,
+                      borderRadius: BorderRadius.circular(13),
                       border: aktif
                           ? Border.all(
-                              color: const Color(0xFFE5C158).withValues(alpha: 0.75),
+                              color: const Color(0xFFE5C158).withValues(alpha: 0.85),
+                              width: 1.1,
                             )
+                          : null,
+                      boxShadow: aktif
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFFE5C158).withValues(alpha: 0.22),
+                                blurRadius: 8,
+                              ),
+                            ]
                           : null,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(
+                          ikon,
+                          size: 13.5,
+                          color: aktif
+                              ? const Color(0xFFF6D97A)
+                              : cs.onSurfaceVariant.withValues(alpha: 0.72),
+                        ),
+                        const SizedBox(height: 3),
                         Text(
                           ad,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 9.8,
                             fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
                             color: aktif
-                                ? const Color(0xFFE5C158)
+                                ? const Color(0xFFF6D97A)
                                 : cs.onSurfaceVariant,
                           ),
                         ),
@@ -1410,9 +1438,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           saatFormat.format(zaman),
                           maxLines: 1,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 11.2,
                             fontWeight: FontWeight.w800,
-                            color: aktif ? const Color(0xFFE5C158) : cs.onSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: aktif ? Colors.white : cs.onSurface,
                           ),
                         ),
                       ],
@@ -1562,6 +1591,115 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Orta Ekran: Kâbe 7/24 Canlı Yayını (Mescid-i Harâm)
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              final yt = Uri.parse('https://www.youtube.com/SaudiQuranTv/live');
+              if (!await launchUrl(yt, mode: LaunchMode.externalApplication)) {
+                await launchUrl(
+                  Uri.parse('https://aloula.sba.sa/en/live/quran'),
+                  mode: LaunchMode.externalApplication,
+                );
+              }
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                height: 76,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: const Color(0xFFE5C158).withValues(alpha: 0.52),
+                  ),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset('assets/kabe_banner.jpg', fit: BoxFit.cover),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            const Color(0xFF061B15).withValues(alpha: 0.90),
+                            const Color(0xFF0B3D2E).withValues(alpha: 0.72),
+                            const Color(0xFF061B15).withValues(alpha: 0.82),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2626),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.fiber_manual_record, color: Colors.white, size: 9),
+                                SizedBox(width: 4),
+                                Text(
+                                  'CANLI',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          const Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Kâbe-i Muazzama 7/24 Canlı Yayın',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13.8,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Mescid-i Harâm resmi yayını • İzlemek için dokunun',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Color(0xFFE8DFC8),
+                                    fontSize: 11.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.play_circle_fill_rounded,
+                            color: Color(0xFFE5C158),
+                            size: 32,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -1739,57 +1877,76 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ],
           ),
           const SizedBox(height: 14),
-          // Günlük 5 Vakit Namaz Takip Çubuğu + Seri
+          // Günlük 5 Vakit Namaz Takip Çubuğu + Seri (İhtişamlı Zümrüt-Altın)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0A2E25), Color(0xFF13483A)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                width: 1.1,
+              ),
             ),
             child: Column(
               children: [
                 Row(
                   children: [
-                    Icon(Icons.verified_outlined, size: 18, color: cs.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      _mazeretModu ? 'Namaz Takibi Duraklatıldı (Mazeret)' : 'Bugünkü Namaz Takibi: ${_bugunKilinanlar.length}/5',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.verified_rounded, size: 16, color: Color(0xFFF6D97A)),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _mazeretModu ? 'Namaz Takibi Duraklatıldı' : 'Bugünkü Namaz Takibi • ${_bugunKilinanlar.length}/5',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: _mazeretModuDegistir,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
                           color: _mazeretModu
                               ? const Color(0xFFE5C158).withValues(alpha: 0.25)
-                              : cs.primary.withValues(alpha: 0.1),
+                              : Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFE5C158).withValues(alpha: 0.38),
+                          ),
                         ),
                         child: Text(
                           _mazeretModu ? 'Devam Et' : 'Mazeret',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: _mazeretModu ? const Color(0xFFE5C158) : cs.primary,
+                            color: Color(0xFFF6D97A),
                           ),
                         ),
                       ),
                     ),
                     if (_seriGun > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFC59B27).withValues(alpha: 0.2),
+                          color: const Color(0xFFE5C158).withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -1797,16 +1954,16 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           children: [
                             const Icon(
                               Icons.local_fire_department_rounded,
-                              size: 15,
-                              color: Color(0xFFD49B00),
+                              size: 14,
+                              color: Color(0xFFF6D97A),
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              '$_seriGun gün seri',
+                              '$_seriGun gün',
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFB58000),
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFF6D97A),
                               ),
                             ),
                           ],
@@ -1814,70 +1971,127 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
                     value: _bugunKilinanlar.length / 5.0,
                     minHeight: 6,
-                    backgroundColor: cs.primary.withValues(alpha: 0.14),
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF6D97A)),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 10),
-          // 6 Vakit Satırları + 5 Farz Namaz İçin Kılındı İşaretçisi
+          // 6 Vakit Satırları + 5 Farz Namaz İçin Kılındı İşaretçisi (İslami Zümrüt-Altın Kartlar)
           ...List.generate(vakitListesi.length, (i) {
             final (vakit, ad, ikon, zaman) = vakitListesi[i];
             final aktif = vakit == suAnki;
             final takipAnahtar = _besVakitAnahtarlar[vakit];
             final kilindi =
                 takipAnahtar != null && _bugunKilinanlar.contains(takipAnahtar);
+            final koyu = Theme.of(context).brightness == Brightness.dark;
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
-              duration: Duration(milliseconds: 220 + i * 60),
+              duration: Duration(milliseconds: 220 + i * 50),
               builder: (context, val, child) => Opacity(
                 opacity: val,
                 child: Transform.translate(
-                  offset: Offset(0, 12 * (1 - val)),
+                  offset: Offset(0, 10 * (1 - val)),
                   child: child,
                 ),
               ),
               child: Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
+                  horizontal: 13,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
+                  gradient: aktif
+                      ? const LinearGradient(
+                          colors: [Color(0xFF0E4537), Color(0xFF082820)],
+                        )
+                      : null,
                   color: aktif
-                      ? cs.primaryContainer
-                      : cs.surfaceContainerHighest,
+                      ? null
+                      : (koyu ? const Color(0xFF10241E) : const Color(0xFFFDFBF4)),
                   borderRadius: BorderRadius.circular(16),
-                  border: aktif
-                      ? Border.all(color: cs.primary, width: 1.5)
+                  border: Border.all(
+                    color: aktif
+                        ? const Color(0xFFE5C158)
+                        : const Color(0xFFE5C158).withValues(alpha: koyu ? 0.24 : 0.34),
+                    width: aktif ? 1.35 : 0.9,
+                  ),
+                  boxShadow: aktif
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFE5C158).withValues(alpha: 0.18),
+                            blurRadius: 10,
+                          ),
+                        ]
                       : null,
                 ),
                 child: Row(
                   children: [
-                    Icon(ikon, color: aktif ? cs.primary : cs.onSurfaceVariant),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: aktif
+                            ? const Color(0xFFE5C158).withValues(alpha: 0.22)
+                            : cs.primary.withValues(alpha: 0.12),
+                      ),
+                      child: Icon(
+                        ikon,
+                        size: 18,
+                        color: aktif ? const Color(0xFFF6D97A) : cs.primary,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        ad,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight:
-                                  aktif ? FontWeight.bold : FontWeight.w500,
+                      child: Row(
+                        children: [
+                          Text(
+                            ad,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                              color: aktif ? Colors.white : cs.onSurface,
                             ),
+                          ),
+                          if (aktif) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE5C158),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Text(
+                                'ŞU AN',
+                                style: TextStyle(
+                                  color: Color(0xFF062820),
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     Text(
                       saatFormat.format(zaman),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: aktif ? cs.primary : null,
-                          ),
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: aktif ? const Color(0xFFF6D97A) : cs.onSurface,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     if (takipAnahtar != null)
@@ -1888,11 +2102,11 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                           padding: const EdgeInsets.all(4),
                           child: Icon(
                             kilindi
-                                ? Icons.check_circle
-                                : Icons.radio_button_unchecked,
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
                             color: kilindi
-                                ? Colors.green.shade600
-                                : cs.outline.withValues(alpha: 0.6),
+                                ? const Color(0xFF22C55E)
+                                : (aktif ? Colors.white54 : cs.outline.withValues(alpha: 0.55)),
                             size: 22,
                           ),
                         ),
@@ -1908,8 +2122,14 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: cs.secondaryContainer.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(16),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF10241E)
+                  : const Color(0xFFFDFBF4),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFFE5C158).withValues(alpha: 0.42),
+                width: 1.0,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -423,12 +423,20 @@ class _NamazRehberiEkraniState extends State<NamazRehberiEkrani> {
       not: 'Ramazan gecelerinde yatsı namazından sonra 2\'şer veya 4\'er rekat halinde kılınır.',
     ),
     _RekatBilgi(
-      ad: 'Bayram Namazı',
+      ad: 'Ramazan Bayramı Namazı',
       toplam: 2,
       parcalar: [
-        ('2 Vacip', 2, _vacipRenk),
+        ('2 Vacip (6 Zâid Tekbir)', 2, _vacipRenk),
       ],
-      not: 'Ramazan ve Kurban Bayramı sabahlarında güneş doğduktan ~45 dk sonra cemaatle kılınır.',
+      not: '1. Rekât: "Niyet ettim Allah rızası için Ramazan Bayramı namazını kılmaya, uydum hazır olan imama" denir. İftitah tekbiri + Sübhâneke okunur. Ardından imamla birlikte 3 ZÂİD TEKBİR alınır (ilk 2\'de eller yana salınır, 3.\'de bağlanır). İmam Fâtiha + zamm-ı sûre okur, rükû ve secdeler yapılır.\n2. Rekât: İmam Fâtiha + zamm-ı sûre okur. Rükûya gitmeden önce 3 ZÂİD TEKBİR alınır (3\'ünde de eller yana salınır), 4. tekbirde eller kaldırılmadan rükûya gidilir. Secde, tahiyyat ve selamla namaz biter; ardından Bayram Hutbesi dinlenir. (Namazdan önce hurma gibi tatlı bir şey yemek ve fıtır sadakasını vermek sünnettir.)',
+    ),
+    _RekatBilgi(
+      ad: 'Kurban Bayramı Namazı & Teşrik',
+      toplam: 2,
+      parcalar: [
+        ('2 Vacip + 23 Vakit Teşrik', 2, _vacipRenk),
+      ],
+      not: '1. Rekât: "Niyet ettim Allah rızası için Kurban Bayramı namazını kılmaya, uydum hazır olan imama" denir. İftitah tekbiri + Sübhâneke okunur; 3 ZÂİD TEKBİR alınır (ilk 2\'de eller yana salınır, 3.\'de bağlanır). Fâtiha + zamm-ı sûre, rükû ve secdeler yapılır.\n2. Rekât: İmam Fâtiha + zamm-ı sûre okur. Rükû öncesi 3 ZÂİD TEKBİR alınır (eller yana salınır), 4. tekbirle rükûya gidilir. Selamdan sonra Bayram Hutbesi dinlenir. (Namazdan sonra kurban kesilene kadar bir şey yememek müstehaptır.)\nTEŞRİK TEKBİRİ (Vacip): Arefe günü sabah namazından Bayramın 4. günü ikindi namazına kadar 23 vakit farz namazdan sonra: "Allâhu Ekber Allâhu Ekber, Lâ ilâhe illallâhu vallâhu Ekber, Allâhu Ekber ve lillâhil-hamd."',
     ),
   ];
 

@@ -121,6 +121,27 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
           'Hem Süleymân-ı fakîre rahmet et\nYoldaşı îmân mekânın cennet et\n\n'
           'Ümmetinden râzı olsun ol Muîn\nRahmetullâhi aleyhim ecmaîn!',
     ),
+    _MevlidBolum(
+      baslik: '6. Tevhîd & Salavât Bahri',
+      altBaslik: 'Allah\'ın Birliği ve Aşk ile Salavât',
+      arapca: 'لَا إِلٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَسُولُ اللّٰهِ',
+      sesUrl: '$_sesTaban/mevlid_tevhid.mp3',
+      metin:
+          'Birdir Allah andan artık Tanrı yok\nYaradılmış cümle âlem şeksiz O\'ndan gayrı yok\n\n'
+          'Kudretiyle yarattı yerleri ve gökleri\nRahmetiyle donattı inanmış gönülleri\n\n'
+          'Cümle mahlûkat O\'nu zikreder her an\nHamd ü senâ yalnız O\'nadır ey cân\n\n'
+          'Ger dileseniz bulasız oddan necât\nAşk ile derd ile edin es-salât!',
+    ),
+    _MevlidBolum(
+      baslik: '7. Vefât-ı Nebî & Hatim Kapanışı',
+      altBaslik: 'Resûlullah\'a Özlem ve Toplu Bağışlama',
+      arapca: 'إِنَّ اللّٰهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ',
+      sesUrl: '$_sesTaban/mevlid_vefat_hatim.mp3',
+      metin:
+          'Ey âlemlere rahmet olarak gönderilen Resûlullah!\nÜmmetin senin sünnetine sarılır, şefaatini umar.\n\n'
+          'Bu mübarek mecliste okunan Mevlid-i Şerîf\'i, aşr-ı şerîfleri, salavat ve hatimleri dergâh-ı izzetinde kabul eyle Ya Rabbi!\n\n'
+          'Hasıl olan sevabı Peygamber Efendimiz\'in (s.a.v.), âlinin, ashabının, şehitlerimizin ve cümle geçmişlerimizin ruhlarına hediye eyledik, vasıl eyle Ya Rabbi! El-Fâtiha.',
+    ),
   ];
 
   static const List<_MevlidBolum> _dualarVeMerasim = [
@@ -152,7 +173,8 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
     ),
     _MevlidBolum(
       baslik: 'Hatim Duası (Kısa & Makbul)',
-      altBaslik: 'Hatim Merasimleri İçin',
+      altBaslik: 'Sesli Dinle • Hatim Merasimleri İçin',
+      sesUrl: '$_sesTaban/dua_hoca_hatim_bereket.mp3',
       arapca:
           'اَللّٰهُمَّ ارْحَمْنَا بِالْقُرْاٰنِ وَاجْعَلْهُ لَنَا اِمَامًا وَنُورًا وَهُدًى وَرَحْمَةً',
       metin:
@@ -161,7 +183,8 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
     ),
     _MevlidBolum(
       baslik: 'Yemek & İkram Duası',
-      altBaslik: 'Mevlid ve Davet Sofraları İçin',
+      altBaslik: 'Sesli Dinle • Mevlid ve Davet Sofraları İçin',
+      sesUrl: '$_sesTaban/dua_hoca_yemek_bereket.mp3',
       arapca:
           'اَلْحَمْدُ لِلّٰهِ الَّذٖى اَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مِنَ الْمُسْلِمٖينَ',
       metin:
@@ -170,12 +193,47 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
     ),
     _MevlidBolum(
       baslik: 'Nikâh Duası (Hocalar İçin)',
-      altBaslik: 'Dini Nikâh Akdi Sonrası',
+      altBaslik: 'Sesli Dinle • Dini Nikâh Akdi Sonrası',
+      sesUrl: '$_sesTaban/dua_hoca_nikah.mp3',
       arapca:
           'بَارَكَ اللّٰهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فٖى خَيْرٍ',
       metin:
           'Allah\'ım! Bu akdi mübarek eyle. Bu iki gencin arasına Hz. Âdem ile Hz. Havvâ, Hz. Peygamber Efendimiz (s.a.v.) ile Hz. Hatice-i Kübrâ, Hz. Ali ile Hz. Fâtıma arasındaki muhabbet, ülfet ve sadakatten ihsan eyle.\n'
           'Kendilerine hayırlı, salih evlatlar, huzurlu bir yuva ve iki cihan saadeti nasip eyle Ya Rabbi! El-Fâtiha.',
+    ),
+    _MevlidBolum(
+      baslik: 'Yeni Ev & İşyeri Açılış Duası',
+      altBaslik: 'Sesli Dinle • Bereket ve Helâl Kazanç',
+      sesUrl: '$_sesTaban/dua_hoca_hatim_bereket.mp3',
+      arapca: 'رَبِّ اَنْزِلْنٖى مُنْزَلًا مُبَارَكًا وَاَنْتَ خَيْرُ الْمُنْزِلٖينَ',
+      metin:
+          'Rabbim! Beni bereketli bir yere indir; Sen konuk edenlerin en hayırlısısın (Mü\'minûn, 29).\n\n'
+          'Allah\'ım! Bu haneyi ve işyerini hayırla, helâl rızıkla, huzur ve bereketle doldur. Görünür görünmez her türlü kaza, bela, nazar ve zarardan muhafaza eyle. Âmin.',
+    ),
+    _MevlidBolum(
+      baslik: 'Bebek / Ad Koyma & Aile Duası',
+      altBaslik: 'Sesli Dinle • Salih Evlat Niyazı',
+      sesUrl: '$_sesTaban/dua_hoca_aile_huzuru.mp3',
+      arapca: 'رَبَّنَا هَبْ لَنَا مِنْ اَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ اَعْيُنٍ',
+      metin:
+          'Ey Rabbimiz! Bize eşlerimizden ve nesillerimizden göz aydınlığı olacak hayırlı evlatlar ihsan eyle (Furkân, 74).\n\n'
+          'Allah\'ım! Bu yavruyu imanlı, ahlaklı, anne babasına hayırlı, vatana ve ümmete faydalı bir kul eyle; ömrünü sıhhat ve bereketle doldur. Âmin.',
+    ),
+    _MevlidBolum(
+      baslik: 'Hasta Ziyareti & Şifa Duası',
+      altBaslik: 'Sesli Dinle • Beden ve Ruh Afiyeti',
+      sesUrl: '$_sesTaban/dua_hoca_sifa_ve_huzur.mp3',
+      arapca: 'اَذْهِبِ الْبَأْسَ رَبَّ النَّاسِ وَاشْفِ اَنْتَ الشَّافٖى',
+      metin:
+          'Ey insanların Rabbi olan Allah\'ım! Bu sıkıntıyı gider ve şifa ver. Şifa veren ancak Sensin; Senin şifandan başka şifa yoktur. Öyle bir şifa ver ki hiçbir hastalık izi kalmasın. Âmin.',
+    ),
+    _MevlidBolum(
+      baslik: 'Kabir & Geçmişlere Rahmet Duası',
+      altBaslik: 'Sesli Dinle • Mezarlık ve Taziye Ziyaretleri',
+      sesUrl: '$_sesTaban/dua_hoca_cenaze_rahmet.mp3',
+      arapca: 'اَللّٰهُمَّ اغْفِرْ لِحَيِّنَا وَمَيِّتِنَا وَشَاهِدِنَا وَغَائِبِنَا',
+      metin:
+          'Allah\'ım! Dirilerimizi, ölülerimizi, hazır bulunanlarımızı ve bulunmayanlarımızı bağışla. Ahirete irtihal etmiş anne babalarımıza, yakınlarımıza ve tüm mümin geçmişlerimize rahmet eyle; kabirlerini pür-nur, makamlarını cennet eyle. El-Fâtiha.',
     ),
   ];
 
@@ -367,20 +425,59 @@ class _MevlidEkraniState extends State<MevlidEkrani> {
                 ),
                 if (b.sesUrl != null) ...[
                   const SizedBox(height: 10),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFE5C158),
-                      foregroundColor: const Color(0xFF071A15),
-                    ),
-                    onPressed: () => _sesOynatDuraklat(b.sesUrl!),
-                    icon: Icon(
-                      buCaliyor ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    ),
-                    label: Text(
-                      buCaliyor
-                          ? 'Sesli Okumayı Duraklat'
-                          : 'Dinle',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _sesOynatDuraklat(b.sesUrl!),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: buCaliyor
+                              ? [const Color(0xFF144D3E), const Color(0xFF0A2E25)]
+                              : [const Color(0xFF0B2E25), const Color(0xFF071E18)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFE5C158).withValues(alpha: buCaliyor ? 0.85 : 0.45),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [Color(0xFFF6D97A), Color(0xFFD4A024)],
+                              ),
+                            ),
+                            child: Icon(
+                              buCaliyor ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: const Color(0xFF062820),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              buCaliyor ? 'Hoca Tilaveti Çalıyor • Duraklat' : 'Hoca Sesinden Dinle',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            buCaliyor ? Icons.graphic_eq_rounded : Icons.headphones_rounded,
+                            color: const Color(0xFFF6D97A),
+                            size: 20,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

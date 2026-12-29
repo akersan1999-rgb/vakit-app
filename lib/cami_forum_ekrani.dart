@@ -799,13 +799,17 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       ('Osmanlı Camii', 'cami', 'assets/cami_banner.jpg'),
       ('Seher Vakti', 'seher', 'assets/seher_banner.jpg'),
       ('Hilal & Avlu', 'hilal', 'assets/hero_cami_gece.jpg'),
+      ('Cuma & Kandil', 'cuma_bereket', 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/kartlar/forum_cuma_bereket.jpg'),
+      ('Hatim & Tezhip', 'hatim_dua', 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/kartlar/forum_hatim_dua.jpg'),
     ];
     const hizliEmojiler = ['🕌', '🕋', '🤲', '📿', '🌙', '✨', '💚', '📖'];
     const hizliSelamlar = [
       'Selamün Aleyküm 🕌',
       'Hayırlı Cumalar 🌙',
-      'Allah kabul etsin 🤲',
-      'Âmin 🤲',
+      'Allah kabul etsin, Âmin 🤲',
+      'Cuma Hutbesi & Namaz Hatırlatması 🕌',
+      'Yeni Hatim Cüz Paylaşımı Başladı 📖',
+      'Kandiliniz Mübarek Olsun ✨',
     ];
 
     final secim = await showModalBottomSheet<String>(
@@ -868,7 +872,9 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
                         image: DecorationImage(
-                          image: AssetImage(yol),
+                          image: yol.startsWith('http')
+                              ? NetworkImage(yol) as ImageProvider
+                              : AssetImage(yol),
                           fit: BoxFit.cover,
                           colorFilter: const ColorFilter.mode(
                             Color(0x55041410),
@@ -1095,6 +1101,42 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         _susturuldu = canliProfil['susturuldu'] == true;
         final pAd = (canliProfil['kullaniciAdi'] ?? '').toString();
         if (pAd.isNotEmpty) _kullaniciAdi = pAd;
+        final ihtarOkunmadi = canliProfil['ihtarOkundu'] == false;
+        final ihtarMsg = (canliProfil['sonIhtarMesaji'] ?? '').toString().trim();
+        final ihtarSay = (canliProfil['ihtarSayisi'] as num?)?.toInt() ?? 0;
+        if (ihtarOkunmadi && ihtarMsg.isNotEmpty && mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (dCtx) => AlertDialog(
+                title: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Resmi Yönetici İhtarı ($ihtarSay/3)')),
+                  ],
+                ),
+                content: Text(
+                  '$ihtarMsg
+
+Lütfen topluluk kurallarına riayet edin. 3. ihtarda forum erişiminiz otomatik olarak kısıtlanır.',
+                  style: const TextStyle(height: 1.45),
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () async {
+                      await FirebaseCanliServisi.ihtarOkunduIsaretle();
+                      if (dCtx.mounted) Navigator.pop(dCtx);
+                    },
+                    child: const Text('Okudum, Anladım'),
+                  ),
+                ],
+              ),
+            );
+          });
+        }
         await prefs.setString('cami_forum_rol_v1', _kullaniciRol);
         await prefs.setBool('cami_forum_yazma_izni_v1', _yazmaIzni);
         await prefs.setBool('cami_forum_susturuldu_v1', _susturuldu);
@@ -1154,13 +1196,13 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
       final onay = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Geliştirici Test Modu'),
+          title: const Text('Yönetici Gelişmiş Modu'),
           content: TextField(
             controller: pinCtrl,
             keyboardType: TextInputType.number,
             obscureText: true,
             decoration: const InputDecoration(
-              labelText: 'Özel Test Modu (--dart-define=TEST_MODE=true)',
+              labelText: 'Yönetici Erişim Kodu',
               hintText: 'Yalnızca TEST_MODE=true derlemesinde aktiftir',
             ),
           ),
@@ -1308,6 +1350,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         'kudus': 'Mescid-i Aksa Kartı',
         'seher': 'Seher Vakti Kartı',
         'hilal': 'Hilal & Avlu Kartı',
+        'cuma_bereket': 'Cuma & Kandil Kartı',
+        'hatim_dua': 'Hatim & Tezhip Kartı',
       };
       return basliklar[tag] ?? 'İslami Paylaşım Kartı';
     }
@@ -2320,9 +2364,14 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         'Mesaj, yanıt ve onaylı kart paylaşımı yalnızca Üst Yönetici ve Alt Yöneticilere aittir. Üyeler mesajları okuyabilir ve beğenebilir (kullanıcı başına 1 beğeni). Üyeler ve Alt Yöneticiler üst yetkilileri şikayet edemez veya engelleyemez.'
       ),
       (
+        Icons.shield_outlined,
+        'Tarikat, İzinsiz Oluşum & Örgütlenme Yasağı',
+        'Hiçbir tarikat, izinsiz oluşum, örgütlenme, gizli toplantı çağrısı veya Telegram/WhatsApp harici grup daveti kesinlikle yasaktır. Güvenlik filtresi bu içerikleri anında engeller.'
+      ),
+      (
         Icons.gavel_rounded,
-        'Sıfır Tolerans Filtreleme Kuralları',
-        'Küfür, hakaret, cinsel/+18 içerik, siyasi propaganda, IBAN/para talebi, bahis ve harici link paylaşımı kesinlikle yasaktır. Kural ihlali, susturulma veya ban durumunda forum erişimi tamamen kapatılır.'
+        'Sıfır Tolerans & 3 Aşamalı İhtar / Otomatik Ban',
+        'Küfür, hakaret, cinsel/+18 içerik, siyasi propaganda, IBAN/bağış/para talebi, bahis ve harici link paylaşımı yasaktır. Kural ihlalinde resmî uyarı bildirimi gider; tekrarı hâlinde 3. ihtarda hesap otomatik kalıcı banlanır.'
       ),
     ];
     return Container(
@@ -2911,7 +2960,126 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
+                    InkWell(
+                      onTap: () {
+                        final kisiler = <String, String>{};
+                        for (final m in _mesajlar) {
+                          if (m.gonderen.trim().isNotEmpty) {
+                            kisiler[m.gonderen.trim()] = m.rol;
+                          }
+                        }
+                        if (_kullaniciAdi.trim().isNotEmpty) {
+                          kisiler[_kullaniciAdi.trim()] = _ustYoneticiMi
+                              ? 'Üst Yönetici'
+                              : (_kullaniciRol == 'yonetici' ? 'Alt Yönetici' : 'Üye');
+                        }
+                        showModalBottomSheet(
+                          context: context,
+                          showDragHandle: true,
+                          builder: (ctx) => Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(Icons.groups_rounded, color: cs.primary),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '$_seciliCami • Aktif Katılımcılar (${kisiler.length})',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Flexible(
+                                  child: ListView(
+                                    shrinkWrap: true,
+                                    children: kisiler.entries.map((e) {
+                                      return ListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: CircleAvatar(
+                                          radius: 16,
+                                          backgroundColor: cs.primary.withValues(alpha: 0.16),
+                                          child: Text(
+                                            e.key.substring(0, 1).toUpperCase(),
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800,
+                                              color: cs.primary,
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          e.key,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        trailing: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.primary.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            e.value,
+                                            style: TextStyle(
+                                              fontSize: 10.8,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.38),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.groups_rounded, size: 13, color: Color(0xFF10B981)),
+                            SizedBox(width: 3),
+                            Text(
+                              'Aktifler',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
                     InkWell(
                       onTap: _katilinanCamileriYonetSheetAc,
                       borderRadius: BorderRadius.circular(8),
@@ -2925,10 +3093,10 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.mosque_rounded, size: 12, color: cs.primary),
+                            Icon(Icons.add_location_alt_rounded, size: 13, color: cs.primary),
                             const SizedBox(width: 4),
                             Text(
-                              '${_katilinanCamiler.length}/$_maxCamiKatilim',
+                              'Cami Ekle (${_katilinanCamiler.length}/$_maxCamiKatilim)',
                               style: TextStyle(
                                 fontSize: 10.8,
                                 fontWeight: FontWeight.w800,
@@ -3732,14 +3900,35 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
           seciliAsset = hamYol;
         }
       }
+      const netMap = <String, String>{
+        'cuma_bereket': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/kartlar/forum_cuma_bereket.jpg',
+        'hatim_dua': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/kartlar/forum_hatim_dua.jpg',
+      };
+      final netUrl = netMap[tag];
       if (seciliAsset != null) {
         gorsel = ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Image.asset(
             seciliAsset,
-            height: 150,
+            height: 144,
             width: double.infinity,
             fit: BoxFit.cover,
+          ),
+        );
+      } else if (netUrl != null) {
+        gorsel = ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            netUrl,
+            height: 144,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Image.asset(
+              'assets/cami_banner.jpg',
+              height: 144,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
           ),
         );
       }
@@ -3906,16 +4095,16 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       : CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                      padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
                       decoration: BoxDecoration(
                         color: m.benden
                             ? balonRenk
-                            : (isDark ? const Color(0xFF132A24) : balonRenk),
+                            : (isDark ? const Color(0xFF112620) : balonRenk),
                         borderRadius: BorderRadius.only(
-                          topLeft: const Radius.circular(18),
-                          topRight: const Radius.circular(18),
-                          bottomLeft: Radius.circular(m.benden ? 18 : 4),
-                          bottomRight: Radius.circular(m.benden ? 4 : 18),
+                          topLeft: const Radius.circular(15),
+                          topRight: const Radius.circular(15),
+                          bottomLeft: Radius.circular(m.benden ? 15 : 4),
+                          bottomRight: Radius.circular(m.benden ? 4 : 15),
                         ),
                         border: m.benden
                             ? null

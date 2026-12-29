@@ -103,16 +103,53 @@ class DuaSesServisi {
   static String? _hocaDuaSesUrl(String id, String baslik) {
     final k = '${id}_$baslik'.toLowerCase();
     const temel = 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler';
-    if (k.contains('sifa') || k.contains('şifa') || k.contains('hasta') || k.contains('huzur')) {
+    if (k.contains('nikah') || k.contains('evlilik')) {
+      return '$temel/dua_hoca_nikah.mp3';
+    }
+    if (k.contains('hasr') || k.contains('hüvallâh') || k.contains('huvallah')) {
+      return '$temel/dua_hoca_hasr_22_24.mp3';
+    }
+    if (k.contains('cenaze') || k.contains('kabir') || k.contains('rahmet')) {
+      return '$temel/dua_hoca_cenaze_rahmet.mp3';
+    }
+    if (k.contains('subhaneke') || k.contains('ettehiyyatu') || k.contains('salli') ||
+        k.contains('barik') || k.contains('kunut') || k.contains('namaz_sonrasi') ||
+        k.contains('salavat') || k.contains('tesbihat')) {
+      return '$temel/dua_hoca_namaz_tesbihat.mp3';
+    }
+    if (k.contains('nazar') || k.contains('korunma') || k.contains('uyku')) {
+      return '$temel/dua_hoca_nazar_korunma.mp3';
+    }
+    if (k.contains('iftar') || k.contains('sahur') || k.contains('kadir') ||
+        k.contains('uc_aylar') || k.contains('ramazan') || k.contains('cuma_duasi')) {
+      return '$temel/dua_hoca_ramazan_iftar.mp3';
+    }
+    if (k.contains('tovbe') || k.contains('tevbe') || k.contains('istigfar') ||
+        k.contains('tuncina') || k.contains('kandil') || k.contains('huzun') ||
+        k.contains('stres') || k.contains('kalp_sebati')) {
+      return '$temel/dua_hoca_tevbe_istigfar.mp3';
+    }
+    if (k.contains('sifa') || k.contains('şifa') || k.contains('hasta') || k.contains('afiyet')) {
       return '$temel/dua_hoca_sifa_ve_huzur.mp3';
     }
     if (k.contains('sabah') || k.contains('aksam') || k.contains('akşam')) {
       return '$temel/dua_hoca_sabah_aksam.mp3';
     }
-    if (k.contains('yemek') || k.contains('sofra') || k.contains('bereket')) {
+    if (k.contains('yemek') || k.contains('sofra')) {
       return '$temel/dua_hoca_yemek_bereket.mp3';
     }
-    return null;
+    if (k.contains('aile') || k.contains('evlat') || k.contains('anne_baba')) {
+      return '$temel/dua_hoca_aile_huzuru.mp3';
+    }
+    if (k.contains('ilim') || k.contains('sinav') || k.contains('sınav')) {
+      return '$temel/dua_hoca_faydali_ilim.mp3';
+    }
+    if (k.contains('hatim') || k.contains('rizik') || k.contains('rızık') ||
+        k.contains('bereket') || k.contains('yolculuk') || k.contains('evden') ||
+        k.contains('eve_giris') || k.contains('hayir_kapisi')) {
+      return '$temel/dua_hoca_hatim_bereket.mp3';
+    }
+    return '$temel/dua_hoca_gonul_ferahligi.mp3';
   }
 
   static String? _bilinenHisnSesUrl(String id) {

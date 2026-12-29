@@ -45,7 +45,24 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
     'Hz. Yûsuf (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yusuf.mp3',
     'Hz. Mûsâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_musa.mp3',
     'Hz. Yûnus (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yunus.mp3',
+    'Hz. İsmâîl (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_ismail.mp3',
+    'Hz. Eyyûb (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_eyyub.mp3',
+    'Hz. Dâvûd (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_davud.mp3',
+    'Hz. Süleymân (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_suleyman.mp3',
     'Hz. Îsâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_isa.mp3',
+    'Hz. İdrîs (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_idris.mp3',
+    'Hz. Hûd (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_hud.mp3',
+    'Hz. Sâlih (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_salih.mp3',
+    'Hz. Lût (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_lut.mp3',
+    'Hz. İshâk (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_ishak.mp3',
+    'Hz. Ya\'kûb (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yakub.mp3',
+    'Hz. Şuayb (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_suayb.mp3',
+    'Hz. Hârûn (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_harun.mp3',
+    'Hz. Zülkifl (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_zulkifl.mp3',
+    'Hz. İlyâs (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_ilyas.mp3',
+    'Hz. Elyesa (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_elyesa.mp3',
+    'Hz. Zekeriyyâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_zekeriyya.mp3',
+    'Hz. Yahyâ (a.s.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_yahya.mp3',
     'Hz. Muhammed Mustafa (s.a.v.)': 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/peygamber_muhammed.mp3',
   };
 
@@ -100,7 +117,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. Şît\'ten sonra gönderilen, doğruluğu ve sabrıyla Kur\'an\'da övülen peygamberdir. Kendisine 30 sahife verilmiştir.',
       kissasi:
-          'Kavmini tevhide, ilme ve güzel ahlaka çağırdı. Kur\'an-ı Kerim\'de onun "yüce bir makama yükseltildiği" bildirilir.',
+          'Hz. İdrîs (a.s.), doğruluğu, ilmi ve sabrıyla Kur\'an-ı Kerim\'de övülen yüce peygamberdir. Kendisine otuz sahife verilmiş, kalemle ilk yazı yazan ve dikiş dikip elbise hazırlayan öncü peygamber olmuştur. Kavmini tevhide, ilme ve güzel ahlâka çağırdı. Kur\'an-ı Kerim\'de onun "yüce bir makama yükseltildiği" bildirilerek müminlere doğruluk ve çalışma azmi miras bırakılmıştır.',
       mucizeleri:
           'Kalemle ilk yazı yazan, dikiş dikip elbise hazırlayan ve astronomi/hesap ilimlerinde öncü kılınan peygamber olması.',
       kaynak: 'Meryem 56-57 • Enbiyâ 85',
@@ -125,7 +142,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Yemen ile Umman arasındaki Ahkâf bölgesinde yaşayan, güçlü ve görkemli binalar kuran Âd kavmine gönderilmiştir.',
       kissasi:
-          'Putlara tapan ve güçleriyle böbürlenen kavmini tevhide çağırdı. İnanmayan kavim yedi gece sekiz gün süren şiddetli bir kasırga ile helâk olurken Hz. Hûd ve müminler kurtuldu.',
+          'Hz. Hûd (a.s.), güçlü yapıları ve yüksek binalarıyla kibirlenen Âd kavmine gönderilen peygamberdir. Kavmine, "Ey kavmim, Allah\'a kulluk edin; sizin O\'ndan başka ilâhınız yoktur" diyerek yıllarca öğüt verdi ve yeryüzünde zulümle değil şükürle yaşamaya çağırdı. İnkârlarında direnenler şiddetli bir kasırgayla helâk edilirken, Hz. Hûd ve ona inananlar Allah\'ın rahmetiyle kurtuluşa erdi.',
       mucizeleri:
           'Kendisine ve inananlara zarar vermeyen kasırganın inkârcı kavmi helâk etmesi.',
       kaynak: 'A\'râf 65-72 • Hûd 50-60',
@@ -137,7 +154,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hicaz ile Şam arasındaki Hicr bölgesinde kayaları oyarak evler yapan Semûd kavmine gönderilmiştir.',
       kissasi:
-          'Kavmi kendisinden mucize isteyince Allah\'ın izniyle kayadan bir deve çıktı. Deveye dokunmamaları emredildiği hâlde inkârcılar deveyi kesince korkunç bir sarsıntı ve çığlıkla helâk oldular.',
+          'Hz. Sâlih (a.s.), dağları oyarak görkemli evler yapan Semûd kavmine gönderilmiştir. Kavmi ondan bir mucize isteyince Allah\'ın izniyle kayanın içinden mübarek bir deve çıktı. Hz. Sâlih, bu devenin Allah\'ın bir ayeti olduğunu ve ona dokunmamalarını tembihledi. Ancak azgınlaşan kavim uyarıyı dinlemeyip deveye zarar verince ilâhî azaba uğradı; Hz. Sâlih ve müminler ise esenlikle kurtuldu.',
       mucizeleri:
           'Sert kayanın içinden canlı ve gebe bir devenin çıkması (Nâkatullâh).',
       kaynak: 'A\'râf 73-79 • Şems 11-15',
@@ -162,7 +179,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. İbrâhîm\'in yeğenidir. Lût Gölü çevresinde yaşayan ve büyük ahlaksızlıklara sapan kavmine peygamber olarak gönderilmiştir.',
       kissasi:
-          'Kavmini yıllarca hayâya, temizliğe ve tevhide davet etti. İnanmayan ve misafir meleklere saldırmaya kalkan kavim sabaha karşı şehirleri altüst edilerek helâk edildi; Hz. Lût ve inanan ailesi kurtuldu.',
+          'Hz. Lût (a.s.), Hz. İbrâhîm\'in yeğeni olup ahlâkî sapkınlığa düşen Sodom kavmine peygamber olarak gönderildi. Yıllarca kavmini iffete, hayâya ve Allah\'ın sınırlarına saygı göstermeye davet etti. Kavmi kötülükte ısrar edince Yüce Allah meleklerini göndererek Hz. Lût\'u ve ona inanan ailesini gece vakti şehirden çıkardı; zulümde direnen kavim ise ağır bir azapla tarih sahnesinden silindi.',
       mucizeleri:
           'Meleklerin insan suretinde gelip kendisini koruması ve kavmin gözlerinin kör edilmesi.',
       kaynak: 'Hûd 77-83 • Hicr 57-77',
@@ -174,7 +191,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. İbrâhîm ile Hz. Hâcer\'in oğludur. Mekke vadisinde büyümüş, babasıyla birlikte Kâbe-i Muazzama\'nın temellerini yükseltmiştir.',
       kissasi:
-          'Annesi Hz. Hâcer bebek İsmâîl için Safâ ile Merve arasında su ararken ayaklarının dibinden Zemzem suyu fışkırdı. Kurban imtihanında "Babacığım, emrolunduğun şeyi yap; beni sabredenlerden bulacaksın" diyerek eşsiz teslimiyet gösterdi.',
+          'Henüz bebekken annesi Hz. Hâcer ile ıssız Mekke vadisine bırakıldığında, annesinin Safâ ile Merve tepeleri arasında koşuşu ve tevekkülü üzerine ayaklarının dibinden Zemzem suyu fışkırdı. Büyüyüp babası Hz. İbrâhîm ile birlikte Kâbe-i Muazzama\'nın temellerini yükselttiler ve \'Ey Rabbimiz, bizden bunu kabul buyur; şüphesiz Sen her şeyi işiten ve bilensin\' diye dua ettiler.',
       mucizeleri:
           'Bebekken ayaklarının altından Zemzem pınarının çıkması, kurban yerine gökten koç indirilmesi.',
       kaynak: 'Bakara 127 • Sâffât 102-107',
@@ -186,7 +203,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. İbrâhîm ile Hz. Sâre\'nin ileri yaşlarında meleklerin müjdesiyle dünyaya gelen oğludur. Şam ve Filistin bölgesinde peygamberlik yapmıştır.',
       kissasi:
-          'Babası Hz. İbrâhîm\'in tevhid yolunu sürdürmüş, soyundan Hz. Ya\'kûb, Hz. Yûsuf, Hz. Mûsâ, Hz. Dâvûd ve Hz. Îsâ gibi pek çok peygamber gelmiştir.',
+          'Hz. İshâk (a.s.), Hz. İbrâhîm ile Hz. Sâre\'nin ileri yaşlarında melekler aracılığıyla müjdelenen mübarek oğludur. Babasının tevhid mirasını Şam ve Kenân topraklarında sürdürdü; ilmi, hilmi ve yumuşak huyluluğu ile tanındı. Kur\'an-ı Kerim\'de bereketli kılındığı bildirilen Hz. İshâk\'ın soyundan Hz. Ya\'kûb, Hz. Yûsuf, Hz. Mûsâ, Hz. Dâvûd ve Hz. Îsâ gibi pek çok peygamber gelmiştir.',
       mucizeleri:
           'Anne ve babasının çok yaşlı olduğu bir dönemde Allah\'ın lütfuyla dünyaya gelmesi ve soyunun bereketlendirilmesi.',
       kaynak: 'Hûd 71 • Sâffât 112-113',
@@ -198,7 +215,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. İshâk\'ın oğlu, Hz. Yûsuf\'un babasıdır. Ken\'ân diyarında yaşamış, on iki oğlunu tevhid ve güzel ahlakla yetiştirmiştir.',
       kissasi:
-          'Oğlu Yûsuf\'a duyduğu hasretle yıllarca "sabr-ı cemîl" (güzel sabır) gösterdi, üzüntüden gözleri görmez oldu; Yûsuf\'un gömleği yüzüne sürülünce gözleri yeniden açıldı.',
+          'Hz. Ya\'kûb (a.s.), lakabı İsrâîl olan, güzel sabrın ve tevekkülün eşsiz örneğidir. Çok sevdiği oğlu Hz. Yûsuf\'tan yıllarca ayrı kalınca kederinden gözleri görmez oldu, fakat Allah\'ın rahmetinden bir an bile ümidini kesmedi. "Ben kederimi ve hüznümü yalnızca Allah\'a arz ederim" diyerek sabr-ı cemîl gösterdi. Nihayet Hz. Yûsuf\'un gömleği yüzüne sürülünce gözleri yeniden açıldı ve ailesiyle hasret giderdi.',
       mucizeleri:
           'Hz. Yûsuf\'un gömleğinin kokusunu kilometrelerce uzaktan hissetmesi ve gömleğin temasıyla gözlerinin şifa bulması.',
       kaynak: 'Yûsuf 84-96 • Bakara 132-133',
@@ -222,7 +239,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Şam civarında zenginlik ve bereket içinde yaşarken malı, evlatları ve sağlığı ile ağır bir imtihandan geçen peygamberdir.',
       kissasi:
-          'Yıllarca süren ağır hastalığına rağmen asla isyan etmedi; "Rabbim, bana zarar dokundu; Sen merhametlilerin en merhametlisisin" diye dua edince Allah şifa ve eskisinden daha fazla nimet ihsan etti.',
+          'Geniş bir mal varlığına, bereketli topraklara ve kalabalık bir aileye sahipti. Büyük bir imtihana tabi tutuldu; mallarını, evlatlarını ve sağlığını kaybetti. Yıllarca süren ağır hastalığına rağmen dilinden tek bir şikâyet dökülmedi: \'Rabbim, şüphesiz bana zarar dokundu; Sen merhametlilerin en merhametlisisin\' diye dua etti. Yüce Allah ayağını yere vurmasını emretti; yerden fışkıran soğuk ve şifalı su ile yeniden sağlığına kavuştu ve kaybettiği nimetler katıyla geri verildi.',
       mucizeleri:
           'Ayağını yere vurmasıyla yerden şifalı soğuk bir su pınarının fışkırması ve yıkandığında tüm yaralarının anında iyileşmesi.',
       kaynak: 'Enbiyâ 83-84 • Sâd 41-44',
@@ -234,7 +251,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Medyen ve Eyke halkına gönderilmiş, etkileyici hitabetiyle tanınan peygamberdir. Hz. Mûsâ\'nın kayınpederidir.',
       kissasi:
-          'Ölçü ve tartıda hile yapan, insanları aldatan kavmini dürüstlüğe ve tevhide çağırdı. İnanmayan kavim gölge günü azabı ve şiddetli sarsıntı ile helâk oldu.',
+          'Hz. Şuayb (a.s.), güzel konuşması ve hikmetli öğütleri sebebiyle "Hatîbü\'l-Enbiyâ" yani peygamberlerin hatibi olarak anılır. Ticarette ölçü ve tartıyı eksik tutan Medyen ve Eyke halkına gönderildi. Onlara, "Ölçüyü ve tartıyı adaletle tam yapın, insanların haklarını eksiltmeyin" diyerek dürüst ticareti ve Allah\'a kulluğu emretti. Ayrıca Hz. Mûsâ\'yı misafir edip kızıyla evlendirerek ona yol arkadaşlığı yaptı.',
       mucizeleri:
           'Güzel ve hikmetli hitabeti, inkârcı kavme gelecek azabı önceden haber vermesi.',
       kaynak: 'A\'râf 85-93 • Hûd 84-95',
@@ -260,7 +277,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. Mûsâ\'nın ağabeyidir. Hz. Mûsâ\'nın duası üzerine kendisine peygamberlik ve yardımcı görev verilmiştir.',
       kissasi:
-          'Firavun\'a karşı tebliğde kardeşine destek oldu. Hz. Mûsâ Tûr dağına gittiğinde Sâmirî\'nin buzağı fitnesine karşı kavmini uyarmaya çalıştı.',
+          'Hz. Hârûn (a.s.), Hz. Mûsâ\'nın ağabeyi ve tebliğ yolundaki en yakın yardımcısıdır. Akıcı konuşması, yumuşak huyluluğu ve sabrıyla tanınırdı. Hz. Mûsâ\'nın duası üzerine Yüce Allah ona da peygamberlik verdi. Firavun\'a karşı hakkı birlikte tebliğ ettiler; Hz. Mûsâ Tûr dağına gittiğinde İsrâiloğulları\'nı tevhid ve birlik üzerinde tutmak için büyük bir şefkatle mücadele etti.',
       mucizeleri:
           'Fasih ve etkileyici konuşma gücü, kardeşiyle birlikte Firavun karşısında gösterdiği peygamberlik delilleri.',
       kaynak: 'Tâhâ 29-36, 90-94 • Furkân 35',
@@ -272,7 +289,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Kur\'an-ı Kerim\'de sabırlı, salih ve seçkin kullar arasında zikredilen peygamberdir.',
       kissasi:
-          'Halkı arasında adaletle hükmetmiş, gündüzleri oruç tutup geceleri ibadetle geçirerek verdiği sözleri titizlikle yerine getirmiştir.',
+          'Hz. Zülkifl (a.s.), Kur\'an-ı Kerim\'de sabır, sözünde durma ve salih kulluk sıfatlarıyla övülen mübarek peygamberdir. Gündüzleri oruç tutup geceleri ibadetle geçirir, halkı arasında öfkelenmeden adaletle hükmederdi. Verdiği her sözü titizlikle yerine getirdiği için kendisine "kefil olan, sözünün eri" anlamına gelen Zülkifl ismi verilmiş ve Kur\'an\'da seçkin, hayırlı kullar arasında anılmıştır.',
       mucizeleri:
           'Üstün sabır, adalet ve ilahî rahmete mazhar kılınması.',
       kaynak: 'Enbiyâ 85-86 • Sâd 48',
@@ -285,7 +302,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hem peygamberlik hem de hükümdarlık verilen, kendisine Zebur indirilen peygamberdir. Kendi el emeğiyle geçinirdi.',
       kissasi:
-          'Genç yaşında zalim Câlût\'u yenmiş, adaletli yönetimi ve bir gün oruç tutup bir gün iftar etme (Savm-ı Dâvûd) ibadetiyle örnek olmuştur.',
+          'Kendisine Zebûr kitabı verilen, davudî sesiyle dağların ve kuşların dahi tesbihine eşlik ettiği yüce bir peygamberdi. Devlet yöneticisi olmasına rağmen kendi geçimini demirden zırh örerek, elinin emeğiyle sağlardı. Gecenin bir bölümünü ibadetle geçirir, bir gün oruç tutup bir gün tutmazdı. Yüce Allah ona hikmet, adalet ve demiri elinde balmumu gibi yumuşatma mucizesi verdi.',
       mucizeleri:
           'Demirin elinde balmumu gibi yumuşayıp zırh yapabilmesi, Zebur okurken dağların ve kuşların kendisiyle birlikte tesbih etmesi.',
       kaynak: 'Sebe 10-11 • Sâd 17-26 • Bakara 251',
@@ -297,7 +314,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. Dâvûd\'un oğludur. Allah ona hiç kimseye nasip olmayan muazzam bir mülk, hikmet ve ilim vermiş; buna rağmen daima şükreden bir kul olmuştur.',
       kissasi:
-          'Karıncalar vadisinden geçerken bir karıncanın uyarısını işitip tebessüm etti ve şükretti. Hüdhüd kuşu aracılığıyla Sebe Melikesi Belkıs\'ı tevhide davet etti ve Belkıs iman etti.',
+          'Hem peygamber hem adaletli bir hükümdardı; Yüce Allah ona kuşların dilini öğretmiş, rüzgârı emrine vermişti. Bir gün ordusuyla Karınca Vadisi\'nden geçerken küçük bir karıncanın \'Yuvalarınıza girin, Süleymân ve ordusu farkında olmadan sizi ezmesin\' dediğini işitti. Tebessüm edip ellerini açtı: \'Rabbim, bana ve anne babama verdiğin nimetlere şükretmeyi ve razı olacağın salih ameller işlemeyi gönlüme ilham eyle\' diye şükretti.',
       mucizeleri:
           'Kuşların ve karıncaların dilini anlaması, rüzgârın emrine verilmesi, cinlerin ve şeytanların emrinde çalışması, erimiş bakır kaynağının akıtılması.',
       kaynak: 'Neml 15-44 • Sebe 12-14 • Sâd 30-40',
@@ -309,7 +326,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'İsrâiloğulları arasında "Ba\'l" adlı puta tapmaya başlayan kavmi tevhide döndürmek için gönderilmiştir.',
       kissasi:
-          'Kavmine "Yaratıcıların en güzeli olan Allah\'ı bırakıp Ba\'l\'e mi yakarıyorsunuz?" diye seslendi. Sabır ve sebatından dolayı Kur\'an\'da selam ile anılır.',
+          'Hz. İlyâs (a.s.), Ba\'l adlı puta tapmaya başlayan kavmine tevhidi yeniden hatırlatmak üzere gönderilen seçkin peygamberdir. Kavmine, "Yaratanların en güzeli olan Allah\'ı bırakıp da kendi ellerinizle yaptığınız putlara mı yakarıyorsunuz?" diyerek cesaretle hakkı haykırdı. Tüm zorluklara rağmen davasından dönmedi; Kur\'an-ı Kerim\'de sonraki nesiller arasında güzel bir övgü ve selâmla anıldığı müjdelendi.',
       mucizeleri:
           'Duasıyla kuraklık ve bereket hadiselerinin gerçekleşmesi, kavmini uyaran olağanüstü deliller.',
       kaynak: 'Sâffât 123-132 • En\'âm 85',
@@ -321,7 +338,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. İlyâs\'tan sonra İsrâiloğullarına peygamber olarak gönderilmiş, Kur\'an\'da "âlemlere üstün kılınan hayırlı kullar" arasında övülmüştür.',
       kissasi:
-          'Hz. İlyâs\'ın yanında yetişip onun tevhid mücadelesini sürdürmüş, halkı Tevrat\'ın hükümlerine ve adalete davet etmiştir.',
+          'Hz. Elyesa (a.s.), Hz. İlyâs\'tan sonra İsrâiloğulları\'na peygamber olarak gönderilmiş ve onun tevhid mücadelesini sürdürmüştür. Halkını Tevrat\'ın hükümlerine uymaya, adalete ve yalnızca Allah\'a ibadet etmeye çağırdı. Kur\'an-ı Kerim\'de Hz. İsmâîl, Hz. Yûnus ve Hz. Lût ile birlikte âlemlere üstün kılınan seçkin ve hayırlı peygamberler arasında zikredilmiştir.',
       mucizeleri:
           'Allah\'ın izniyle hastaların şifa bulması ve ilahî teyitlerle tebliğini sürdürmesi.',
       kaynak: 'En\'âm 86 • Sâd 48',
@@ -345,7 +362,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Kudüs\'te Beytü\'l-Makdis\'te hizmet eden, Hz. Meryem\'in bakımını üstlenen ve marangozlukla geçinen peygamberdir.',
       kissasi:
-          'Çok yaşlandığı ve eşi de çocuk sahibi olamadığı hâlde samimiyetle Allah\'a dua etti; melekler kendisine Hz. Yahyâ\'yı müjdeledi.',
+          'Hz. Zekeriyyâ (a.s.), Beytü\'l-Makdis\'te ibadetle meşgul olan, marangozluk yaparak elinin emeğiyle geçinen ve Hz. Meryem\'in bakımını üstlenen mübarek peygamberdir. İleri yaşına rağmen Rabbine gizlice ve samimiyetle dua ederek, "Rabbim, beni yalnız bırakma; bana katından tertemiz bir nesil bağışla" dedi. Yüce Allah duasını kabul buyurup ona Hz. Yahyâ\'yı müjdeledi.',
       mucizeleri:
           'İleri yaşta mucizevî şekilde evlat (Hz. Yahyâ) verilmesi, mihrapta Hz. Meryem\'in yanında mevsimsiz rızıkların görülmesi.',
       kaynak: 'Âl-i İmrân 37-41 • Meryem 2-11',
@@ -357,7 +374,7 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
       hayati:
           'Hz. Zekeriyyâ\'nın oğludur. Daha çocuk yaşta kendisine hikmet, merhamet ve gönül temizliği verilmiştir.',
       kissasi:
-          'Anne-babasına son derece hürmetkâr, yumuşak kalpli ve takva sahibi bir peygamber olarak hakikati korkusuzca savunmuştur.',
+          'Hz. Yahyâ (a.s.), Hz. Zekeriyyâ\'nın duası üzerine dünyaya gelen ve daha çocuk yaşta kendisine hikmet, ilim ve gönül inceliği verilen mübarek peygamberdir. Anne babasına son derece hürmetkâr, takva sahibi, merhametli ve iffetli bir kuldu. Hakkı söylemekten asla çekinmedi; Kur\'an-ı Kerim\'de doğduğu gün, vefat ettiği gün ve diriltileceği gün kendisine selâm olsun buyrularak yüceltilmiştir.',
       mucizeleri:
           'Doğumunun Allah tarafından müjdelenmesi ve "Yahyâ" isminin ilk kez kendisine verilmesi, çocuk yaşta hikmet sahibi kılınması.',
       kaynak: 'Meryem 12-15 • Âl-i İmrân 39',
@@ -676,33 +693,90 @@ class _PeygamberlerEkraniState extends State<PeygamberlerEkrani> {
                       children: [
                         if (_peygamberSesleri.containsKey(p.ad))
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _calanPeygamber == p.ad
-                                      ? const Color(0xFFB91C1C)
-                                      : const Color(0xFFE5C158),
-                                  foregroundColor: _calanPeygamber == p.ad
-                                      ? Colors.white
-                                      : const Color(0xFF071A15),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () => _peygamberSesToggle(
+                                p.ad,
+                                _peygamberSesleri[p.ad]!,
+                              ),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: _calanPeygamber == p.ad
+                                        ? [const Color(0xFF144D3E), const Color(0xFF0A2E25)]
+                                        : [const Color(0xFF0B2E25), const Color(0xFF071E18)],
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: const Color(0xFFE5C158).withValues(alpha: _calanPeygamber == p.ad ? 0.85 : 0.48),
+                                    width: 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFE5C158).withValues(alpha: _calanPeygamber == p.ad ? 0.22 : 0.08),
+                                      blurRadius: 12,
+                                    ),
+                                  ],
                                 ),
-                                onPressed: () => _peygamberSesToggle(
-                                  p.ad,
-                                  _peygamberSesleri[p.ad]!,
-                                ),
-                                icon: Icon(
-                                  _calanPeygamber == p.ad
-                                      ? Icons.stop_circle_rounded
-                                      : Icons.headphones_rounded,
-                                  size: 19,
-                                ),
-                                label: Text(
-                                  _calanPeygamber == p.ad
-                                      ? 'Sesli Anlatımı Durdur'
-                                      : 'Sesli Anlatımı Dinle',
-                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(
+                                          colors: [Color(0xFFF6D97A), Color(0xFFD4A024)],
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        _calanPeygamber == p.ad
+                                            ? Icons.stop_rounded
+                                            : Icons.play_arrow_rounded,
+                                        color: const Color(0xFF062820),
+                                        size: 22,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _calanPeygamber == p.ad
+                                                ? 'Hoca Anlatımı Dinleniyor...'
+                                                : 'Sesli Kıssa Anlatımını Dinle',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          const Text(
+                                            'Huzur Vakti Hoca • Stüdyo Kaydı',
+                                            style: TextStyle(
+                                              color: Color(0xFFF3E2AE),
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      _calanPeygamber == p.ad
+                                          ? Icons.graphic_eq_rounded
+                                          : Icons.headphones_rounded,
+                                      color: const Color(0xFFF6D97A),
+                                      size: 22,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),

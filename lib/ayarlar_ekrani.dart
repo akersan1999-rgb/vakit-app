@@ -487,6 +487,57 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     }
   }
 
+  Widget _ayarBolumKarti({
+    required IconData ikon,
+    required String baslik,
+    required String altBaslik,
+    required Widget icerik,
+    bool acikBasla = false,
+  }) {
+    final koyu = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: koyu ? const Color(0xFF10241E) : const Color(0xFFFDFBF4),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5C158).withValues(alpha: koyu ? 0.30 : 0.42),
+          width: 1.0,
+        ),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: acikBasla,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.only(bottom: 6),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+            ),
+            child: Icon(ikon, size: 19, color: const Color(0xFFE5C158)),
+          ),
+          title: Text(
+            baslik,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(
+            altBaslik,
+            style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+          ),
+          children: [
+            Divider(height: 1, color: const Color(0xFFE5C158).withValues(alpha: 0.22)),
+            icerik,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -496,12 +547,12 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Görünüm & Kur\'an', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: Column(
+          _ayarBolumKarti(
+            ikon: Icons.palette_rounded,
+            baslik: 'Görünüm, Tema & Kur\'an',
+            altBaslik: 'Koyu mod, 4 İslami palet ve varsayılan Kâri',
+            acikBasla: true,
+            icerik: Column(
               children: [
                 SwitchListTile(
                   secondary: Icon(widget.koyuMod ? Icons.dark_mode : Icons.light_mode),
@@ -548,6 +599,41 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.nights_stay_outlined),
+                  title: const Text('Tema Renk Stili (4 İslami Palet)'),
+                  subtitle: ValueListenableBuilder<String>(
+                    valueListenable: temaPaletiNotifier,
+                    builder: (_, kod, _) => Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: HuzurTema.temaStilleri.map((st) {
+                          final secili = st.$1 == kod;
+                          return ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: CircleAvatar(
+                              radius: 8,
+                              backgroundColor: st.$3,
+                              child: secili
+                                  ? const Icon(Icons.check, size: 11, color: Color(0xFFE5C158))
+                                  : null,
+                            ),
+                            label: Text(st.$2, style: const TextStyle(fontSize: 11.5)),
+                            selected: secili,
+                            onSelected: (_) async {
+                              temaPaletiNotifier.value = st.$1;
+                              final p = await SharedPreferences.getInstance();
+                              await p.setString('tema_palet_stili_v1', st.$1);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.nights_stay_outlined),
                   title: const Text('Özel Gün & Gece Görünümü'),
                   subtitle: Text(_temaAdiBul(_temaOnizleme)),
                   trailing: const Icon(Icons.chevron_right),
@@ -557,12 +643,11 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Cami Forumu Bildirimleri', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: Column(
+          _ayarBolumKarti(
+            ikon: Icons.forum_rounded,
+            baslik: 'Cami Forumu Bildirimleri',
+            altBaslik: 'Cami duyuruları ve sohbet uyarıları',
+            icerik: Column(
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.forum_outlined),
@@ -693,12 +778,12 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ],
           const SizedBox(height: 16),
-          Text('Konum & Bildirimler', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: Column(
+          _ayarBolumKarti(
+            ikon: Icons.notifications_active_rounded,
+            baslik: 'Konum, Ezan & Vakit Bildirimleri',
+            altBaslik: 'Ezan sesi, vakit hatırlatmaları ve şehir ayarı',
+            acikBasla: true,
+            icerik: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ListTile(
@@ -926,12 +1011,11 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Erişilebilirlik & Modlar', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: Column(
+          _ayarBolumKarti(
+            ikon: Icons.accessibility_new_rounded,
+            baslik: 'Erişilebilirlik & Çocuk Modu',
+            altBaslik: 'Çocuk güvenliği, yazı ve kullanım kolaylığı',
+            icerik: Column(
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.text_increase_rounded),
@@ -966,12 +1050,11 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Akıllı Saat (Wear OS)', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: ListTile(
+          _ayarBolumKarti(
+            ikon: Icons.watch_rounded,
+            baslik: 'Akıllı Saat (Wear OS)',
+            altBaslik: 'Saat eşleştirme ve bilekten vakit takibi',
+            icerik: ListTile(
               leading: const Icon(Icons.watch_rounded),
               title: const Text('Wear OS Akıllı Saat & Saat Modu'),
               subtitle: const Text(
@@ -991,12 +1074,11 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Uygulama & Güncelleme', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Card(
-            elevation: 0,
-            color: cs.surfaceContainerHighest,
-            child: ListTile(
+          _ayarBolumKarti(
+            ikon: Icons.system_update_rounded,
+            baslik: 'Uygulama & Güncelleme',
+            altBaslik: 'Sürüm denetimi ve yeni paket kontrolü',
+            icerik: ListTile(
               leading: const Icon(Icons.system_update_outlined),
               title: const Text('Güncellemeleri Kontrol Et'),
               subtitle: const Text('Mevcut sürüm: v${GuncellemeServisi.mevcutSurum}'),

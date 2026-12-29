@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 /// Huzur Vakti tek merkezli tasarım ve tema sistemi.
 /// Renk paleti: Derin Zümrüt (#0B3D2E), Sıcak Altın (#C59B27), Ferah Krem (#FAF6EE).
+final ValueNotifier<String> temaPaletiNotifier = ValueNotifier<String>('zumrut');
+
 class HuzurTema {
   HuzurTema._();
 
@@ -17,6 +19,74 @@ class HuzurTema {
   static const Color geceZemin = Color(0xFF071A15);
   static const Color geceKart = Color(0xFF0E2A22);
   static const Color geceKenar = Color(0xFF1E3F35);
+
+  static const List<(String kod, String ad, Color anaRenk, Color vurguRenk)> temaStilleri = [
+    ('zumrut', 'Osmanlı Zümrüt', Color(0xFF0B3D2E), Color(0xFFE5C158)),
+    ('safir', 'Medine Safir', Color(0xFF0F2C4C), Color(0xFFE5C158)),
+    ('kehribar', 'Kudüs Kehribar', Color(0xFF523418), Color(0xFFE5B84B)),
+    ('yakut', 'Endülüs Bordo', Color(0xFF4E1626), Color(0xFFE5C158)),
+  ];
+
+  static ThemeData acikTemaStili(String stil) {
+    if (stil == 'zumrut') return acikTema;
+    final es = temaStilleri.firstWhere(
+      (e) => e.$1 == stil,
+      orElse: () => temaStilleri.first,
+    );
+    final base = acikTema;
+    final cs = ColorScheme.fromSeed(
+      seedColor: es.$3,
+      primary: es.$3,
+      secondary: es.$4,
+      surface: kremZemin,
+      brightness: Brightness.light,
+    ).copyWith(
+      surfaceContainerLowest: kremKart,
+      surfaceContainerLow: const Color(0xFFF5EFE3),
+      surfaceContainer: const Color(0xFFEFE7D6),
+      surfaceContainerHighest: const Color(0xFFE6DCC8),
+      outlineVariant: const Color(0xFFD6C8AA),
+    );
+    return base.copyWith(
+      colorScheme: cs,
+      appBarTheme: base.appBarTheme.copyWith(foregroundColor: es.$3),
+    );
+  }
+
+  static ThemeData koyuTemaStili(String stil) {
+    if (stil == 'zumrut') return koyuTema;
+    final es = temaStilleri.firstWhere(
+      (e) => e.$1 == stil,
+      orElse: () => temaStilleri.first,
+    );
+    final zemin = stil == 'safir'
+        ? const Color(0xFF071324)
+        : (stil == 'kehribar'
+            ? const Color(0xFF18110B)
+            : const Color(0xFF1A0910));
+    final kart = stil == 'safir'
+        ? const Color(0xFF0E2038)
+        : (stil == 'kehribar'
+            ? const Color(0xFF281C11)
+            : const Color(0xFF2A1018));
+    final base = koyuTema;
+    final cs = ColorScheme.fromSeed(
+      seedColor: es.$3,
+      primary: es.$4,
+      secondary: es.$4,
+      surface: zemin,
+      brightness: Brightness.dark,
+    ).copyWith(
+      surfaceContainerLowest: zemin,
+      surfaceContainerLow: kart,
+      surfaceContainer: kart,
+      surfaceContainerHighest: kart,
+    );
+    return base.copyWith(
+      colorScheme: cs,
+      scaffoldBackgroundColor: zemin,
+    );
+  }
 
   static ThemeData get acikTema {
     final scheme = ColorScheme.fromSeed(

@@ -430,6 +430,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam:
           "O, kendisinden başka ilah bulunmayan Allah'tır. Görülmeyeni de görüleni de bilendir. O, Rahmân ve Rahîm'dir. O, Melik, Kuddûs, Selâm, Mü'min, Müheymin, Azîz, Cebbâr ve Mütekebbir'dir. O, yaratan, yoktan var eden, şekil veren Allah'tır. En güzel isimler O'nundur.",
       kaynak: 'Haşr Suresi, 22-24 (Sabah-Akşam Okunur)',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/dua_hoca_hasr_22_24.mp3',
     ),
     DuaItem(
       id: 'cenaze_duasi',
@@ -454,6 +455,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
       anlam:
           "Allah ikiniz için mübarek kılsın, üzerinize bereket indirsin ve sizi hayır üzere birleştirsin. Allah'ım! Hz. Âdem ile Hz. Havvâ'nın arasını kaynaştırdığın gibi bu çiftin arasına da sevgi, merhamet, huzur ve bereket ihsan eyle.",
       kaynak: 'Ebû Dâvûd, Nikâh 36 • Rûm, 21',
+      sesUrl: 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/dua_hoca_nikah.mp3',
     ),
     DuaItem(
       id: 'sofra_duasi',

@@ -143,8 +143,10 @@ class _CanliAyetOkumaWidgetState extends State<_CanliAyetOkumaWidget> {
     final kelimeSayisi = widget.metin.trim().split(RegExp(r'\s+')).length;
     final tahminiMs = (kelimeSayisi * 750).clamp(2500, 45000);
     final etkiliSureMs = _sur.inMilliseconds > 0 ? _sur.inMilliseconds : tahminiMs;
-    final ilerleme = _poz.inMilliseconds > 0
-        ? (_poz.inMilliseconds / etkiliSureMs).clamp(0.0, 1.0)
+    // Ses akışı ile görsel ilerleme gölgesi arasındaki ~240ms gecikmeyi telafi et
+    final telafiPozMs = _poz.inMilliseconds > 0 ? (_poz.inMilliseconds + 240) : 0;
+    final ilerleme = telafiPozMs > 0
+        ? (telafiPozMs / etkiliSureMs).clamp(0.0, 1.0)
         : 0.0;
     final spanlar = TecvidParser.parseKelimeTakip(
       metin: widget.metin,
@@ -448,55 +450,146 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                   ),
                 ),
                 const SizedBox(width: 6),
-                PopupMenuButton<String>(
-                  tooltip: 'Kâri (Okuyucu) Seç',
-                  onSelected: widget.onKariSec,
-                  itemBuilder: (_) => kariler
-                      .map(
-                        (k) => PopupMenuItem(
-                          value: k.$1,
-                          child: Row(
-                            children: [
-                              if (k.$1 == widget.kariKodu)
-                                const Icon(
-                                  Icons.check,
-                                  size: 16,
-                                  color: Color(0xFF0B5D4B),
-                                )
-                              else
-                                const SizedBox(width: 16),
-                              const SizedBox(width: 6),
-                              Text(k.$2),
-                            ],
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      backgroundColor: Colors.transparent,
+                      isScrollControlled: true,
+                      builder: (ctx) => Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF0C342A), Color(0xFF061E18)],
+                          ),
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                          border: Border(
+                            top: BorderSide(color: Color(0xFFE5C158), width: 1.2),
                           ),
                         ),
-                      )
-                      .toList(),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE5C158).withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                const Row(
+                                  children: [
+                                    Icon(Icons.record_voice_over_rounded, color: Color(0xFFF6D97A), size: 20),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Kâri (Hoca) Seçimi',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                ...kariler.map((k) {
+                                  final secili = k.$1 == widget.kariKodu;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        widget.onKariSec(k.$1);
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                        decoration: BoxDecoration(
+                                          color: secili
+                                              ? const Color(0xFFE5C158).withValues(alpha: 0.18)
+                                              : Colors.white.withValues(alpha: 0.06),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: secili
+                                                ? const Color(0xFFF6D97A)
+                                                : Colors.white.withValues(alpha: 0.12),
+                                            width: secili ? 1.2 : 0.8,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 15,
+                                              backgroundColor: secili
+                                                  ? const Color(0xFFF6D97A)
+                                                  : Colors.white.withValues(alpha: 0.12),
+                                              child: Icon(
+                                                Icons.headphones_rounded,
+                                                size: 16,
+                                                color: secili ? const Color(0xFF062820) : const Color(0xFFF6D97A),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                k.$2,
+                                                style: TextStyle(
+                                                  color: secili ? const Color(0xFFF6D97A) : Colors.white,
+                                                  fontSize: 13.5,
+                                                  fontWeight: secili ? FontWeight.w800 : FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            if (secili)
+                                              const Icon(Icons.check_circle_rounded, color: Color(0xFFF6D97A), size: 20),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(12),
+                      color: const Color(0xFFE5C158).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: const Color(0xFFF0C75E).withValues(alpha: 0.35),
+                        color: const Color(0xFFF0C75E).withValues(alpha: 0.45),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        const Icon(Icons.record_voice_over_rounded, size: 13, color: Color(0xFFF6D97A)),
+                        const SizedBox(width: 5),
                         Text(
                           _kariAdi(widget.kariKodu).split(' ').first,
                           style: const TextStyle(
                             color: Color(0xFFF6D97A),
                             fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const Icon(
-                          Icons.arrow_drop_down,
+                          Icons.keyboard_arrow_up_rounded,
                           size: 16,
                           color: Color(0xFFF6D97A),
                         ),
@@ -533,12 +626,12 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: 6.5,
+                      trackHeight: 4.0,
                       thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 9.5,
+                        enabledThumbRadius: 7.0,
                       ),
                       overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 18,
+                        overlayRadius: 14,
                       ),
                       activeTrackColor: const Color(0xFFFFD54F),
                       inactiveTrackColor: Colors.white30,
@@ -627,12 +720,23 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                       ),
                     ),
                     const SizedBox(width: 2),
-                    FilledButton(
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF6D97A).withValues(alpha: aktifOynuyor ? 0.42 : 0.22),
+                            blurRadius: aktifOynuyor ? 14 : 6,
+                          ),
+                        ],
+                      ),
+                      child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFF6D97A),
                         foregroundColor: const Color(0xFF062E25),
                         shape: const CircleBorder(),
                         padding: const EdgeInsets.all(11),
+                        elevation: 0,
                       ),
                       onPressed: () async {
                         if (!widget.caliyor) {
@@ -647,8 +751,9 @@ class _SesOynaticiDockState extends State<_SesOynaticiDock>
                         aktifOynuyor
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        size: 26,
+                        size: 24,
                       ),
+                    ),
                     ),
                     if (widget.caliyor) ...[
                       const SizedBox(width: 2),

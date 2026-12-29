@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'tavaf_say_ekrani.dart';
@@ -229,6 +230,50 @@ class _UmreRehberiEkraniState extends State<UmreRehberiEkrani>
                             ),
                           ),
                         ),
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () async {
+                              final uri = Uri.parse('https://www.youtube.com/SaudiQuranTv/live');
+                              if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                                await launchUrl(
+                                  Uri.parse('https://aloula.sba.sa/en/live/quran'),
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDC2626),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.live_tv_rounded, color: Colors.white, size: 15),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    'Kâbe 7/24 Canlı',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                         const Positioned(
                           left: 16,
                           right: 16,
@@ -237,12 +282,12 @@ class _UmreRehberiEkraniState extends State<UmreRehberiEkrani>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'MEKKE-İ MÜKERREME',
+                                'MEKKE-İ MÜKERREME • RESMİ CANLI YAYIN',
                                 style: TextStyle(
                                   color: Color(0xFFE5C158),
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.0,
+                                  letterSpacing: 0.9,
                                 ),
                               ),
                               SizedBox(height: 2),
@@ -250,7 +295,7 @@ class _UmreRehberiEkraniState extends State<UmreRehberiEkrani>
                                 'Kâbe-i Muazzama & Kutsal Beldeler',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 19,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),

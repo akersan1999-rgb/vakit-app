@@ -1037,27 +1037,100 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
 
           if (sesHazir)
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFFE5C158).withValues(alpha: 0.4),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF0A2E25), Color(0xFF13483A), Color(0xFF0B241E)],
                 ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0A2E25).withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.headphones_rounded, color: Color(0xFFE5C158), size: 20),
-                      const SizedBox(width: 8),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF6D97A), Color(0xFFD4A024)],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFE5C158).withValues(alpha: _caliyor ? 0.45 : 0.18),
+                              blurRadius: _caliyor ? 14 : 6,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          _caliyor ? Icons.graphic_eq_rounded : Icons.headphones_rounded,
+                          color: const Color(0xFF062820),
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          _otomatikDevam
-                              ? '${h.anlatici} • Sürekli Akış'
-                              : '${h.anlatici} • Aylık Yeni Anlatıcılar',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              h.anlatici,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                ...List.generate(5, (i) {
+                                  final heights = [6.0, 12.0, 9.0, 14.0, 7.0];
+                                  final aktifH = _caliyor
+                                      ? heights[(i + (_pozisyon.inSeconds % 5)) % 5]
+                                      : 4.0;
+                                  return AnimatedContainer(
+                                    duration: const Duration(milliseconds: 260),
+                                    margin: const EdgeInsets.only(right: 3),
+                                    width: 3,
+                                    height: aktifH,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF6D97A),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  );
+                                }),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _caliyor
+                                      ? 'Sesli Anlatım Sürüyor'
+                                      : (_otomatikDevam ? 'Sürekli Akış Hazır' : 'Stüdyo Hoca Anlatımı'),
+                                  style: const TextStyle(
+                                    color: Color(0xFFF3E2AE),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                       IconButton(
@@ -1067,14 +1140,39 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                           final onceki = _sonrakiSesliIndeks(-1);
                           if (onceki != null) _hikayeyeGec(onceki, otomatikOynat: _caliyor);
                         },
-                        icon: const Icon(Icons.skip_previous_rounded),
+                        icon: const Icon(Icons.skip_previous_rounded, color: Colors.white70, size: 22),
                       ),
-                      FilledButton.icon(
-                        onPressed: _oynatDuraklat,
-                        icon: Icon(
-                          _caliyor ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      InkWell(
+                        onTap: _oynatDuraklat,
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFF6D97A), Color(0xFFD9A93B)],
+                            ),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _caliyor ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                color: const Color(0xFF062820),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _caliyor ? 'Duraklat' : 'Dinle',
+                                style: const TextStyle(
+                                  color: Color(0xFF062820),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        label: Text(_caliyor ? 'Duraklat' : 'Dinle'),
                       ),
                       IconButton(
                         tooltip: 'Sonraki Hikaye',
@@ -1083,7 +1181,7 @@ class _HikayeDetayEkraniState extends State<_HikayeDetayEkrani> {
                           final sonraki = _sonrakiSesliIndeks(1);
                           if (sonraki != null) _hikayeyeGec(sonraki, otomatikOynat: _caliyor);
                         },
-                        icon: const Icon(Icons.skip_next_rounded),
+                        icon: const Icon(Icons.skip_next_rounded, color: Colors.white70, size: 22),
                       ),
                     ],
                   ),

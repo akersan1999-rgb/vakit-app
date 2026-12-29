@@ -35,6 +35,7 @@ class ModerasyonServisi {
   static bool siyasetFiltreAktif = true;
   static bool finansLinkFiltreAktif = true;
   static bool kufurFiltreAktif = true;
+  static bool orgutTarikatFiltreAktif = true;
   static final Set<String> ekYasakliKelimeler = {};
 
   static void ayarlariUygula(Map<String, dynamic> m) {
@@ -42,6 +43,7 @@ class ModerasyonServisi {
     siyasetFiltreAktif = m['siyaset'] != false;
     finansLinkFiltreAktif = m['finansLink'] != false;
     kufurFiltreAktif = m['kufur'] != false;
+    orgutTarikatFiltreAktif = m['orgutTarikat'] != false;
     ekYasakliKelimeler.clear();
     final raw = m['ekKelimeler'];
     if (raw is List) {
@@ -85,6 +87,26 @@ class ModerasyonServisi {
     'rahmetli', 'basiniz', 'sagolsun', 'mekani', 'cennet', 'olsun', 'kabul',
     'etsin', 'versin', 'eylesin', 'korusun', 'bagislasin', 'affetsin',
   };
+
+  // 0. Tarikat / İzinsiz Oluşum / Örgütlenme / Bağış-IBAN / Propaganda Koruması
+  static const Set<String> _orgutTarikatKelimeler = {
+    'tarikat', 'tarikati', 'tarikatina', 'tarikatci', 'murit', 'murid',
+    'seyhimiz', 'gavsimiz', 'biat', 'biatedin', 'tekfir', 'tekfirci',
+    'orgut', 'orgutlen', 'orgutlenme', 'orgutlenelim', 'yapilanma',
+    'gizlitoplanti', 'gizligrup', 'dergahimiza', 'cemaatimize', 'katilin',
+    'bagistopla', 'iban', 'hesapno', 'papara', 'paratopla', 'aidat',
+    'feto', 'fetocu', 'pkk', 'daes', 'isid', 'elkadide', 'teror', 'terorist',
+    'cihatci', 'silahlan', 'ayaklan', 'isyan', 'darbe', 'propaganda',
+  };
+
+  static final List<RegExp> _orgutTarikatKaliplari = [
+    RegExp(r'(?:t\.me|telegram\.me|chat\.whatsapp\.com|wa\.me|discord\.gg|signal\.group)', caseSensitive: false),
+    RegExp(r'\btr\s*\d{2}(?:\s*\d{4}){5}\s*\d{2}\b', caseSensitive: false),
+    RegExp(r'\b(papara|usdt|trc20|erc20|kripto\s*bagis|gizli\s*grup)\b', caseSensitive: false),
+    RegExp(r'tr\d{2}[\s\-]?\d{4}', caseSensitive: false), // IBAN
+    RegExp(r'(t\.me/|telegram\.me/|chat\.whatsapp\.com/|discord\.gg/)', caseSensitive: false),
+    RegExp(r'(gizli\s+toplant|ozel\s+gruba\s+gel|bize\s+katil|biat\s+et|bagis\s+topla|para\s+gonder)', caseSensitive: false),
+  ];
 
   // 1. Cinsel / Müstehcen / +18 içerik
   static const Set<String> _cinselKelimeler = {
@@ -370,6 +392,34 @@ class ModerasyonServisi {
         kategori: 'spam',
         ihlalSayilir: false,
       );
+    }
+
+    // 0. Tarikat / İzinsiz Örgütlenme / Propaganda / Dış Grup Çekme Koruması
+    if (orgutTarikatFiltreAktif) {
+      final normKontrol = normalizeEt(temiz);
+      for (final r in _orgutTarikatKaliplari) {
+        if (r.hasMatch(temiz) || r.hasMatch(normKontrol)) {
+          return const ModerasyonSonuc(
+            izinli: false,
+            sebep:
+                'Güvenlik politikası gereği Cami Forumu\'nda tarikat/izinsiz örgütlenme çağrısı, IBAN/bağış toplama veya harici Telegram/WhatsApp grup daveti paylaşmak kesinlikle yasaktır.',
+            kategori: 'guvenlik',
+          );
+        }
+      }
+      final parcalar = normKontrol.split(RegExp(r'\s+'));
+      for (final k in parcalar) {
+        if (k.isEmpty || _beyazListe.contains(k)) continue;
+        final tek = tekrarIndirge(k);
+        if (_orgutTarikatKelimeler.contains(k) || _orgutTarikatKelimeler.contains(tek)) {
+          return const ModerasyonSonuc(
+            izinli: false,
+            sebep:
+                'Cami Forumu yalnızca resmi mahalle cami duyuruları ve hayırlı komşuluk içindir. Tarikat, izinsiz oluşum, örgütlenme veya bağış toplama içerikleri otomatik engellenir.',
+            kategori: 'guvenlik',
+          );
+        }
+      }
     }
 
     // 1. Harici link, sosyal medya ve reklam engeli

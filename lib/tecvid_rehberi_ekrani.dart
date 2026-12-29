@@ -25,6 +25,7 @@ class _TecvidKural {
   final String kategori;
   final String renkKodu;
   final String aciklama;
+  final String sebep;
   final String ornekArapca;
   final String ornekOkunus;
 
@@ -34,6 +35,7 @@ class _TecvidKural {
     required this.kategori,
     required this.renkKodu,
     required this.aciklama,
+    this.sebep = '',
     required this.ornekArapca,
     required this.ornekOkunus,
   });
@@ -171,6 +173,33 @@ class TecvidRehberiEkrani extends StatelessWidget {
       ornek: 'Sayfa kenarında ve ayet sonlarında görülür.',
     ),
     _VakifDurak(
+      isaret: 'ك',
+      ad: 'Kezâlik (Kâf)',
+      hukum: 'Önceki Durak Hükmüyle Aynıdır',
+      renk: Color(0xFF0F766E),
+      aciklama:
+          'Kendinden bir önce gelen durak işareti hangi hükümde ise (durulur veya geçilir), burada da aynı hükmün geçerli olduğunu gösterir.',
+      ornek: 'Mushaf\'ta art arda gelen paralel cümlelerde görülür.',
+    ),
+    _VakifDurak(
+      isaret: '۩',
+      ad: 'Tilâvet Secdesi İşareti',
+      hukum: 'Okuyana & Dinleyene Secde Vaciptir',
+      renk: Color(0xFF9333EA),
+      aciklama:
+          'Kur\'an-ı Kerim'de 14 yerde bulunan secde ayetlerinin sonunda yer alır. Bu ayet okunduğunda veya dinlendiğinde 1 kez tilâvet secdesi yapılır.',
+      ornek: 'Alak 19 • وَاسْجُدْ وَاقْتَرِبْ ۩',
+    ),
+    _VakifDurak(
+      isaret: 'وقف النبي',
+      ad: 'Vakf-ı Nebî / Vakf-ı Gufrân',
+      hukum: 'Durulması Müstehaptır',
+      renk: Color(0xFF15803D),
+      aciklama:
+          'Peygamber Efendimiz\'in (s.a.v.) bizzat durarak dua ettiği veya mananın rahmetle noktalandığı özel durak yerleridir.',
+      ornek: 'Rahmet ve mağfiret ayetlerinin geçtiği özel durak noktaları.',
+    ),
+    _VakifDurak(
       isaret: '۝',
       ad: 'Ayet Sonu Durağı',
       hukum: 'Durmak Sünnettir',
@@ -189,6 +218,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'h',
       aciklama:
           'Tenvin veya sâkin nûndan sonra altı boğaz harfinden biri gelirse nûn sesi gizlenmeden, tutmadan ve açıkça okunur.',
+      sebep:
+          'Sebebi: Sâkin nûn dil ucundan, boğaz harfleri (أ هـ ع ح غ خ) ise boğazdan çıkar; mahreçleri birbirine çok uzak olduğu için idgâm veya ihfâ yapılmaz, nûn açıkça okunur.',
       ornekArapca: 'مِنْ خَوْفٍ • سَمِيعٌ عَلِيمٌ',
       ornekOkunus: 'Min havfin • Semîun alîm',
     ),
@@ -199,6 +230,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'a',
       aciklama:
           'Tenvin veya sâkin nûndan sonra "y, m, n, v" harflerinden biri gelirse nûn sonraki harfe katılarak genizden (gunneli) 1,5–2 elif tutulur.',
+      sebep:
+          'Sebebi: Sâkin nûn ile \'yemnû\' (ي م ن و) harflerinin mahreç ve gunne sıfatları yakın olduğu için dil kolaylığı adına iki harf geniz sesiyle birleştirilir.',
       ornekArapca: 'مَنْ يَعْمَلْ • مِنْ وَلِيٍّ',
       ornekOkunus: 'Mey-ya\'mel • Miv-veliyyin',
     ),
@@ -209,6 +242,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'u',
       aciklama:
           'Tenvin veya sâkin nûndan sonra "Lâm (ل)" veya "Râ (ر)" harfi gelirse nûn harfi tamamen katılarak gunnesiz (tutulmadan) şeddeli okunur.',
+      sebep:
+          'Sebebi: Lâm (ل) ve Râ (ر) harfleri nûn ile aynı dil ucu bölgesinden çıkar; telaffuzda ağırlık olmaması için nûn tamamen bu harflere katılır ve gunne yapılmaz.',
       ornekArapca: 'مِنْ رَبِّهِمْ • هُدًى لِلْمُتَّقِينَ',
       ornekOkunus: 'Mir-rabbihim • Hüdel-lilmüttekîn',
     ),
@@ -219,6 +254,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'i',
       aciklama:
           'Tenvin veya sâkin nûndan sonra "Bâ (ب)" harfi gelirse nûn sesi halis "Mîm (م)" sesine çevrilerek dudaklar hafifçe kapatılıp gunne ile okunur.',
+      sebep:
+          'Sebebi: Dil ucundan çıkan nûn\'dan hemen dudaktan çıkan bâ (ب) harfine geçmek zordur; bu yüzden nûn, bâ ile aynı dudak mahrecinden çıkan mîm (م) sesine çevrilir.',
       ornekArapca: 'مِنْ بَعْدِ • سَمِيعٌ بَصِيرٌ',
       ornekOkunus: 'Mim-ba\'di • Semîum-basîr',
     ),
@@ -229,6 +266,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'f',
       aciklama:
           'Tenvin veya sâkin nûndan sonra 15 ihfâ harfinden biri gelirse nûn sesi izhar ile idgam arası genizden gizlenerek 1,5 elif tutulur.',
+      sebep:
+          'Sebebi: 15 ihfâ harfinin mahreci nûn\'a ne izhâr kadar uzak ne de idgâm kadar yakındır; bu orta mesafe sebebiyle nûn sesi izhâr ile idgâm arası genizde gizlenir.',
       ornekArapca: 'مِنْ قَبْلِ • إِنْ كُنْتُمْ',
       ornekOkunus: 'Min-kabli • İn-küntüm',
     ),
@@ -239,6 +278,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'n',
       aciklama:
           'Harf-i med (elif, vâv, yâ) bulunup sonrasında sebeb-i med (hemze veya sükûn) yoksa harf 1 elif (2 hareke) miktarı uzatılır.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'قَالَ • يَقُولُ • قِيلَ',
       ornekOkunus: 'Kâle • Yekûlü • Kîle',
     ),
@@ -249,6 +290,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'p',
       aciklama:
           'Harf-i medden sonra sebeb-i med olan hemze aynı kelime içinde gelirse 4–5 hareke uzatmak vaciptir.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'جَاءَ • السَّمَاءِ • سُوءٌ',
       ornekOkunus: 'Câââe • Es-semâââi',
     ),
@@ -259,6 +302,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'o',
       aciklama:
           'Harf-i med bir kelimenin sonunda, hemze ise sonraki kelimenin başında gelirse 4 hareke uzatmak câizdir.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'يَا أَيُّهَا • إِنَّا أَعْطَيْنَاكَ',
       ornekOkunus: 'Yâââ eyyühâ • İnnâââ a\'taynâke',
     ),
@@ -269,6 +314,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'm',
       aciklama:
           'Harf-i medden sonra sükûn-u lâzım (şedde veya cezim) gelirse 4 elif (6 hareke) uzatmak vaciptir.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'وَلَا الضَّالِّينَ • الحَاقَّةُ',
       ornekOkunus: 'Ve leddââââllîn • El-hâââkkah',
     ),
@@ -279,6 +326,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'p',
       aciklama:
           'Ayet veya cümle sonunda durulduğunda ortaya çıkan geçici sükûndan önce harf-i med varsa 2, 4 veya 6 hareke uzatılır.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'الْعَالَمِينَ • نَسْتَعِينُ',
       ornekOkunus: 'El-âlemîîîn • Nesteîîîn',
     ),
@@ -289,6 +338,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'n',
       aciklama:
           'Kendisi cezimli, önceki harfi üstün olan vâv veya yâ harfinden sonra durak sebebiyle sükûn gelirse yumuşakça 2–4 hareke uzatılır.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'قُرَيْشٍ • خَوْفٍ • الصَّيْفِ',
       ornekOkunus: 'Kurayş • Havf • Es-sayf',
     ),
@@ -299,6 +350,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'q',
       aciklama:
           'Bu beş harften biri kelime ortasında veya sonunda cezimli (sâkin) geldiğinde mahrecinden hafif bir yankı/vuruşla çıkarılır.',
+      sebep:
+          'Sebebi: \'Kutbu ced\' (ق ط ب ج د) harflerinde hem şiddet (ses kesilmesi) hem cehr (nefes kesilmesi) sıfatı vardır; sâkin olduklarında sesin tamamen kapanmaması için hafif yankı yapılır.',
       ornekArapca: 'قُلْ هُوَ اللَّهُ أَحَدٌ • الْفَلَقِ',
       ornekOkunus: 'Ehad(e) • El-felak(ı)',
     ),
@@ -309,6 +362,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'g',
       aciklama:
           'Şeddeli Nûn (نّ) ve şeddeli Mîm (مّ) harfleri okunurken ses genizden tınlatılarak 2 hareke (1 elif) tutulur.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'إِنَّ • ثُمَّ • عَمَّ',
       ornekOkunus: 'İnne • Sümme • Amme',
     ),
@@ -319,6 +374,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'a',
       aciklama:
           'Mahreç ve sıfatları aynı olan iki harf yan yana gelir ve ilki cezimli olursa ikisi tek şeddeli harf gibi okunur (Mîm ve Nûn\'da gunne yapılır).',
+      sebep:
+          'Sebebi: Aynı mahreç ve sıfata sahip iki özdeş harf (ilki sâkin, ikincisi harekeli) yan yana geldiğinde ayrı ayrı telaffuz zorlaştığı için tek şeddeli harf gibi okunur.',
       ornekArapca: 'لَكُمْ مَا • اضْرِبْ بِعَصَاكَ',
       ornekOkunus: 'Leküm-mâ • Idrib-bi-asâk',
     ),
@@ -329,6 +386,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'w',
       aciklama:
           'Çıkış yerleri (mahreçleri) aynı, sıfatları farklı harflerden ilki cezimli gelirse birincisi ikinciye katılarak okunur.',
+      sebep:
+          'Sebebi: Mahreçleri aynı fakat sıfatları farklı iki harf yan yana geldiğinde akıcı telaffuz için ilki ikincisine katılır.',
       ornekArapca: 'قَدْ تَبَيَّنَ • ارْكَبْ مَعَنَا',
       ornekOkunus: 'Kat-tebeyyene • İrkem-meanâ',
     ),
@@ -339,6 +398,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'w',
       aciklama:
           'Mahreç veya sıfatları birbirine çok yakın iki harf yan yana gelip ilki cezimli olursa ilk harf ikinciye katılır.',
+      sebep:
+          'Sebebi: Mahreçleri veya sıfatları birbirine çok yakın iki harf (ör. ل-ر, ق-ك) art arda geldiğinde dil kolaylığı için birleştirilir.',
       ornekArapca: 'قُلْ رَبِّ • أَلَمْ نَخْلُقْكُمْ',
       ornekOkunus: 'Kur-rabbi • Elem nahlükküm',
     ),
@@ -349,6 +410,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'o',
       aciklama:
           'Râ harfi üstün veya ötreli ise kalın; esreli ise ince okunur. Cezimli olduğunda önceki harfin harekesine bakılır.',
+      sebep:
+          'Sebebi: Harflerin çıkış yeri (mahreç), sıfat uyumu veya sebep-i med (hemze/sükûn) gereği tilâvetin doğru ve akıcı okunması için uygulanır.',
       ornekArapca: 'رَبَّنَا (Kalın) • رِزْقًا (İnce)',
       ornekOkunus: 'Rabbenâ • Rizkan',
     ),
@@ -359,6 +422,8 @@ class TecvidRehberiEkrani extends StatelessWidget {
       renkKodu: 'm',
       aciklama:
           'Allah (c.c.) lafzından önceki harfin harekesi üstün veya ötre ise kalın ("Allâh"); esre ise ince ("illâh") okunur.',
+      sebep:
+          'Sebebi: \'Allah\' lafzındaki lâm harfine tazim (yüceltme) için önceki harf üstün veya ötreli ise kalın, esreli ise dil kolaylığı için ince okunur.',
       ornekArapca: 'هُوَ اللَّهُ (Kalın) • بِسْمِ اللَّهِ (İnce)',
       ornekOkunus: 'Hüvallâh • Bismillâh',
     ),
@@ -645,6 +710,45 @@ class TecvidRehberiEkrani extends StatelessWidget {
                             ?.copyWith(height: 1.48),
                       ),
                       const SizedBox(height: 8),
+                      if (t.sebep.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5C158).withValues(alpha: koyu ? 0.12 : 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFE5C158).withValues(alpha: 0.42),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.lightbulb_outline_rounded,
+                                  size: 16,
+                                  color: Color(0xFFD4A024),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  t.sebep,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.38,
+                                    fontWeight: FontWeight.w600,
+                                    color: koyu ? const Color(0xFFF3E7C9) : const Color(0xFF2C2514),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(

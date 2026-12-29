@@ -536,6 +536,7 @@ class FirebaseCanliServisi {
       if (!hazir) await baslat();
       if (!hazir) return false;
       final data = <String, dynamic>{};
+      if (rol == 'bas_yonetici') return false;
       if (rol != null) data['rol'] = rol;
       if (yazmaIzni != null) data['yazmaIzni'] = yazmaIzni;
       if (susturuldu != null) data['susturuldu'] = susturuldu;
@@ -596,6 +597,49 @@ class FirebaseCanliServisi {
         .doc('forum')
         .snapshots()
         .map((snap) => snap.data() ?? {'forumAktif': true, 'bakimMesaji': ''});
+  }
+
+  /// Üyeye resmi ihtar/uyarı gönderir. 3. ihtarda otomatik 24 saat susturma uygulanır.
+  static Future<bool> ihtarGonder({
+    required String uid,
+    required String sebep,
+    required int mevcutIhtar,
+  }) async {
+    try {
+      if (!hazir) await baslat();
+      if (!hazir || uid.isEmpty) return false;
+      final yeniSayi = mevcutIhtar + 1;
+      final otomatikSustur = yeniSayi >= 3;
+      final veri = <String, dynamic>{
+        'ihtarSayisi': yeniSayi,
+        'sonIhtarMesaji': sebep.trim(),
+        'sonIhtarMs': DateTime.now().millisecondsSinceEpoch,
+        'ihtarOkundu': false,
+      };
+      if (otomatikSustur) {
+        veri['susturuldu'] = true;
+        veri['yasakBitisMs'] =
+            DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch;
+      }
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(uid)
+          .set(veri, SetOptions(merge: true));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> ihtarOkunduIsaretle() async {
+    try {
+      final u = FirebaseAuth.instance.currentUser;
+      if (!hazir || u == null || u.isAnonymous) return;
+      await FirebaseFirestore.instance
+          .collection('kullanicilar')
+          .doc(u.uid)
+          .set({'ihtarOkundu': true}, SetOptions(merge: true));
+    } catch (_) {}
   }
 
   static String? sonForumDurumHatasi;
