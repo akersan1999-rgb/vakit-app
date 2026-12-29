@@ -325,6 +325,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 final ses = prefs.getString('bildirim_ses_\$kod') ?? _sesProfili;
                 final once = prefs.getInt('bildirim_once_\$kod') ?? _onceDakika;
                 return Card(
+                  clipBehavior: Clip.antiAlias,
                   elevation: 0,
                   margin: const EdgeInsets.only(bottom: 8),
                   child: Padding(
@@ -507,12 +508,27 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           width: 1.0,
         ),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: acikBasla,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          childrenPadding: const EdgeInsets.only(bottom: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              dividerColor: Colors.transparent,
+              splashColor: const Color(0xFFE5C158).withValues(alpha: 0.12),
+              highlightColor: const Color(0xFFE5C158).withValues(alpha: 0.05),
+            ),
+            child: ExpansionTile(
+              initiallyExpanded: acikBasla,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+              collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+              expansionAnimationStyle: const AnimationStyle(
+                duration: Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+              ),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              childrenPadding: const EdgeInsets.only(bottom: 6),
           leading: Container(
             width: 36,
             height: 36,
@@ -530,10 +546,12 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             altBaslik,
             style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
           ),
-          children: [
-            Divider(height: 1, color: const Color(0xFFE5C158).withValues(alpha: 0.22)),
-            icerik,
-          ],
+              children: [
+                Divider(height: 1, color: const Color(0xFFE5C158).withValues(alpha: 0.22)),
+                icerik,
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -764,6 +782,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
             const SizedBox(height: 6),
             Card(
+              clipBehavior: Clip.antiAlias,
               elevation: 0,
               color: cs.surfaceContainerHighest,
               shape: RoundedRectangleBorder(
@@ -1059,6 +1078,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ),
           const SizedBox(height: 12),
           Card(
+            clipBehavior: Clip.antiAlias,
             elevation: 0,
             color: cs.secondaryContainer.withValues(alpha: 0.5),
             child: Column(
@@ -1164,6 +1184,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ),
           const SizedBox(height: 8),
           Card(
+            clipBehavior: Clip.antiAlias,
             elevation: 0,
             color: cs.surfaceContainerHighest,
             child: ListTile(

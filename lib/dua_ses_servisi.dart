@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'icerik_servisi.dart';
 
-/// Dualar ve Namaz Duaları için %100 gerçek erkek hoca sesli okuma servisi.
-/// Robot/TTS sesi kesinlikle kullanmaz:
-/// 1) Kur'an sure ve ayet dualarında (Haşr 22-24 dâhil ardışık ayetler) Mishary Alafasy stüdyo tilaveti,
-/// 2) Hisnü'l-Müslim ve eşleşen namaz/günlük dualarda gerçek erkek Şeyh MP3 kaydı çalar.
+/// Dualar ve Namaz Duaları için %100 doğrulanmış sesli okuma servisi:
+/// 1) Temel namaz ve günlük dualarda önce sıcak Türkçe erkek anlatıcı girişi (dua adı ve anlamı),
+/// 2) Hemen ardından gecikmesiz ön-bellekli gerçek Arapça tilavet (Mishary Alafasy / Hisnü'l-Müslim Şeyh).
 class DuaSesServisi {
   static final AudioPlayer _player = AudioPlayer();
   static StreamSubscription<void>? _bitisSub;
@@ -14,6 +16,31 @@ class DuaSesServisi {
   static int _oturumNo = 0;
 
   static String? get calanId => _calanId;
+
+  static const Set<String> _turkceGirisliDualar = {
+    'subhaneke',
+    'ettehiyyatu',
+    'salli',
+    'barik',
+    'seyyidul_istigfar',
+    'rabbena',
+    'rabbenagfirli',
+    'kunut',
+    'ayetel_kursi',
+    'hasr_son_3',
+    'namaz_sonrasi',
+    'sabah',
+    'nazar',
+    'uyku',
+    'yemek_duasi',
+    'sofra_duasi',
+  };
+
+  static String? _turkceGirisUrl(String id) {
+    if (!_turkceGirisliDualar.contains(id)) return null;
+    final dosyaId = id == 'sofra_duasi' ? 'yemek_duasi' : id;
+    return 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler/dua_giris_$dosyaId.mp3';
+  }
 
   static int? _kuranSureNoBul(String id, String baslik) {
     final b = baslik
@@ -28,7 +55,7 @@ class DuaSesServisi {
     if (b.contains('vakia')) return 56;
     if (b.contains('mulk') || b.contains('tebareke')) return 67;
     if (b.contains('duha')) return 93;
-    if (b.contains('insirah')) return 94;
+    if (b.contains('insirah suresi')) return 94;
     if (b.contains('tin suresi')) return 95;
     if (b.contains('alak suresi')) return 96;
     if (b.contains('kadir suresi')) return 97;
@@ -64,11 +91,11 @@ class DuaSesServisi {
       case 'rabbena':
         return const [208]; // Bakara 201
       case 'rabbenagfirli':
-        return const [1791]; // İbrahim 41
+        return const [1791]; // İbrâhîm 41
       case 'sikinti':
-        return const [2570]; // Enbiyâ 87
+        return const [2570]; // Enbiyâ 87 (Hz. Yûnus duası)
       case 'insirah_dua':
-        return const [2373]; // Tâhâ 25
+        return const [2373, 2374]; // Tâhâ 25-26
       case 'ilim':
         return const [2462]; // Tâhâ 114
       case 'hayir_kapisi':
@@ -80,7 +107,7 @@ class DuaSesServisi {
       case 'hz_adem_tovbe':
         return const [977]; // A'râf 23
       case 'yolculuk':
-        return const [4338]; // Zuhruf 13
+        return const [4338, 4339]; // Zuhruf 13-14
       case 'tevekkul':
         return const [1364]; // Tevbe 129
     }
@@ -100,68 +127,36 @@ class DuaSesServisi {
     return const [];
   }
 
-  static String? _hocaDuaSesUrl(String id, String baslik) {
-    final k = '${id}_$baslik'.toLowerCase();
-    const temel = 'https://akersan1999-rgb.github.io/huzur-vakti-gizlilik/sesler';
-    if (k.contains('nikah') || k.contains('evlilik')) {
-      return '$temel/dua_hoca_nikah.mp3';
-    }
-    if (k.contains('hasr') || k.contains('hüvallâh') || k.contains('huvallah')) {
-      return '$temel/dua_hoca_hasr_22_24.mp3';
-    }
-    if (k.contains('cenaze') || k.contains('kabir') || k.contains('rahmet')) {
-      return '$temel/dua_hoca_cenaze_rahmet.mp3';
-    }
-    if (k.contains('subhaneke') || k.contains('ettehiyyatu') || k.contains('salli') ||
-        k.contains('barik') || k.contains('kunut') || k.contains('namaz_sonrasi') ||
-        k.contains('salavat') || k.contains('tesbihat')) {
-      return '$temel/dua_hoca_namaz_tesbihat.mp3';
-    }
-    if (k.contains('nazar') || k.contains('korunma') || k.contains('uyku')) {
-      return '$temel/dua_hoca_nazar_korunma.mp3';
-    }
-    if (k.contains('iftar') || k.contains('sahur') || k.contains('kadir') ||
-        k.contains('uc_aylar') || k.contains('ramazan') || k.contains('cuma_duasi')) {
-      return '$temel/dua_hoca_ramazan_iftar.mp3';
-    }
-    if (k.contains('tovbe') || k.contains('tevbe') || k.contains('istigfar') ||
-        k.contains('tuncina') || k.contains('kandil') || k.contains('huzun') ||
-        k.contains('stres') || k.contains('kalp_sebati')) {
-      return '$temel/dua_hoca_tevbe_istigfar.mp3';
-    }
-    if (k.contains('sifa') || k.contains('şifa') || k.contains('hasta') || k.contains('afiyet')) {
-      return '$temel/dua_hoca_sifa_ve_huzur.mp3';
-    }
-    if (k.contains('sabah') || k.contains('aksam') || k.contains('akşam')) {
-      return '$temel/dua_hoca_sabah_aksam.mp3';
-    }
-    if (k.contains('yemek') || k.contains('sofra')) {
-      return '$temel/dua_hoca_yemek_bereket.mp3';
-    }
-    if (k.contains('aile') || k.contains('evlat') || k.contains('anne_baba')) {
-      return '$temel/dua_hoca_aile_huzuru.mp3';
-    }
-    if (k.contains('ilim') || k.contains('sinav') || k.contains('sınav')) {
-      return '$temel/dua_hoca_faydali_ilim.mp3';
-    }
-    if (k.contains('hatim') || k.contains('rizik') || k.contains('rızık') ||
-        k.contains('bereket') || k.contains('yolculuk') || k.contains('evden') ||
-        k.contains('eve_giris') || k.contains('hayir_kapisi')) {
-      return '$temel/dua_hoca_hatim_bereket.mp3';
-    }
-    return '$temel/dua_hoca_gonul_ferahligi.mp3';
-  }
-
+  /// Canlı Hisnü'l-Müslim ar.json ile Arapça metni birebir doğrulanmış ses eşleşmeleri.
   static String? _bilinenHisnSesUrl(String id) {
     const map = {
+      'subhaneke': '28.mp3',
+      'ettehiyyatu': '52.mp3',
+      'salli': '53.mp3',
+      'barik': '53.mp3',
+      'namaz_sonrasi': '66.mp3',
+      'sabah': '86.mp3',
       'seyyidul_istigfar': '79.mp3',
+      'nazar': '97.mp3',
+      'uyku': '105.mp3',
+      'uyku_duasi': '105.mp3',
+      'kunut': '118.mp3',
+      'huzun_stres': '121.mp3',
+      'helal_rizik': '136.mp3',
+      'bereket': '95.mp3',
       'evden_cikis': '16.mp3',
-      'eve_giris': '17.mp3',
+      'eve_giris': '18.mp3',
+      'yemek_duasi': '108.mp3',
+      'sofra_duasi': '108.mp3',
+      'iftar_susuzluk': '176.mp3',
+      'berat_kandil': '47.mp3',
+      'istigfar_kisa': '250.mp3',
+      'yolculuk_donus': '207.mp3',
+      'cenaze_duasi': '157.mp3',
+      'nikah_duasi': '190.mp3',
+      'uyanma_duasi': '1.mp3',
       'camiye_giris': '20.mp3',
       'camiden_cikis': '21.mp3',
-      'uyku_duasi': '101.mp3',
-      'uyanma_duasi': '1.mp3',
-      'yemek_duasi': '178.mp3',
       'tuvalete_giris': '10.mp3',
       'tuvaletten_cikis': '11.mp3',
     };
@@ -172,7 +167,7 @@ class DuaSesServisi {
 
   static String _arapcaSadelestir(String s) {
     return s
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'), '')
         .replaceAll(RegExp(r'[^\u0621-\u064A]'), '')
         .replaceAll('أ', 'ا')
         .replaceAll('إ', 'ا')
@@ -186,10 +181,10 @@ class DuaSesServisi {
       return null;
     }
     final temiz = _arapcaSadelestir(arapca);
-    if (temiz.length < 12) return null;
+    if (temiz.length < 14) return null;
     final parca = temiz.length > 26 ? temiz.substring(0, 26) : temiz;
     for (final (hisnTemiz, url) in IcerikServisi.hisnSesIndeksi) {
-      if (hisnTemiz.contains(parca) || temiz.contains(hisnTemiz)) {
+      if (hisnTemiz.contains(parca) || (hisnTemiz.length >= 16 && temiz.contains(hisnTemiz))) {
         return url;
       }
     }
@@ -202,26 +197,55 @@ class DuaSesServisi {
     required String arapca,
     String sesUrl = '',
   }) {
+    final arapcaUrller = <String>[];
     final sureNo = _kuranSureNoBul(id, baslik);
     if (sureNo != null) {
-      return ['https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$sureNo.mp3'];
+      arapcaUrller.add('https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$sureNo.mp3');
+    } else {
+      final ayetler = _kuranAyetListesiBul(id, baslik);
+      if (ayetler.isNotEmpty) {
+        arapcaUrller.addAll(
+          ayetler.map((no) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$no.mp3'),
+        );
+      } else {
+        final hisnUrl = sesUrl.isNotEmpty
+            ? sesUrl
+            : (_bilinenHisnSesUrl(id) ?? _arapcaIleHisnSesiBul(arapca) ?? '');
+        if (hisnUrl.isNotEmpty) {
+          arapcaUrller.add(hisnUrl);
+        }
+      }
     }
-    final ayetler = _kuranAyetListesiBul(id, baslik);
-    if (ayetler.isNotEmpty) {
-      return ayetler
-          .map((no) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$no.mp3')
-          .toList();
+    if (arapcaUrller.isEmpty) return const [];
+
+    // Açık uzaktan sesUrl zaten Türkçe hoca kaydıysa tekrar giriş ekleme; yerleşik Arapça dualarda önce Türkçe giriş çal.
+    final giris = sesUrl.isEmpty ? _turkceGirisUrl(id) : null;
+    if (giris != null) {
+      return [giris, ...arapcaUrller];
     }
-    final hisnUrl = sesUrl.isNotEmpty
-        ? sesUrl
-        : (_hocaDuaSesUrl(id, baslik) ??
-            _bilinenHisnSesUrl(id) ??
-            _arapcaIleHisnSesiBul(arapca) ??
-            '');
-    if (hisnUrl.isNotEmpty) {
-      return [hisnUrl];
+    return arapcaUrller;
+  }
+
+  static Future<File?> _onbellekDosyasi(String url) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final hash = url.hashCode.toUnsigned(32).toRadixString(16);
+      return File('${dir.path}/dua_ses_$hash.mp3');
+    } catch (_) {
+      return null;
     }
-    return const [];
+  }
+
+  /// Sonraki parçayı arka planda yerel önbelleğe indirerek parça arası gecikmeyi sıfırlar.
+  static Future<void> _onbellekHazirla(String url) async {
+    try {
+      final f = await _onbellekDosyasi(url);
+      if (f == null || (await f.exists() && await f.length() > 1000)) return;
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200 && res.bodyBytes.length > 1000) {
+        await f.writeAsBytes(res.bodyBytes, flush: true);
+      }
+    } catch (_) {}
   }
 
   static bool gercekHocaSesiVarMi({
@@ -276,6 +300,11 @@ class DuaSesServisi {
         return;
       }
 
+      // Bir sonraki parçayı (Arapça dua veya sonraki ayet) şimdiden önbelleğe al -> 0 ms geçiş!
+      if (mevcutIdx + 1 < urller.length) {
+        unawaited(_onbellekHazirla(urller[mevcutIdx + 1]));
+      }
+
       String url = urller[mevcutIdx];
       if (yedekDene) {
         final dosya = url.split('/').last;
@@ -287,9 +316,15 @@ class DuaSesServisi {
       }
 
       try {
-        await _player.play(UrlSource(url));
+        final cached = await _onbellekDosyasi(url);
+        if (cached != null && await cached.exists() && await cached.length() > 1000) {
+          await _player.play(DeviceFileSource(cached.path));
+        } else {
+          await _player.play(UrlSource(url));
+          unawaited(_onbellekHazirla(url));
+        }
       } catch (_) {
-        if (!yedekDene) {
+        if (!yedekDene && !url.contains('dua_giris_')) {
           await oynatSuAnki(yedekDene: true);
         } else {
           mevcutIdx++;

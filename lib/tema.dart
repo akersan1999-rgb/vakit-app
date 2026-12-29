@@ -107,10 +107,18 @@ class HuzurTema {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: kremZemin,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: const Color(0xFFE5C158).withValues(alpha: 0.14),
+      highlightColor: const Color(0xFFE5C158).withValues(alpha: 0.06),
+      listTileTheme: const ListTileThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
+      ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(
@@ -214,10 +222,18 @@ class HuzurTema {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: geceZemin,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: const Color(0xFFE5C158).withValues(alpha: 0.14),
+      highlightColor: const Color(0xFFE5C158).withValues(alpha: 0.06),
+      listTileTheme: const ListTileThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
+      ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(

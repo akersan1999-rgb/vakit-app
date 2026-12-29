@@ -995,198 +995,348 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             ),
           ),
 
-          // Yetkili Yönetici / Alt Yönetici Doğrudan Panel Girişi
+          // Yetkili Yönetici / Alt Yönetici — İnce & Sade Giriş Şeridi
           if (yoneticiMi) ...[
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0B3D2E), Color(0xFF145944)],
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: HuzurTema.altinParlak.withValues(alpha: 0.6)),
-              ),
-              child: ListTile(
-                leading: const Icon(
-                  Icons.admin_panel_settings_rounded,
-                  color: HuzurTema.altinParlak,
-                  size: 30,
-                ),
-                title: Text(
-                  _rol == 'bas_yonetici'
-                      ? 'Üst Yönetici Paneli'
-                      : 'Yetkili Yönetici Paneli',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const YoneticiPaneliEkrani()),
                   ),
-                ),
-                subtitle: Text(
-                  _rol == 'bas_yonetici'
-                      ? 'Tüm Sistem, Bildirimler, Forum & Yetkiler'
-                      : 'Üye Onayı & Forum Moderasyonu',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                trailing: const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: HuzurTema.altinParlak,
-                  size: 18,
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const YoneticiPaneliEkrani()),
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0B3D2E), Color(0xFF13503E)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: HuzurTema.altinParlak.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: HuzurTema.altinParlak,
+                          size: 21,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _rol == 'bas_yonetici'
+                                ? 'Üst Yönetici Paneli'
+                                : 'Yetkili Yönetici Paneli',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: HuzurTema.altinParlak,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
 
-          const SizedBox(height: 14),
-          // İbadet İstatistik Özeti
-          Row(
-            children: [
-              _statKutu(context, 'Zikir', '$_toplamZikir', Icons.fingerprint),
-              const SizedBox(width: 8),
-              _statKutu(context, 'Mushaf', 'S.$_sonMushafSayfa', Icons.menu_book_rounded),
-              const SizedBox(width: 8),
-              _statKutu(context, 'Tavaf', '$_toplamTavaf', Icons.loop_rounded),
-              const SizedBox(width: 8),
-              _statKutu(context, 'Seri', '$_seriGun Gün', Icons.local_fire_department_rounded),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-          // Günlük 5 Vakit İlerleme & Manevi Rozetlerim
-          HuzurKart(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          const SizedBox(height: 10),
+          // Tek Satır Sade İbadet Özeti
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0E231D) : const Color(0xFFFDFBF5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: HuzurTema.altinParlak.withValues(alpha: isDark ? 0.22 : 0.35),
+              ),
+            ),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.nights_stay_rounded, color: Color(0xFFE5C158), size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Günlük 5 Vakit & Manevi Rozetler',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
-                      ),
-                    ),
-                    Text(
-                      '$_bugunKilinanSayi / 5 Vakit',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                        color: cs.primary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: (_bugunKilinanSayi / 5).clamp(0.0, 1.0),
-                    minHeight: 8,
-                    backgroundColor: cs.surfaceContainerHighest,
-                    color: const Color(0xFFE5C158),
-                  ),
-                ),
-                if (_toplamKaza > 0) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Takip edilen kaza namazı: $_toplamKaza vakit',
-                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _rozetChip(context, 'Namaz İstikrarı', Icons.local_fire_department_rounded, _seriGun >= 1),
-                    _rozetChip(context, 'Zikir Ehli', Icons.fingerprint, _toplamZikir >= 33),
-                    _rozetChip(context, "Kur'an Dostu", Icons.menu_book_rounded, _sonMushafSayfa > 1),
-                    _rozetChip(context, 'Cami Gönüllüsü', Icons.mosque_rounded, _katilinanCamiler.isNotEmpty),
-                    _rozetChip(context, 'Dua Defteri', Icons.auto_stories_rounded, _duaDefteri.isNotEmpty),
-                  ],
-                ),
+                _kompaktStat(context, Icons.fingerprint, '$_toplamZikir', 'Zikir'),
+                _dikeyAyrac(cs),
+                _kompaktStat(context, Icons.menu_book_rounded, 'S.$_sonMushafSayfa', 'Mushaf'),
+                _dikeyAyrac(cs),
+                _kompaktStat(context, Icons.loop_rounded, '$_toplamTavaf', 'Tavaf'),
+                _dikeyAyrac(cs),
+                _kompaktStat(context, Icons.local_fire_department_rounded, '$_seriGun g', 'Seri'),
               ],
             ),
           ),
 
-          const SizedBox(height: 14),
-          // Kişiselleştirme Formu
-          HuzurKart(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Hesap Bilgilerim',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _adCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Görünen Ad / Kullanıcı Adı',
-                    prefixIcon: Icon(Icons.person_outline_rounded),
-                    border: OutlineInputBorder(),
+          const SizedBox(height: 10),
+          // Günlük 5 Vakit & Kademeli Manevi Rozetler (Emekle Kazanılan Sistem)
+          Builder(
+            builder: (context) {
+              final rozetler = _kademeliRozetler();
+              final acikSayisi = rozetler.where((r) => r.seviye > 0).length;
+              return Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0E231D) : const Color(0xFFFDFBF5),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: HuzurTema.altinParlak.withValues(alpha: isDark ? 0.24 : 0.36),
                   ),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _bioCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Hakkımda / Mahalle (İsteğe Bağlı)',
-                    prefixIcon: Icon(Icons.edit_note_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Cinsiyet (İsteğe Bağlı)',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'belirtilmedi', label: Text('Belirtme')),
-                    ButtonSegment(value: 'erkek', label: Text('Erkek')),
-                    ButtonSegment(value: 'hanim', label: Text('Hanım')),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.nights_stay_rounded, color: Color(0xFFE5C158), size: 17),
+                        const SizedBox(width: 7),
+                        const Expanded(
+                          child: Text(
+                            'Günlük 5 Vakit',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                          ),
+                        ),
+                        Text(
+                          '$_bugunKilinanSayi / 5',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                            color: cs.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: (_bugunKilinanSayi / 5).clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: cs.surfaceContainerHighest,
+                        color: const Color(0xFFE5C158),
+                      ),
+                    ),
+                    if (_toplamKaza > 0) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Kaza takibi: $_toplamKaza vakit',
+                        style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                    const SizedBox(height: 11),
+                    Row(
+                      children: [
+                        Text(
+                          'Manevi Rozetler ($acikSayisi/${rozetler.length})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => _rozetlerDetaySheetAc(rozetler),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Hedefler',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFE5C158),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, size: 15, color: Color(0xFFE5C158)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: rozetler.map((r) {
+                        final renk = r.seviye == 3
+                            ? const Color(0xFFFFD54F)
+                            : (r.seviye == 2
+                                ? const Color(0xFFCBD5E1)
+                                : (r.seviye == 1
+                                    ? const Color(0xFFD99B66)
+                                    : cs.onSurfaceVariant.withValues(alpha: 0.45)));
+                        return GestureDetector(
+                          onTap: () => _rozetlerDetaySheetAc(rozetler),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: r.seviye > 0
+                                          ? renk.withValues(alpha: 0.16)
+                                          : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                                      border: Border.all(
+                                        color: r.seviye > 0
+                                            ? renk.withValues(alpha: 0.85)
+                                            : cs.outlineVariant.withValues(alpha: 0.30),
+                                        width: r.seviye > 0 ? 1.4 : 1.0,
+                                      ),
+                                    ),
+                                    child: Icon(r.ikon, size: 18, color: renk),
+                                  ),
+                                  if (r.seviye == 0)
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? const Color(0xFF0A1915) : Colors.white,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.lock_rounded,
+                                          size: 10,
+                                          color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                r.kisaAd,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: r.seviye > 0 ? FontWeight.w700 : FontWeight.w500,
+                                  color: r.seviye > 0 ? cs.onSurface : cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ],
-                  selected: {_cinsiyet},
-                  onSelectionChanged: (v) => setState(() => _cinsiyet = v.first),
                 ),
-                const SizedBox(height: 12),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _otomatikAksamKoyu,
-                  onChanged: (v) async {
-                    setState(() => _otomatikAksamKoyu = v);
-                    final p = await SharedPreferences.getInstance();
-                    await p.setBool('otomatik_aksam_koyu_v1', v);
-                    widget.onTemaDegisti?.call();
-                  },
-                  title: const Text(
-                    'Güneş Batınca Otomatik Koyu Tema',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              );
+            },
+          ),
+
+          const SizedBox(height: 10),
+          // Hesap Bilgilerim — Sade Açılır/Kapanır Kart (Ekranı Şişirmez)
+          Container(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0E231D) : const Color(0xFFFDFBF5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: HuzurTema.altinParlak.withValues(alpha: isDark ? 0.22 : 0.34),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                    childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    leading: const Icon(Icons.manage_accounts_rounded, color: Color(0xFFE5C158), size: 20),
+                    title: const Text(
+                      'Hesap Bilgilerim',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    ),
+                    subtitle: Text(
+                      '${_adCtrl.text.trim().isEmpty ? "İsimsiz" : _adCtrl.text.trim()} • Düzenlemek için dokun',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                    ),
+                    children: [
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _adCtrl,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: 'Görünen Ad / Kullanıcı Adı',
+                          prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _bioCtrl,
+                        maxLines: 1,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: 'Hakkımda / Mahalle (İsteğe Bağlı)',
+                          prefixIcon: Icon(Icons.edit_note_rounded, size: 19),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<String>(
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        segments: const [
+                          ButtonSegment(value: 'belirtilmedi', label: Text('Belirtme', style: TextStyle(fontSize: 12))),
+                          ButtonSegment(value: 'erkek', label: Text('Erkek', style: TextStyle(fontSize: 12))),
+                          ButtonSegment(value: 'hanim', label: Text('Hanım', style: TextStyle(fontSize: 12))),
+                        ],
+                        selected: {_cinsiyet},
+                        onSelectionChanged: (v) => setState(() => _cinsiyet = v.first),
+                      ),
+                      const SizedBox(height: 6),
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: _otomatikAksamKoyu,
+                        onChanged: (v) async {
+                          setState(() => _otomatikAksamKoyu = v);
+                          final p = await SharedPreferences.getInstance();
+                          await p.setBool('otomatik_aksam_koyu_v1', v);
+                          widget.onTemaDegisti?.call();
+                        },
+                        title: const Text(
+                          'Akşam Otomatik Koyu Tema',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _profiliKaydet,
+                          icon: const Icon(Icons.save_rounded, size: 18),
+                          label: const Text('Kaydet'),
+                        ),
+                      ),
+                    ],
                   ),
-                  subtitle: const Text(
-                    'Akşam vaktinden sonra göz yormayan Zümrüt & Altın gece temasına geçer.',
-                    style: TextStyle(fontSize: 12),
-                  ),
                 ),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: _profiliKaydet,
-                  icon: const Icon(Icons.save_rounded),
-                  label: const Text('Profili Kaydet'),
-                ),
-              ],
+              ),
             ),
           ),
 
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           // Üyelik, Doğrulama & Gizlilik Kartı
           HuzurKart(
             child: Column(
@@ -1628,6 +1778,196 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _dikeyAyrac(ColorScheme cs) => Container(
+        width: 1,
+        height: 28,
+        color: cs.outlineVariant.withValues(alpha: 0.35),
+      );
+
+  Widget _kompaktStat(BuildContext context, IconData ikon, String deger, String etiket) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(ikon, size: 16, color: const Color(0xFFE5C158)),
+          const SizedBox(height: 3),
+          Text(
+            deger,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+          Text(
+            etiket,
+            style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_RozetDurum> _kademeliRozetler() {
+    return [
+      _RozetDurum(
+        ad: 'Namaz İstikrarı',
+        kisaAd: 'Namaz',
+        ikon: Icons.local_fire_department_rounded,
+        mevcut: _seriGun,
+        bronz: 7,
+        gumus: 21,
+        altin: 40,
+        birim: 'gün seri',
+      ),
+      _RozetDurum(
+        ad: 'Zikir Ehli',
+        kisaAd: 'Zikir',
+        ikon: Icons.fingerprint,
+        mevcut: _toplamZikir,
+        bronz: 1000,
+        gumus: 5000,
+        altin: 10000,
+        birim: 'zikir',
+      ),
+      _RozetDurum(
+        ad: "Kur'an Dostu",
+        kisaAd: "Kur'an",
+        ikon: Icons.menu_book_rounded,
+        mevcut: _sonMushafSayfa > 1 ? _sonMushafSayfa : 0,
+        bronz: 20,
+        gumus: 100,
+        altin: 604,
+        birim: 'sayfa',
+      ),
+      _RozetDurum(
+        ad: 'Tavaf & Umre',
+        kisaAd: 'Tavaf',
+        ikon: Icons.loop_rounded,
+        mevcut: _toplamTavaf,
+        bronz: 3,
+        gumus: 10,
+        altin: 25,
+        birim: 'tavaf',
+      ),
+      _RozetDurum(
+        ad: 'Cami Gönüllüsü',
+        kisaAd: 'Cami',
+        ikon: Icons.mosque_rounded,
+        mevcut: _katilinanCamiler.length,
+        bronz: 2,
+        gumus: 4,
+        altin: 7,
+        birim: 'cami',
+      ),
+      _RozetDurum(
+        ad: 'Dua Defteri',
+        kisaAd: 'Dua',
+        ikon: Icons.auto_stories_rounded,
+        mevcut: _duaDefteri.length,
+        bronz: 5,
+        gumus: 15,
+        altin: 30,
+        birim: 'dua',
+      ),
+    ];
+  }
+
+  void _rozetlerDetaySheetAc(List<_RozetDurum> rozetler) {
+    final cs = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5C158), size: 22),
+                  SizedBox(width: 8),
+                  Text(
+                    'Manevi Rozetler & Hedefler',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Rozetler düzenli ibadetle kademeli (Bronz → Gümüş → Altın) açılır.',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              ...rozetler.map((r) {
+                final seviyeAd = r.seviye == 3
+                    ? 'Altın'
+                    : (r.seviye == 2 ? 'Gümüş' : (r.seviye == 1 ? 'Bronz' : 'Kilitli'));
+                final renk = r.seviye == 3
+                    ? const Color(0xFFFFD54F)
+                    : (r.seviye == 2
+                        ? const Color(0xFFCBD5E1)
+                        : (r.seviye == 1 ? const Color(0xFFD99B66) : cs.onSurfaceVariant));
+                final hedef = r.sonrakiHedef;
+                final oran = hedef > 0 ? (r.mevcut / hedef).clamp(0.0, 1.0) : 1.0;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: renk.withValues(alpha: 0.16),
+                        child: Icon(r.ikon, size: 17, color: renk),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    r.ad,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                  ),
+                                ),
+                                Text(
+                                  '$seviyeAd • ${r.mevcut}/$hedef ${r.birim}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: renk,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: LinearProgressIndicator(
+                                value: oran,
+                                minHeight: 5,
+                                backgroundColor: cs.surfaceContainerHighest,
+                                color: r.seviye > 0 ? renk : const Color(0xFFE5C158),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2330,5 +2670,40 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
         ),
       ),
     );
+  }
+}
+
+class _RozetDurum {
+  final String ad;
+  final String kisaAd;
+  final IconData ikon;
+  final int mevcut;
+  final int bronz;
+  final int gumus;
+  final int altin;
+  final String birim;
+
+  const _RozetDurum({
+    required this.ad,
+    required this.kisaAd,
+    required this.ikon,
+    required this.mevcut,
+    required this.bronz,
+    required this.gumus,
+    required this.altin,
+    required this.birim,
+  });
+
+  int get seviye {
+    if (mevcut >= altin) return 3;
+    if (mevcut >= gumus) return 2;
+    if (mevcut >= bronz) return 1;
+    return 0;
+  }
+
+  int get sonrakiHedef {
+    if (mevcut < bronz) return bronz;
+    if (mevcut < gumus) return gumus;
+    return altin;
   }
 }

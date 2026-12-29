@@ -319,11 +319,50 @@ class HatimVeYerImiServisi {
 /// Tüm kâriler için doğrulanmış `cdn.islamic.network` bitrate haritası + otomatik yedek sunucu.
 /// Bazı kâriler (örn. Abdülbâsıt, es-Sudeys) 128kbps'de bulunmaz; 192/64kbps dener,
 /// ağ hatası olursa ar.alafasy/128 yedeğine düşer.
+Future<File?> _kuranOnbellekDosyasi(String kariKodu, int globalNo) async {
+  try {
+    final dir = await getTemporaryDirectory();
+    final k = kariKodu.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+    return File('${dir.path}/kuran_${k}_$globalNo.mp3');
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Sonraki ayetin ses dosyasını arka planda indirip hazırlar (Mushaf ayet geçişinde 0 ms gecikme).
+Future<void> kariSesOnbellekle(String kariKodu, int globalNo) async {
+  try {
+    final f = await _kuranOnbellekDosyasi(kariKodu, globalNo);
+    if (f == null || (await f.exists() && await f.length() > 1000)) return;
+    final b = kariKodu == 'ar.abdulbasitmurattal' ? 192 : 128;
+    final url = 'https://cdn.islamic.network/quran/audio/$b/$kariKodu/$globalNo.mp3';
+    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+    if (res.statusCode == 200 && res.bodyBytes.length > 1000) {
+      await f.writeAsBytes(res.bodyBytes, flush: true);
+    }
+  } catch (_) {}
+}
+
 Future<void> kariSesOynat(
   AudioPlayer player,
   String kariKodu,
-  int globalNo,
-) async {
+  int globalNo, {
+  int? sonrakiGlobalNo,
+}) async {
+  if (sonrakiGlobalNo != null && sonrakiGlobalNo > 0) {
+    unawaited(kariSesOnbellekle(kariKodu, sonrakiGlobalNo));
+  }
+
+  // Yerel önbellekte hazırsa ağ beklemeden anında çal!
+  final cached = await _kuranOnbellekDosyasi(kariKodu, globalNo);
+  if (cached != null && await cached.exists() && await cached.length() > 1000) {
+    try {
+      await player.stop();
+      await player.play(DeviceFileSource(cached.path));
+      return;
+    } catch (_) {}
+  }
+
   const Map<String, List<int>> bitrateHaritasi = {
     'ar.alafasy': [128, 64],
     'ar.husary': [128, 64],
@@ -346,6 +385,7 @@ Future<void> kariSesOynat(
     try {
       await player.stop();
       await player.play(UrlSource(url));
+      unawaited(kariSesOnbellekle(kariKodu, globalNo));
       return;
     } catch (e) {
       sonHata = e;

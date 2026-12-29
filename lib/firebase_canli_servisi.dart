@@ -1098,6 +1098,20 @@ class FirebaseCanliServisi {
   }
 
   /// Giriş yapmış kullanıcının günlük namaz serisini kendi Firestore profiline eşitler.
+  /// Giriş yapmış kullanıcının şehir/ilçe bilgisini profil belgesine sessizce eşitler (Yönetici il/ilçe araması için).
+  static Future<void> kullaniciSehirGuncelle(String sehir) async {
+    try {
+      final temiz = sehir.trim();
+      if (temiz.isEmpty || !hazir) return;
+      final u = FirebaseAuth.instance.currentUser;
+      if (u == null || u.isAnonymous) return;
+      await FirebaseFirestore.instance.collection('kullanicilar').doc(u.uid).set({
+        'sehir': temiz,
+        'sonAktif': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
   static Future<void> namazSeriBulutaKaydet({
     required int seriGun,
     required int bugunKilinan,

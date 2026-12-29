@@ -3114,8 +3114,8 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         children: [
           // Kompakt Kullanıcı Kimliği & Katıldığım Camiler Şeridi
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            margin: const EdgeInsets.fromLTRB(10, 3, 10, 2),
+            padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF10221D) : const Color(0xFFF4EFE2),
               borderRadius: BorderRadius.circular(14),
@@ -4291,7 +4291,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
         m.benden ? Colors.white70 : cs.onSurfaceVariant;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment:
@@ -4315,7 +4315,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                       : CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.fromLTRB(11, 8, 11, 7),
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                       decoration: BoxDecoration(
                         color: m.benden
                             ? balonRenk
@@ -4349,26 +4349,26 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              runSpacing: 2,
                               children: [
-                                _rolRozetiOlustur(m.rol, cs),
-                                const SizedBox(height: 3),
                                 GestureDetector(
                                   onTap: () => _mahremiyetProfilKartiGoster(m),
                                   child: Text(
-                                  m.gonderen == 'Üye' ? 'Üye' : m.gonderen,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: m.benden
-                                        ? const Color(0xFFFFE082)
-                                        : cs.primary,
-                                  ),
+                                    m.gonderen == 'Üye' ? 'Üye' : m.gonderen,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: m.benden
+                                          ? const Color(0xFFFFE082)
+                                          : cs.primary,
+                                    ),
                                   ),
                                 ),
+                                _rolRozetiOlustur(m.rol, cs),
                               ],
                             ),
                           ),

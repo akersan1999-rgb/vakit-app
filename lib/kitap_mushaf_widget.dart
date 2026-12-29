@@ -232,6 +232,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
       _pozisyon = Duration.zero;
       _sure = Duration.zero;
       _sonKelimeAdimi = -1;
+      _sonIlerleme = 0.0;
       widget.player?.getDuration().then((d) {
         if (mounted && d != null && d.inMilliseconds > 0) _sure = d;
       }).catchError((_) {});
@@ -264,15 +265,22 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     });
   }
 
+  double _sonIlerleme = 0.0;
+
   double get _canliIlerleme {
     if (_pozisyon.inMilliseconds <= 0) return 0.0;
     int etkiliMs = _sure.inMilliseconds;
     if (etkiliMs <= 0 && widget.calanIndex != null && widget.calanIndex! < widget.ayetler.length) {
       final kelimeler = widget.ayetler[widget.calanIndex!].tecvidliArapca.trim().split(RegExp(r'\s+')).length;
-      etkiliMs = (kelimeler * 750).clamp(2500, 45000);
+      etkiliMs = (kelimeler * 820).clamp(2800, 48000);
     }
     if (etkiliMs <= 0) return 0.0;
-    return (_pozisyon.inMilliseconds / etkiliMs).clamp(0.0, 1.0);
+    final ham = (_pozisyon.inMilliseconds / etkiliMs).clamp(0.0, 1.0);
+    // Süre geç geldiğinde ok/vurguda geriye sıçrama ve kayma olmasın (monoton akış)
+    if (ham > _sonIlerleme || _pozisyon.inMilliseconds < 250) {
+      _sonIlerleme = ham;
+    }
+    return _sonIlerleme;
   }
 
   @override

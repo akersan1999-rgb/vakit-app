@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
+import 'package:http/http.dart' as http;
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -271,6 +273,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   double _lng = 28.9784;
   String _konumDurumu = 'İstanbul';
   bool _yukleniyor = false;
+  int? _havaDerece;
+  int? _havaKodu;
   bool _bildirimAktif = true;
   int _onceDakika = 10;
   bool _ozelSes = true;
@@ -305,6 +309,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
     super.initState();
     _vakitleriHesapla();
     _ayarlariYukleVePlanla();
+    _havaDurumuYukle();
+    Future.delayed(const Duration(seconds: 3), () => FirebaseCanliServisi.kullaniciSehirGuncelle(_konumDurumu));
     _namazTakibiniYukle();
     IcerikServisi.guncelle().then((_) {
       if (mounted) setState(() {});
@@ -648,7 +654,63 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _konumDurumu = ad;
     });
     _vakitleriHesapla();
+    _havaDurumuYukle(zorla: true);
+    FirebaseCanliServisi.kullaniciSehirGuncelle(ad);
     await _bildirimleriGuncelle();
+  }
+
+  IconData _havaIkonu(int? kod) {
+    if (kod == null) return Icons.cloud_outlined;
+    if (kod == 0) return Icons.wb_sunny_rounded;
+    if (kod <= 3) return Icons.partly_cloudy_day_rounded;
+    if (kod == 45 || kod == 48) return Icons.foggy;
+    if ((kod >= 51 && kod <= 67) || (kod >= 80 && kod <= 82)) return Icons.water_drop_rounded;
+    if ((kod >= 71 && kod <= 77) || kod == 85 || kod == 86) return Icons.ac_unit_rounded;
+    if (kod >= 95) return Icons.thunderstorm_rounded;
+    return Icons.cloud_rounded;
+  }
+
+  Future<void> _havaDurumuYukle({bool zorla = false}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sonMs = prefs.getInt('hava_son_ms') ?? 0;
+      final sonSehir = prefs.getString('hava_son_sehir') ?? '';
+      final simdiMs = DateTime.now().millisecondsSinceEpoch;
+      if (!zorla && sonSehir == _konumDurumu && (simdiMs - sonMs) < 3600000) {
+        final kayitliD = prefs.getInt('hava_derece');
+        final kayitliK = prefs.getInt('hava_kod');
+        if (kayitliD != null && mounted) {
+          setState(() {
+            _havaDerece = kayitliD;
+            _havaKodu = kayitliK;
+          });
+          return;
+        }
+      }
+      final uri = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast?latitude=${_lat.toStringAsFixed(4)}&longitude=${_lng.toStringAsFixed(4)}&current_weather=true',
+      );
+      final resp = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (resp.statusCode != 200) return;
+      final data = jsonDecode(resp.body);
+      final cw = data is Map ? data['current_weather'] : null;
+      if (cw is Map && cw['temperature'] is num) {
+        final d = (cw['temperature'] as num).round();
+        final k = (cw['weathercode'] is num) ? (cw['weathercode'] as num).toInt() : 0;
+        await prefs.setInt('hava_derece', d);
+        await prefs.setInt('hava_kod', k);
+        await prefs.setInt('hava_son_ms', simdiMs);
+        await prefs.setString('hava_son_sehir', _konumDurumu);
+        if (mounted) {
+          setState(() {
+            _havaDerece = d;
+            _havaKodu = k;
+          });
+        }
+      }
+    } catch (_) {
+      // Çevrimdışıysa sessizce atla
+    }
   }
 
   void _vakitleriHesapla() {
@@ -749,6 +811,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _lng = pos.longitude;
       _konumDurumu = etiket;
       _vakitleriHesapla();
+      _havaDurumuYukle(zorla: true);
+      FirebaseCanliServisi.kullaniciSehirGuncelle(etiket);
       await _bildirimleriGuncelle();
     } catch (_) {
     } finally {
@@ -957,7 +1021,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ),
                 ),
                 Text(
-                  _konumDurumu,
+                  _havaDerece != null ? '$_konumDurumu • $_havaDerece°C' : _konumDurumu,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1121,27 +1185,71 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                             ),
                             const SizedBox(height: 8),
                           ],
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.32),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color(0xFFE5C158)
-                                    .withValues(alpha: 0.32),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.32),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: const Color(0xFFE5C158)
+                                        .withValues(alpha: 0.32),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${DateFormat('dd.MM.yyyy').format(DateTime.now())} • ${TakvimEkrani.hicriTarih(DateTime.now())}',
+                                  style: const TextStyle(
+                                    color: Color(0xFFF3E2AE),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              '${DateFormat('dd.MM.yyyy').format(DateTime.now())}  •  ${TakvimEkrani.hicriTarih(DateTime.now())}',
-                              style: const TextStyle(
-                                color: Color(0xFFF3E2AE),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                              if (_havaDerece != null)
+                                GestureDetector(
+                                  onTap: () => _havaDurumuYukle(zorla: true),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.36),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5C158)
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _havaIkonu(_havaKodu),
+                                          size: 13,
+                                          color: const Color(0xFFFFD54F),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '$_havaDerece°C',
+                                          style: const TextStyle(
+                                            color: Color(0xFFFFE082),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 14),
                           TweenAnimationBuilder<double>(
