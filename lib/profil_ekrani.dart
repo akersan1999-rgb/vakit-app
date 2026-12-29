@@ -557,6 +557,7 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final koyu = Theme.of(context).brightness == Brightness.dark;
     final user = FirebaseAuth.instance.currentUser;
     final eposta = (user != null && !user.isAnonymous) ? (user.email ?? '') : '';
@@ -2329,7 +2330,6 @@ class _UyelikEkraniState extends State<UyelikEkrani> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
