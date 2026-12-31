@@ -66,6 +66,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   String _temaOnizleme = 'oto';
   bool _buyukYaziModu = false;
   bool _cocukModu = false;
+  bool _animasyonlarAktif = true;
 
   @override
   void initState() {
@@ -96,6 +97,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
       _temaOnizleme = prefs.getString('ozel_gun_tema_onizleme') ?? 'oto';
       _buyukYaziModu = prefs.getBool('buyuk_yazi_modu') ?? false;
       _cocukModu = prefs.getBool('cocuk_modu') ?? false;
+      _animasyonlarAktif = prefs.getBool('animasyonlar_aktif_v1') ?? true;
     });
   }
 
@@ -1140,6 +1142,21 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                     cocukModuNotifier.value = v;
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setBool('cocuk_modu', v);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.auto_awesome_rounded),
+                  title: const Text('Animasyonlar & Kar Efekti'),
+                  subtitle: const Text(
+                    'Eski telefonlarda pil ve hız için kapatılabilir.',
+                  ),
+                  value: _animasyonlarAktif,
+                  onChanged: (v) async {
+                    setState(() => _animasyonlarAktif = v);
+                    animasyonlarAktifNotifier.value = v;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('animasyonlar_aktif_v1', v);
                   },
                 ),
               ],

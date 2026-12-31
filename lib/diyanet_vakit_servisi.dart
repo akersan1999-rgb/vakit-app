@@ -27,6 +27,54 @@ class GunlukVakitKaydi {
 
   bool get diyanetMi => kaynak == 'diyanet_onbellek';
 
+  DateTime get fajr => imsak;
+  DateTime get sunrise => gunes;
+  DateTime get dhuhr => ogle;
+  DateTime get asr => ikindi;
+  DateTime get maghrib => aksam;
+  DateTime get isha => yatsi;
+
+  DateTime? timeForPrayer(Prayer p) {
+    switch (p) {
+      case Prayer.fajr:
+        return imsak;
+      case Prayer.sunrise:
+        return gunes;
+      case Prayer.dhuhr:
+        return ogle;
+      case Prayer.asr:
+        return ikindi;
+      case Prayer.maghrib:
+        return aksam;
+      case Prayer.isha:
+        return yatsi;
+      case Prayer.none:
+        return null;
+    }
+  }
+
+  Prayer currentPrayer([DateTime? simdi]) {
+    final now = simdi ?? DateTime.now();
+    if (!now.isBefore(yatsi)) return Prayer.isha;
+    if (!now.isBefore(aksam)) return Prayer.maghrib;
+    if (!now.isBefore(ikindi)) return Prayer.asr;
+    if (!now.isBefore(ogle)) return Prayer.dhuhr;
+    if (!now.isBefore(gunes)) return Prayer.sunrise;
+    if (!now.isBefore(imsak)) return Prayer.fajr;
+    return Prayer.none;
+  }
+
+  Prayer nextPrayer([DateTime? simdi]) {
+    final now = simdi ?? DateTime.now();
+    if (now.isBefore(imsak)) return Prayer.fajr;
+    if (now.isBefore(gunes)) return Prayer.sunrise;
+    if (now.isBefore(ogle)) return Prayer.dhuhr;
+    if (now.isBefore(ikindi)) return Prayer.asr;
+    if (now.isBefore(aksam)) return Prayer.maghrib;
+    if (now.isBefore(yatsi)) return Prayer.isha;
+    return Prayer.none;
+  }
+
   Map<String, dynamic> toJson() => {
         'tarih': tarih,
         'imsak': imsak.toIso8601String(),
@@ -51,23 +99,49 @@ class GunlukVakitKaydi {
 }
 
 /// Ana Ekran, Bildirimler, Android Widget ve Saat Modu için TEK ortak vakit kaynağı.
-/// - Güvenli ara sunucu (Cloudflare Worker) ayarlıysa 30 günlük Diyanet vakitlerini
-///   çekip cihazda çevrimdışı önbelleğe alır (APK içinde şifre/anahtar bulunmaz).
-/// - İnternet kapalıysa veya sunucu ayarlanmadıysa otomatik olarak Türkiye
-///   parametreleriyle (`CalculationMethod.turkey`) çevrimdışı hesaplama yapar.
+/// - İnternet varsa Diyanet (Method 13 - Diyanet İşleri Başkanlığı, Türkiye) aylık vakitlerini
+///   otomatik çekip cihaz önbelleğine kaydeder; internet kesildiğinde son alınan Diyanet
+///   vakitleri sorunsuz gösterilir.
+/// - Çevrimdışı hesaplamada saniye kırpma kaynaklı 1 dakikalık sapmayı önlemek için
+///   Diyanet temkin yuvarlaması uygulanır.
 class DiyanetVakitServisi {
   static const _cacheKey = 'diyanet_aylik_onbellek_v1';
+  static const _cacheCoordKey = 'diyanet_onbellek_koordinat_v1';
   static const _proxyUrlKey = 'diyanet_proxy_url_v1';
   static const _ilceKoduKey = 'diyanet_ilce_kodu_v1';
   static const _sonGuncellemeKey = 'diyanet_son_guncelleme_v1';
 
   static Map<String, GunlukVakitKaydi> _bellekOnbellek = {};
+  static String _bellekKoordinat = '';
   static bool _onbellekYuklendi = false;
+  static bool _senkronCalisiyor = false;
+
+  static String _coordKey(double lat, double lng) =>
+      '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';
+
+  /// Saniye kırpması yüzünden oluşan 1 dakikalık sapmayı gideren Diyanet yuvarlaması.
+  static DateTime _diyanetYuvarla(DateTime dt, {bool gunesMi = false}) {
+    final temiz = DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute);
+    if (gunesMi) {
+      // Güneş doğuşunda temkin gereği aşağı yuvarlanır (saniye atılır)
+      return temiz;
+    }
+    return dt.second >= 30 ? temiz.add(const Duration(minutes: 1)) : temiz;
+  }
+
+  static DateTime _saatMetniParse(DateTime gun, String raw) {
+    final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(raw);
+    if (m == null) return gun;
+    final h = int.tryParse(m.group(1)!) ?? 0;
+    final min = int.tryParse(m.group(2)!) ?? 0;
+    return DateTime(gun.year, gun.month, gun.day, h, min);
+  }
 
   static Future<void> onbellekYukle() async {
     if (_onbellekYuklendi) return;
     try {
       final prefs = await SharedPreferences.getInstance();
+      _bellekKoordinat = prefs.getString(_cacheCoordKey) ?? '';
       final raw = prefs.getString(_cacheKey);
       if (raw != null && raw.isNotEmpty) {
         final map = jsonDecode(raw) as Map<String, dynamic>;
@@ -111,8 +185,161 @@ class DiyanetVakitServisi {
   static Future<void> onbellegiTemizle() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_cacheKey);
+    await prefs.remove(_cacheCoordKey);
     await prefs.remove(_sonGuncellemeKey);
     _bellekOnbellek = {};
+    _bellekKoordinat = '';
+  }
+
+  /// İnternet bağlantısı varsa mevcut konum için Diyanet (Method 13) aylık vakitlerini
+  /// arka planda indirip çevrimdışı önbelleğe kaydeder. İnternet yoksa sessizce önbelleği korur.
+  static Future<bool> otomatikDiyanetSenkronla({
+    required double lat,
+    required double lng,
+    bool zorla = false,
+  }) async {
+    if (_senkronCalisiyor) return false;
+    await onbellekYukle();
+    final hedefCoord = _coordKey(lat, lng);
+    final bugunKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    if (!zorla &&
+        _bellekKoordinat == hedefCoord &&
+        _bellekOnbellek.containsKey(bugunKey) &&
+        _bellekOnbellek.length >= 15) {
+      return true;
+    }
+
+    _senkronCalisiyor = true;
+    try {
+      final now = DateTime.now();
+      final nextMonth = DateTime(now.year, now.month + 1, 1);
+      final kayitlar = <String, dynamic>{};
+      final bellek = <String, GunlukVakitKaydi>{};
+
+      for (final ay in [now, nextMonth]) {
+        final uri = Uri.parse(
+          'https://api.aladhan.com/v1/calendar/${ay.year}/${ay.month}'
+          '?latitude=$lat&longitude=$lng&method=13',
+        );
+        final res = await http.get(
+          uri,
+          headers: const {'User-Agent': 'HuzurVaktiApp/12.7 (Android)'},
+        ).timeout(const Duration(seconds: 9));
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        final list = (decoded is Map ? decoded['data'] : null) as List<dynamic>?;
+        if (list == null) continue;
+        for (final item in list) {
+          if (item is! Map<String, dynamic>) continue;
+          final timings = item['timings'] as Map<String, dynamic>?;
+          final greg = (item['date'] as Map<String, dynamic>?)?['gregorian']
+              as Map<String, dynamic>?;
+          if (timings == null || greg == null) continue;
+          final dStr = (greg['date'] ?? '').toString(); // dd-MM-yyyy
+          final parts = dStr.split('-');
+          if (parts.length != 3) continue;
+          final gun = DateTime(
+            int.tryParse(parts[2]) ?? ay.year,
+            int.tryParse(parts[1]) ?? ay.month,
+            int.tryParse(parts[0]) ?? 1,
+          );
+          final key = DateFormat('yyyy-MM-dd').format(gun);
+          final kayit = GunlukVakitKaydi(
+            tarih: key,
+            imsak: _saatMetniParse(gun, (timings['Fajr'] ?? '').toString()),
+            gunes: _saatMetniParse(gun, (timings['Sunrise'] ?? '').toString()),
+            ogle: _saatMetniParse(gun, (timings['Dhuhr'] ?? '').toString()),
+            ikindi: _saatMetniParse(gun, (timings['Asr'] ?? '').toString()),
+            aksam: _saatMetniParse(gun, (timings['Maghrib'] ?? '').toString()),
+            yatsi: _saatMetniParse(gun, (timings['Isha'] ?? '').toString()),
+            kaynak: 'diyanet_onbellek',
+          );
+          kayitlar[key] = kayit.toJson();
+          bellek[key] = kayit;
+        }
+      }
+
+      if (kayitlar.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_cacheKey, jsonEncode(kayitlar));
+        await prefs.setString(_cacheCoordKey, hedefCoord);
+        await prefs.setString(
+          _sonGuncellemeKey,
+          DateFormat('dd.MM.yyyy HH:mm').format(DateTime.now()),
+        );
+        _bellekOnbellek = bellek;
+        _bellekKoordinat = hedefCoord;
+        _onbellekYuklendi = true;
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      _senkronCalisiyor = false;
+    }
+  }
+
+  /// Belirli bir yıl/ay için (ör. Ramazan İmsakiyesi) Diyanet (Method 13) vakitlerini indirip önbelleğe ekler.
+  static Future<bool> ayVakitleriniSenkronla({
+    required double lat,
+    required double lng,
+    required int yil,
+    required int ay,
+  }) async {
+    try {
+      await onbellekYukle();
+      final uri = Uri.parse(
+        'https://api.aladhan.com/v1/calendar/$yil/$ay?latitude=$lat&longitude=$lng&method=13',
+      );
+      final res = await http.get(
+        uri,
+        headers: const {'User-Agent': 'HuzurVaktiApp/12.9 (Android)'},
+      ).timeout(const Duration(seconds: 9));
+      if (res.statusCode != 200) return false;
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      final list = (decoded is Map ? decoded['data'] : null) as List<dynamic>?;
+      if (list == null || list.isEmpty) return false;
+      bool eklendi = false;
+      for (final item in list) {
+        if (item is! Map<String, dynamic>) continue;
+        final timings = item['timings'] as Map<String, dynamic>?;
+        final greg = (item['date'] as Map<String, dynamic>?)?['gregorian']
+            as Map<String, dynamic>?;
+        if (timings == null || greg == null) continue;
+        final parts = (greg['date'] ?? '').toString().split('-');
+        if (parts.length != 3) continue;
+        final gun = DateTime(
+          int.tryParse(parts[2]) ?? yil,
+          int.tryParse(parts[1]) ?? ay,
+          int.tryParse(parts[0]) ?? 1,
+        );
+        final key = DateFormat('yyyy-MM-dd').format(gun);
+        _bellekOnbellek[key] = GunlukVakitKaydi(
+          tarih: key,
+          imsak: _saatMetniParse(gun, (timings['Fajr'] ?? '').toString()),
+          gunes: _saatMetniParse(gun, (timings['Sunrise'] ?? '').toString()),
+          ogle: _saatMetniParse(gun, (timings['Dhuhr'] ?? '').toString()),
+          ikindi: _saatMetniParse(gun, (timings['Asr'] ?? '').toString()),
+          aksam: _saatMetniParse(gun, (timings['Maghrib'] ?? '').toString()),
+          yatsi: _saatMetniParse(gun, (timings['Isha'] ?? '').toString()),
+          kaynak: 'diyanet_onbellek',
+        );
+        eklendi = true;
+      }
+      if (eklendi) {
+        final prefs = await SharedPreferences.getInstance();
+        final map = <String, dynamic>{
+          for (final e in _bellekOnbellek.entries) e.key: e.value.toJson(),
+        };
+        await prefs.setString(_cacheKey, jsonEncode(map));
+        _bellekKoordinat = _coordKey(lat, lng);
+        await prefs.setString(_cacheCoordKey, _bellekKoordinat);
+      }
+      return eklendi;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Güvenli ara sunucu üzerinden 30 günlük Diyanet vakitlerini indirip
@@ -165,12 +392,37 @@ class DiyanetVakitServisi {
       _onbellekYuklendi = true;
       return (true, '${kayitlar.length} günlük Diyanet vakti çevrimdışı kaydedildi.');
     } catch (e) {
-      return (false, 'Bağlantı hatası: çevrimdışı hesaplama kullanılıyor.');
+      return (false, 'Bağlantı hatası: çevrimdışı önbellek kullanılıyor.');
     }
   }
 
-  /// İstenen günün vakitlerini önce 30 günlük Diyanet önbelleğinden okur;
-  /// yoksa anında çevrimdışı Türkiye hesaplama yöntemiyle üretir.
+  static GunlukVakitKaydi _cevrimdisiHesapla(
+    double lat,
+    double lng,
+    DateTime hedef,
+    String key,
+  ) {
+    final params = CalculationMethod.turkey.getParameters()
+      ..madhab = Madhab.shafi;
+    final pt = PrayerTimes(
+      Coordinates(lat, lng),
+      DateComponents.from(hedef),
+      params,
+    );
+    return GunlukVakitKaydi(
+      tarih: key,
+      imsak: _diyanetYuvarla(pt.fajr),
+      gunes: _diyanetYuvarla(pt.sunrise, gunesMi: true),
+      ogle: _diyanetYuvarla(pt.dhuhr),
+      ikindi: _diyanetYuvarla(pt.asr),
+      aksam: _diyanetYuvarla(pt.maghrib),
+      yatsi: _diyanetYuvarla(pt.isha),
+      kaynak: 'cevrimdisi_hesap',
+    );
+  }
+
+  /// İstenen günün vakitlerini önce cihazdaki 30 günlük Diyanet önbelleğinden okur;
+  /// internet yokken son alınan vakitleri gösterir, önbellek boşsa temkinli çevrimdışı hesaplar.
   static Future<GunlukVakitKaydi> bugununVakitleriniGetir({
     required double lat,
     required double lng,
@@ -179,30 +431,18 @@ class DiyanetVakitServisi {
     await onbellekYukle();
     final hedef = tarih ?? DateTime.now();
     final key = DateFormat('yyyy-MM-dd').format(hedef);
+    final hedefCoord = _coordKey(lat, lng);
 
     final kayitli = _bellekOnbellek[key];
-    if (kayitli != null) return kayitli;
+    if (kayitli != null &&
+        (_bellekKoordinat.isEmpty || _bellekKoordinat == hedefCoord)) {
+      return kayitli;
+    }
 
-    final params = CalculationMethod.turkey.getParameters()
-      ..madhab = Madhab.shafi;
-    final pt = PrayerTimes(
-      Coordinates(lat, lng),
-      DateComponents.from(hedef),
-      params,
-    );
-    return GunlukVakitKaydi(
-      tarih: key,
-      imsak: pt.fajr,
-      gunes: pt.sunrise,
-      ogle: pt.dhuhr,
-      ikindi: pt.asr,
-      aksam: pt.maghrib,
-      yatsi: pt.isha,
-      kaynak: 'cevrimdisi_hesap',
-    );
+    return _cevrimdisiHesapla(lat, lng, hedef, key);
   }
 
-  /// Senkron hızlı erişim (önbellek önceden yüklendiyse Diyanet, değilse anlık hesap).
+  /// Senkron hızlı erişim (önbellek önceden yüklendiyse Diyanet, değilse temkinli anlık hesap).
   static GunlukVakitKaydi senkronVakitGetir({
     required double lat,
     required double lng,
@@ -210,25 +450,13 @@ class DiyanetVakitServisi {
   }) {
     final hedef = tarih ?? DateTime.now();
     final key = DateFormat('yyyy-MM-dd').format(hedef);
+    final hedefCoord = _coordKey(lat, lng);
     final kayitli = _bellekOnbellek[key];
-    if (kayitli != null) return kayitli;
+    if (kayitli != null &&
+        (_bellekKoordinat.isEmpty || _bellekKoordinat == hedefCoord)) {
+      return kayitli;
+    }
 
-    final params = CalculationMethod.turkey.getParameters()
-      ..madhab = Madhab.shafi;
-    final pt = PrayerTimes(
-      Coordinates(lat, lng),
-      DateComponents.from(hedef),
-      params,
-    );
-    return GunlukVakitKaydi(
-      tarih: key,
-      imsak: pt.fajr,
-      gunes: pt.sunrise,
-      ogle: pt.dhuhr,
-      ikindi: pt.asr,
-      aksam: pt.maghrib,
-      yatsi: pt.isha,
-      kaynak: 'cevrimdisi_hesap',
-    );
+    return _cevrimdisiHesapla(lat, lng, hedef, key);
   }
 }

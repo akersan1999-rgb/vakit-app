@@ -153,6 +153,9 @@ class KitapMushafSayfasi extends StatefulWidget {
   final VoidCallback? onOncekiSayfa;
   final VoidCallback? onSonrakiSayfa;
   final void Function(int index)? onAyetDokun;
+  final bool beyazKagit;
+  final bool ayracAktif;
+  final VoidCallback? onAyracDokun;
 
   const KitapMushafSayfasi({
     super.key,
@@ -167,6 +170,9 @@ class KitapMushafSayfasi extends StatefulWidget {
     this.onOncekiSayfa,
     this.onSonrakiSayfa,
     this.onAyetDokun,
+    this.beyazKagit = true,
+    this.ayracAktif = false,
+    this.onAyracDokun,
   });
 
   @override
@@ -185,6 +191,8 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
   String? _tecvidAciklama;
   Color _tecvidRenk = const Color(0xFFF0C75E);
   Timer? _tecvidTimer;
+  final TransformationController _zoomCtrl = TransformationController();
+  double _zoomScale = 1.0;
 
   @override
   void initState() {
@@ -244,6 +252,7 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
     _posSub?.cancel();
     _durSub?.cancel();
     _tecvidTimer?.cancel();
+    _zoomCtrl.dispose();
     super.dispose();
   }
 
@@ -285,26 +294,55 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
 
   @override
   Widget build(BuildContext context) {
-    final koyu = Theme.of(context).brightness == Brightness.dark;
-    final kagitAcik = koyu ? const Color(0xFF151C18) : const Color(0xFFFDF8EB);
-    final kagitKenar = koyu ? const Color(0xFF0E1411) : const Color(0xFFF3E9CE);
-    final altin = koyu ? const Color(0xFFE5C158) : const Color(0xFFB58922);
-    final zumrut = koyu ? const Color(0xFF5EEAD4) : const Color(0xFF0B5D4B);
-    final metinRengi = koyu ? const Color(0xFFF6F2E8) : const Color(0xFF171D1A);
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+    final beyazMod = widget.beyazKagit;
+    final koyu = beyazMod ? false : koyuTema;
+    final kagitAcik = beyazMod
+        ? const Color(0xFFFFFFFF)
+        : (koyu ? const Color(0xFF151C18) : const Color(0xFFFDF8EB));
+    final kagitKenar = beyazMod
+        ? const Color(0xFFF7F7F7)
+        : (koyu ? const Color(0xFF0E1411) : const Color(0xFFF3E9CE));
+    final altin = beyazMod
+        ? const Color(0xFFB08A2E)
+        : (koyu ? const Color(0xFFE5C158) : const Color(0xFFB58922));
+    final zumrut = beyazMod
+        ? const Color(0xFF0B5D4B)
+        : (koyu ? const Color(0xFF5EEAD4) : const Color(0xFF0B5D4B));
+    final metinRengi = beyazMod
+        ? const Color(0xFF111111)
+        : (koyu ? const Color(0xFFF6F2E8) : const Color(0xFF171D1A));
+    final yatayKaydirmaAktif =
+        widget.onOncekiSayfa != null || widget.onSonrakiSayfa != null;
 
     return Stack(
       children: [
         GestureDetector(
-          onHorizontalDragEnd: (details) {
-            final v = details.primaryVelocity ?? 0;
-            if (v.abs() < 260) return;
-            if (v < 0 && widget.onSonrakiSayfa != null) {
-              widget.onSonrakiSayfa!();
-            } else if (v > 0 && widget.onOncekiSayfa != null) {
-              widget.onOncekiSayfa!();
-            }
-          },
-          child: SingleChildScrollView(
+          // Arapça Mushaf yönü: soldan sağa kaydırma (v > 0) sonraki sayfa, sağdan sola (v < 0) önceki sayfa.
+          // Tam ekran PageView içinde callback null olduğunda sürüklemeyi çalmaz.
+          onHorizontalDragEnd: yatayKaydirmaAktif && _zoomScale <= 1.02
+              ? (details) {
+                  final v = details.primaryVelocity ?? 0;
+                  if (v.abs() < 260) return;
+                  if (v > 0 && widget.onSonrakiSayfa != null) {
+                    widget.onSonrakiSayfa!();
+                  } else if (v < 0 && widget.onOncekiSayfa != null) {
+                    widget.onOncekiSayfa!();
+                  }
+                }
+              : null,
+          child: InteractiveViewer(
+            transformationController: _zoomCtrl,
+            minScale: 1.0,
+            maxScale: 3.0,
+            panEnabled: _zoomScale > 1.02,
+            onInteractionEnd: (_) {
+              final s = _zoomCtrl.value.getMaxScaleOnAxis();
+              if ((s - _zoomScale).abs() > 0.02 && mounted) {
+                setState(() => _zoomScale = s);
+              }
+            },
+            child: SingleChildScrollView(
             key: ValueKey(widget.altSayfaEtiketi),
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 14),
             child: Container(
@@ -454,7 +492,55 @@ class _KitapMushafSayfasiState extends State<KitapMushafSayfasi> {
               ),
             ),
           ),
+          ),
         ),
+        // Sağ üst köşe şerit ayraç (son okunan sayfayı işaretlemek için)
+        if (widget.onAyracDokun != null)
+          Positioned(
+            top: 2,
+            right: 22,
+            child: GestureDetector(
+              onTap: widget.onAyracDokun,
+              behavior: HitTestBehavior.opaque,
+              child: Tooltip(
+                message: widget.ayracAktif
+                    ? 'Ayracı Kaldır'
+                    : 'Bu Sayfaya Ayraç Koy',
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 30,
+                  height: widget.ayracAktif ? 44 : 34,
+                  decoration: BoxDecoration(
+                    color: widget.ayracAktif
+                        ? const Color(0xFFC62828)
+                        : altin.withValues(alpha: 0.22),
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(8),
+                      bottomRight: Radius.circular(8),
+                    ),
+                    boxShadow: widget.ayracAktif
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 6,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    widget.ayracAktif
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    size: 18,
+                    color: widget.ayracAktif ? Colors.white : altin,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
         // Yüzen şık Tecvid Kuralı Kartı (alt oynatıcıyla çakışmaz)
         if (_tecvidAd != null)
           Positioned(

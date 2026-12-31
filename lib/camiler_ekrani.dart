@@ -176,16 +176,76 @@ class _CamilerEkraniState extends State<CamilerEkrani> {
     _canliGpsKullanildi = false;
   }
 
+  static bool _sadeceCamiMi(String ad, Map<String, dynamic> tags) {
+    final din = (tags['religion'] as String?)?.toLowerCase().trim() ?? '';
+    if (din.isNotEmpty && din != 'muslim') return false;
+    final mezhep = (tags['denomination'] as String?)?.toLowerCase().trim() ?? '';
+    if (mezhep.contains('alevi') ||
+        mezhep.contains('bektasi') ||
+        mezhep.contains('christian') ||
+        mezhep.contains('orthodox') ||
+        mezhep.contains('catholic') ||
+        mezhep.contains('protestant') ||
+        mezhep.contains('jewish')) {
+      return false;
+    }
+    final low = ad
+        .toLowerCase()
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'ı')
+        .replaceAll('â', 'a')
+        .replaceAll('î', 'i')
+        .replaceAll('û', 'u');
+    const yasakli = [
+      'cemevi',
+      'cem evi',
+      'alevi',
+      'bektaşi',
+      'bektasi',
+      'kilise',
+      'church',
+      'chapel',
+      'şapel',
+      'sapel',
+      'katedral',
+      'cathedral',
+      'bazilika',
+      'sinagog',
+      'synagogue',
+      'havra',
+      'manastır',
+      'manastir',
+      'monastery',
+      'tapınak',
+      'tapinak',
+      'temple',
+      'türbe',
+      'turbe',
+      'dernek',
+      'vakıf',
+      'vakif',
+      'kültür merkezi',
+      'kultur merkezi',
+      'tekke',
+      'mezarlık',
+      'mezarlik',
+    ];
+    for (final y in yasakli) {
+      if (low.contains(y)) return false;
+    }
+    return true;
+  }
+
   Future<List<CamiBilgisi>> _overpassDene(String endpoint) async {
     final sorgu = '''
 [out:json][timeout:10];
 (
-  node["amenity"="place_of_worship"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
-  way["amenity"="place_of_worship"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
+  node["amenity"="place_of_worship"]["religion"="muslim"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
+  way["amenity"="place_of_worship"]["religion"="muslim"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
   node["building"="mosque"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
   way["building"="mosque"](around:${_yaricapKm * 1000},$_aktifLat,$_aktifLng);
 );
-out center 35;
+out center 40;
 ''';
     final res = await http
         .post(
@@ -204,10 +264,8 @@ out center 35;
     for (final item in elements) {
       final map = item as Map<String, dynamic>;
       final tags = (map['tags'] as Map<String, dynamic>?) ?? {};
-      final din = (tags['religion'] as String?)?.toLowerCase();
-      if (din != null && din.isNotEmpty && din != 'muslim') continue;
-
       final ad = (tags['name'] as String?)?.trim();
+      if (!_sadeceCamiMi(ad ?? '', tags)) continue;
       double? cLat = (map['lat'] as num?)?.toDouble();
       double? cLng = (map['lon'] as num?)?.toDouble();
       if (cLat == null || cLng == null) {
@@ -258,6 +316,7 @@ out center 35;
       final cLng = double.tryParse(map['lon'].toString());
       if (cLat == null || cLng == null) continue;
       final tamAd = (map['display_name'] as String? ?? 'Cami').split(',').first;
+      if (!_sadeceCamiMi(tamAd, const {})) continue;
       final mesafe = Geolocator.distanceBetween(
         _aktifLat,
         _aktifLng,
@@ -281,6 +340,7 @@ out center 35;
 
     List<CamiBilgisi> sonuc = [];
     for (final url in [
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
       'https://overpass-api.de/api/interpreter',
       'https://overpass.kumi.systems/api/interpreter',
     ]) {

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'gunun_sozleri.dart';
 import 'paylasim_karti.dart';
+import 'diyanet_vakit_servisi.dart';
 
 class _GunVakit {
   final DateTime tarih;
@@ -143,18 +144,20 @@ class _TakvimEkraniState extends State<TakvimEkrani> {
   }
 
   _GunVakit _tekGunYerelHesapla(DateTime d) {
-    final coordinates = Coordinates(widget.lat, widget.lng);
-    final params = CalculationMethod.turkey.getParameters();
     final saatFmt = DateFormat('HH:mm');
-    final pt = PrayerTimes(coordinates, DateComponents.from(d), params);
+    final v = DiyanetVakitServisi.senkronVakitGetir(
+      lat: widget.lat,
+      lng: widget.lng,
+      tarih: d,
+    );
     return _GunVakit(
       tarih: DateTime(d.year, d.month, d.day),
-      imsak: saatFmt.format(pt.fajr),
-      gunes: saatFmt.format(pt.sunrise),
-      ogle: saatFmt.format(pt.dhuhr),
-      ikindi: saatFmt.format(pt.asr),
-      aksam: saatFmt.format(pt.maghrib),
-      yatsi: saatFmt.format(pt.isha),
+      imsak: saatFmt.format(v.imsak),
+      gunes: saatFmt.format(v.gunes),
+      ogle: saatFmt.format(v.ogle),
+      ikindi: saatFmt.format(v.ikindi),
+      aksam: saatFmt.format(v.aksam),
+      yatsi: saatFmt.format(v.yatsi),
     );
   }
 

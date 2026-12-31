@@ -100,6 +100,7 @@ class _VakitAppState extends State<VakitApp> {
     otoGunesKoyuNotifier.value = otoGunes;
     buyukYaziModuNotifier.value = prefs.getBool('buyuk_yazi_modu') ?? false;
     cocukModuNotifier.value = prefs.getBool('cocuk_modu') ?? false;
+    animasyonlarAktifNotifier.value = prefs.getBool('animasyonlar_aktif_v1') ?? true;
     if (otoGunes && gunesTemaNotifier.value != null) {
       if (!mounted) return;
       setState(() => _temaModu = gunesTemaNotifier.value!);
@@ -294,7 +295,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   int _seriGun = 0;
   bool _mazeretModu = false;
 
-  late PrayerTimes _bugunVakitleri;
+  late GunlukVakitKaydi _bugunVakitleri;
   late DateTime _sonrakiVakitZamani;
   late DateTime _oncekiVakitZamani;
   late String _sonrakiVakitAdi;
@@ -719,9 +720,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
   }
 
   void _vakitleriHesapla() {
-    final coordinates = Coordinates(_lat, _lng);
-    final params = CalculationMethod.turkey.getParameters();
-    final today = PrayerTimes.today(coordinates, params);
+    final today = DiyanetVakitServisi.senkronVakitGetir(lat: _lat, lng: _lng);
 
     final next = today.nextPrayer();
     final current = today.currentPrayer();
@@ -731,10 +730,10 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
 
     if (next == Prayer.none) {
       final yarin = DateTime.now().add(const Duration(days: 1));
-      final yarinVakit = PrayerTimes(
-        coordinates,
-        DateComponents.from(yarin),
-        params,
+      final yarinVakit = DiyanetVakitServisi.senkronVakitGetir(
+        lat: _lat,
+        lng: _lng,
+        tarih: yarin,
       );
       nextTime = yarinVakit.fajr;
       prevTime = today.isha;
@@ -755,6 +754,16 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
       _sonrakiVakitAdi = nextName;
       _kalanSure = nextTime.difference(DateTime.now());
     });
+
+    // Arka planda Diyanet (Method 13) aylık vakitlerini çekip çevrimdışı önbelleğe kaydet
+    if (!today.diyanetMi) {
+      DiyanetVakitServisi.otomatikDiyanetSenkronla(lat: _lat, lng: _lng)
+          .then((guncellendi) {
+        if (guncellendi && mounted) {
+          _vakitleriHesapla();
+        }
+      });
+    }
   }
 
   void _geriSayimiGuncelle() {
@@ -1723,17 +1732,21 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                 );
               }
             },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                height: 76,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFFE5C158).withValues(alpha: 0.52),
-                  ),
+            child: Container(
+              height: 76,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: const Color(0xFF061B15),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFFE5C158).withValues(alpha: 0.55),
+                  width: 1.1,
                 ),
-                child: Stack(
+              ),
+              child: Stack(
                   fit: StackFit.expand,
                   children: [
                     Image.asset('assets/kabe_banner.jpg', fit: BoxFit.cover),
@@ -1817,7 +1830,6 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                   ],
                 ),
               ),
-            ),
           ),
           const SizedBox(height: 14),
           // 1. GRUP: İbadet & Vakitler (4)
@@ -1932,8 +1944,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ],
           ),
 
-          // 3. GRUP: Maneviyat, Kıssa & Dua (4 — Tekrarsız Birleştirilmiş)
-          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat & Arşiv', ''),
+          // 3. GRUP: Maneviyat, Hadis & Arşiv (Dengeli 4+4)
+          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat, Hadis & Arşiv', ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1944,36 +1956,12 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             children: [
               _menuKaresi(
                 context: context,
-                ikon: Icons.headphones_rounded,
-                baslik: cocukModuNotifier.value ? 'Hikayeler' : 'Kıssalar',
+                ikon: Icons.auto_stories_rounded,
+                baslik: 'Hadisler',
                 vurgulu: true,
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => HikayelerEkrani(
-                      cocukModu: cocukModuNotifier.value,
-                    ),
-                  ),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.history_edu_rounded,
-                baslik: 'Peygamberler',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PeygamberlerEkrani()),
-                ),
-              ),
-              _menuKaresi(
-                context: context,
-                ikon: Icons.stars_rounded,
-                baslik: 'Esma & Günler',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
-                  ),
+                  MaterialPageRoute(builder: (_) => const HadislerEkrani()),
                 ),
               ),
               _menuKaresi(
@@ -1989,6 +1977,83 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
                       cocukModu: cocukModuNotifier.value,
                     ),
                   ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.headphones_rounded,
+                baslik: cocukModuNotifier.value ? 'Hikayeler' : 'Kıssalar',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => HikayelerEkrani(
+                      cocukModu: cocukModuNotifier.value,
+                    ),
+                  ),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.stars_rounded,
+                baslik: 'Esma & Günler',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EsmaVeGunlerEkrani(baslangicSekme: 0),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 3.1,
+            children: [
+              HuzurKart(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PeygamberlerEkrani()),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.history_edu_rounded, size: 20, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Peygamberler Tarihi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              HuzurKart(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HadislerEkrani()),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_outlined, size: 20, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Kütüb-i Sitte Hadisler',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

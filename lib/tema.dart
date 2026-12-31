@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 /// Huzur Vakti tek merkezli tasarım ve tema sistemi.
 /// Renk paleti: Derin Zümrüt (#0B3D2E), Sıcak Altın (#C59B27), Ferah Krem (#FAF6EE).
 final ValueNotifier<String> temaPaletiNotifier = ValueNotifier<String>('zumrut');
+final ValueNotifier<bool> animasyonlarAktifNotifier = ValueNotifier<bool>(true);
 
 class HuzurTema {
   HuzurTema._();
@@ -145,8 +146,8 @@ class HuzurTema {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(
@@ -260,8 +261,8 @@ class HuzurTema {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(
@@ -502,45 +503,40 @@ class _HuzurKartState extends State<HuzurKart> {
         ? cs.secondary.withValues(alpha: koyu ? 0.65 : 0.75)
         : cs.outlineVariant.withValues(alpha: koyu ? 0.45 : 0.55);
 
-    final icerik = AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
+    final animAcik = animasyonlarAktifNotifier.value;
+    final icerik = Container(
+      clipBehavior: Clip.antiAlias,
       padding: widget.padding,
       decoration: BoxDecoration(
         color: zemin,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: kenar, width: widget.vurgulu ? 1.4 : 1.0),
-        boxShadow: widget.vurgulu
-            ? [
-                BoxShadow(
-                  color: (koyu ? HuzurTema.altinParlak : HuzurTema.zumrutKoyu)
-                      .withValues(alpha: koyu ? 0.12 : 0.08),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
+        border: Border.all(color: kenar, width: widget.vurgulu ? 1.35 : 1.0),
       ),
       child: widget.child,
     );
 
     if (widget.onTap == null) return icerik;
+    final tiklanabilir = Material(
+      color: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onHighlightChanged: animAcik
+            ? (v) {
+                if (mounted && _basili != v) setState(() => _basili = v);
+              }
+            : null,
+        onTap: widget.onTap,
+        child: icerik,
+      ),
+    );
+    if (!animAcik) return tiklanabilir;
     return AnimatedScale(
-      scale: _basili ? 0.982 : 1.0,
+      scale: _basili ? 0.985 : 1.0,
       duration: const Duration(milliseconds: 110),
       curve: Curves.easeOut,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onHighlightChanged: (v) {
-            if (mounted && _basili != v) setState(() => _basili = v);
-          },
-          onTap: widget.onTap,
-          child: icerik,
-        ),
-      ),
+      child: tiklanabilir,
     );
   }
 }
@@ -558,6 +554,7 @@ class HuzurGirisAnim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!animasyonlarAktifNotifier.value) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: Duration(milliseconds: 380 + gecikmeMs.clamp(0, 360)),

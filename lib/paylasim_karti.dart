@@ -247,7 +247,10 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
           const SizedBox(height: 14),
           RepaintBoundary(
             key: _kartKey,
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              clipBehavior: Clip.antiAlias,
               width: double.infinity,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(

@@ -47,6 +47,7 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _yukle();
+    _ramazanDiyanetSenkronla();
   }
 
   @override
@@ -58,6 +59,24 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
   String _bugunAnahtar([DateTime? t]) {
     final d = t ?? DateTime.now();
     return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _ramazanDiyanetSenkronla() async {
+    final ok1 = await DiyanetVakitServisi.ayVakitleriniSenkronla(
+      lat: widget.lat,
+      lng: widget.lng,
+      yil: 2027,
+      ay: 2,
+    );
+    final ok2 = await DiyanetVakitServisi.ayVakitleriniSenkronla(
+      lat: widget.lat,
+      lng: widget.lng,
+      yil: 2027,
+      ay: 3,
+    );
+    if ((ok1 || ok2) && mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _yukle() async {
@@ -180,15 +199,17 @@ class _RamazanVeIbadetEkraniState extends State<RamazanVeIbadetEkrani>
   Widget _ramazanSekmesi(GunlukVakitKaydi bugun, DateFormat fmt) {
     final simdi = DateTime.now();
     final bugunSade = DateTime(simdi.year, simdi.month, simdi.day);
+    // 2027 Diyanet Ramazan Takvimi: 1 Ramazan = 8 Şubat 2027, 29 Ramazan (Arife) = 8 Mart 2027 (29 gün)
     final ramazanBaslangic = DateTime(2027, 2, 8);
     final ramazanBitis = DateTime(2027, 3, 8);
+    final ramazanGunSayisi = ramazanBitis.difference(ramazanBaslangic).inDays + 1;
     final ramazanIcinde = !bugunSade.isBefore(ramazanBaslangic) &&
         !bugunSade.isAfter(ramazanBitis);
     final kalanGun = ramazanBaslangic.difference(bugunSade).inDays;
 
-    final imsakiyeBaslangic = ramazanIcinde ? bugunSade : ramazanBaslangic;
-    final imsakiye = List.generate(30, (i) {
-      final tarih = imsakiyeBaslangic.add(Duration(days: i));
+    // İmsakiye her zaman 1. Ramazan'dan 29. Ramazan'a kadar doğru gün numarasıyla listelenir
+    final imsakiye = List.generate(ramazanGunSayisi, (i) {
+      final tarih = ramazanBaslangic.add(Duration(days: i));
       final v = DiyanetVakitServisi.senkronVakitGetir(
         lat: widget.lat,
         lng: widget.lng,

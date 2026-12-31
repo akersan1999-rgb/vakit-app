@@ -23,10 +23,13 @@ const List<(String, String)> mealDilleri = [
 const List<(String, String)> kariler = [
   ('ar.alafasy', 'Mishary Alafasy'),
   ('ar.husary', 'El-Husarî (Tecvid İçin)'),
+  ('ar.husarymujawwad', 'El-Husarî (Mücevved • Yavaş)'),
+  ('ar.minshawi', 'Muhammed Sıddık el-Minşâvî'),
   ('ar.abdulbasitmurattal', 'Abdülbâsıt Abdüssamed'),
   ('ar.mahermuaiqly', 'Mâhir el-Muaykilî'),
   ('ar.abdurrahmaansudais', 'Abdurrahman es-Sudeys'),
   ('ar.shaatree', 'Ebû Bekir eş-Şâtırî'),
+  ('tr.vakfi-audio', 'Diyanet Vakfı (Türkçe Sesli Meal)'),
 ];
 
 const List<double> oynatmaHizlari = [0.75, 1.0, 1.25, 1.5, 2.0];
@@ -36,6 +39,7 @@ enum OkumaModu {
   sadeceArapca('Kitap Modu (Arapça)'),
   arapcaOkunus('Arapça + Okunuş'),
   arapcaMeal('Arapça + Meal'),
+  sadeceMeal('Sadece Türkçe Meal'),
   hepsi('Hepsi');
 
   final String etiket;
@@ -2062,6 +2066,9 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                           altSayfaEtiketi: 'Sayfa $_sayfa / 604',
                           yaziBoyutu: _yaziBoyutu,
                           tecvidRenkli: _tecvidRenkli,
+                          beyazKagit: true,
+                          ayracAktif: ayracta,
+                          onAyracDokun: _yerImiDegistir,
                           calanIndex: _calanIndex,
                           player: _player,
                           onAyetDokun: _indeksiCal,
@@ -2132,32 +2139,34 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  caliyor
-                                      ? _CanliAyetOkumaWidget(
-                                          player: _player,
-                                          metin: a.tecvidliArapca,
-                                          yaziBoyutu: _yaziBoyutu,
-                                          koyuMod: koyu,
-                                          metinRengi: cs.onSurface,
-                                          tecvidRenkli: _tecvidRenkli,
-                                        )
-                                      : RichText(
-                                          textDirection: TextDirection.rtl,
-                                          text: TextSpan(
-                                            style: TextStyle(
-                                              fontFamily: 'MushafNaskh',
-                                              fontSize: _yaziBoyutu,
-                                              height: 2.15,
-                                              color: cs.onSurface,
-                                            ),
-                                            children: TecvidParser.parse(
-                                              metin: a.tecvidliArapca,
-                                              tecvidAktif: _tecvidRenkli,
-                                              koyuMod: koyu,
+                                  if (_mod != OkumaModu.sadeceMeal) ...[
+                                    const SizedBox(height: 6),
+                                    caliyor
+                                        ? _CanliAyetOkumaWidget(
+                                            player: _player,
+                                            metin: a.tecvidliArapca,
+                                            yaziBoyutu: _yaziBoyutu,
+                                            koyuMod: koyu,
+                                            metinRengi: cs.onSurface,
+                                            tecvidRenkli: _tecvidRenkli,
+                                          )
+                                        : RichText(
+                                            textDirection: TextDirection.rtl,
+                                            text: TextSpan(
+                                              style: TextStyle(
+                                                fontFamily: 'MushafNaskh',
+                                                fontSize: _yaziBoyutu,
+                                                height: 2.15,
+                                                color: cs.onSurface,
+                                              ),
+                                              children: TecvidParser.parse(
+                                                metin: a.tecvidliArapca,
+                                                tecvidAktif: _tecvidRenkli,
+                                                koyuMod: koyu,
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                  ],
                                   if ((_mod == OkumaModu.arapcaOkunus ||
                                           _mod == OkumaModu.hepsi) &&
                                       a.okunus.isNotEmpty) ...[
@@ -2175,6 +2184,7 @@ class _MushafSayfaSekmesiState extends State<_MushafSayfaSekmesi> {
                                     ),
                                   ],
                                   if (_mod == OkumaModu.arapcaMeal ||
+                                      _mod == OkumaModu.sadeceMeal ||
                                       _mod == OkumaModu.hepsi) ...[
                                     const SizedBox(height: 8),
                                     Text(
@@ -2580,32 +2590,34 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 8),
-                                    caliyor
-                                        ? _CanliAyetOkumaWidget(
-                                            player: _player,
-                                            metin: ar,
-                                            yaziBoyutu: _yaziBoyutu,
-                                            koyuMod: koyu,
-                                            metinRengi: cs.onSurface,
-                                            tecvidRenkli: _tecvidRenkli,
-                                          )
-                                        : RichText(
-                                            textDirection: TextDirection.rtl,
-                                            text: TextSpan(
-                                              style: TextStyle(
-                                                fontFamily: 'MushafNaskh',
-                                                fontSize: _yaziBoyutu,
-                                                height: 2.15,
-                                                color: cs.onSurface,
-                                              ),
-                                              children: TecvidParser.parse(
-                                                metin: ar,
-                                                tecvidAktif: _tecvidRenkli,
-                                                koyuMod: koyu,
+                                    if (_mod != OkumaModu.sadeceMeal) ...[
+                                      const SizedBox(height: 8),
+                                      caliyor
+                                          ? _CanliAyetOkumaWidget(
+                                              player: _player,
+                                              metin: ar,
+                                              yaziBoyutu: _yaziBoyutu,
+                                              koyuMod: koyu,
+                                              metinRengi: cs.onSurface,
+                                              tecvidRenkli: _tecvidRenkli,
+                                            )
+                                          : RichText(
+                                              textDirection: TextDirection.rtl,
+                                              text: TextSpan(
+                                                style: TextStyle(
+                                                  fontFamily: 'MushafNaskh',
+                                                  fontSize: _yaziBoyutu,
+                                                  height: 2.15,
+                                                  color: cs.onSurface,
+                                                ),
+                                                children: TecvidParser.parse(
+                                                  metin: ar,
+                                                  tecvidAktif: _tecvidRenkli,
+                                                  koyuMod: koyu,
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                    ],
                                     if ((_mod == OkumaModu.arapcaOkunus ||
                                             _mod == OkumaModu.hepsi) &&
                                         ok.isNotEmpty) ...[
@@ -2623,6 +2635,7 @@ class _SureDetayEkraniState extends State<SureDetayEkrani> {
                                       ),
                                     ],
                                     if (_mod == OkumaModu.arapcaMeal ||
+                                        _mod == OkumaModu.sadeceMeal ||
                                         _mod == OkumaModu.hepsi) ...[
                                       const SizedBox(height: 10),
                                       Text(

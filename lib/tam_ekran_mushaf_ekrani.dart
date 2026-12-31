@@ -57,6 +57,8 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
   late int _mevcutSayfa;
   late double _yaziBoyutu;
   late bool _tecvidRenkli;
+  bool _beyazKagit = true;
+  int? _ayracSayfa;
   bool _kontrollerGorunur = false;
   int? _calanIndex;
 
@@ -68,6 +70,7 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
     _tecvidRenkli = widget.tecvidRenkli;
     _pageCtrl = PageController(initialPage: _mevcutSayfa - 1);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _ayracYukle();
     _sayfaYukle(_mevcutSayfa);
     if (_mevcutSayfa < 604) _sayfaYukle(_mevcutSayfa + 1);
     if (_mevcutSayfa > 1) _sayfaYukle(_mevcutSayfa - 1);
@@ -123,6 +126,58 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
     }
   }
 
+  Future<void> _ayracYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final kayitli = prefs.getInt('mushaf_ayrac_sayfa_v1');
+    final beyaz = prefs.getBool('mushaf_beyaz_kagit_v1') ?? true;
+    if (mounted) {
+      setState(() {
+        _ayracSayfa = kayitli;
+        _beyazKagit = beyaz;
+      });
+    }
+  }
+
+  Future<void> _ayracDegistir(int sayfa) async {
+    final prefs = await SharedPreferences.getInstance();
+    final yeni = _ayracSayfa == sayfa ? null : sayfa;
+    if (yeni == null) {
+      await prefs.remove('mushaf_ayrac_sayfa_v1');
+    } else {
+      await prefs.setInt('mushaf_ayrac_sayfa_v1', yeni);
+    }
+    if (mounted) {
+      setState(() => _ayracSayfa = yeni);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            yeni == null
+                ? 'Sayfa ayracı kaldırıldı.'
+                : 'Sayfa $yeni ayraç olarak kaydedildi.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _kagitRengiDegistir() async {
+    final prefs = await SharedPreferences.getInstance();
+    final yeni = !_beyazKagit;
+    await prefs.setBool('mushaf_beyaz_kagit_v1', yeni);
+    if (mounted) setState(() => _beyazKagit = yeni);
+  }
+
+  void _sayfayaAtla(int hedef) {
+    final s = hedef.clamp(1, 604);
+    if (s == _mevcutSayfa) return;
+    _pageCtrl.animateToPage(
+      s - 1,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   Future<void> _sayfaKaydet(int sayfa) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('mushaf_son_sayfa', sayfa);
@@ -147,7 +202,9 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
   @override
   Widget build(BuildContext context) {
     final koyu = Theme.of(context).brightness == Brightness.dark;
-    final arka = koyu ? const Color(0xFF0A100E) : const Color(0xFFF3E7C9);
+    final arka = _beyazKagit
+        ? const Color(0xFFFFFFFF)
+        : (koyu ? const Color(0xFF0A100E) : const Color(0xFFF3E7C9));
 
     return Scaffold(
       backgroundColor: arka,
@@ -204,6 +261,9 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                     altSayfaEtiketi: 'Sayfa $sayfaNo / 604',
                     yaziBoyutu: _yaziBoyutu,
                     tecvidRenkli: _tecvidRenkli,
+                    beyazKagit: _beyazKagit,
+                    ayracAktif: _ayracSayfa == sayfaNo,
+                    onAyracDokun: () => _ayracDegistir(sayfaNo),
                     calanIndex: sayfaNo == _mevcutSayfa ? _calanIndex : null,
                     player: _player,
                     onAyetDokun: _indeksiCal,
@@ -301,6 +361,50 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (_ayracSayfa != null)
+                    InkWell(
+                      onTap: () => _sayfayaAtla(_ayracSayfa!),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC62828),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.bookmark_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'S.$_ayracSayfa',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: _beyazKagit ? 'Krem / Tema Sayfa' : 'Beyaz Sayfa (Siyah Yazı)',
+                    onPressed: _kagitRengiDegistir,
+                    icon: Icon(
+                      _beyazKagit ? Icons.light_mode_rounded : Icons.auto_stories_rounded,
+                      color: _beyazKagit
+                          ? const Color(0xFFFFD54F)
+                          : Colors.white70,
+                    ),
+                  ),
                   IconButton(
                     tooltip: 'Tecvid Renkleri',
                     onPressed: () =>
@@ -366,7 +470,14 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                       _calanIndex != null ? Icons.stop : Icons.play_arrow,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Sonraki Sayfa (Soldan Devam)',
+                    onPressed: _mevcutSayfa < 604
+                        ? () => _sayfayaAtla(_mevcutSayfa + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_left_rounded, color: Colors.white),
+                  ),
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
@@ -389,6 +500,13 @@ class _TamEkranMushafEkraniState extends State<TamEkranMushafEkrani> {
                         },
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Önceki Sayfa',
+                    onPressed: _mevcutSayfa > 1
+                        ? () => _sayfayaAtla(_mevcutSayfa - 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right_rounded, color: Colors.white),
                   ),
                   IconButton(
                     tooltip: 'Tecvid Rehberi',

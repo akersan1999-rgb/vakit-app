@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
+import 'sehirler.dart';
 
 /// Geliştirici (Aspar) için uygulama içi canlı Yönetici Paneli.
 /// Firebase Firestore üzerinden geri bildirimleri, tüm cami forum mesajlarını
@@ -1263,6 +1264,15 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                   }
                 }
               }
+              // Grup veya üye olmasa bile Türkiye'nin tüm 81 ili ve ilçeleri her zaman listelensin
+              for (final s in turkiyeSehirleri) {
+                if (s.il.isEmpty) {
+                  mevcutIllerSet.add(s.ad);
+                } else {
+                  mevcutIllerSet.add(s.il);
+                  mevcutIlcelerSet.add(s.ad);
+                }
+              }
               final mevcutIller = mevcutIllerSet.toList()..sort();
               final mevcutIlceler = mevcutIlcelerSet.toList()..sort();
               final siraliCamiler = mevcutCamilerSet.toList()..sort();
@@ -2361,6 +2371,7 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
     String geciciIl = _filtreIl;
     String geciciIlce = _filtreIlce;
     String geciciCami = _filtreCami;
+    String bolgeArama = '';
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -2400,41 +2411,89 @@ class _YoneticiPaneliEkraniState extends State<YoneticiPaneliEkrani>
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('İller (${iller.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
-                const SizedBox(height: 6),
-                iller.isEmpty
-                    ? Text('Henüz il bilgisi girilmiş üye yok.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
-                    : Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: iller.map((il) {
-                          final sec = geciciIl == il;
-                          return ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(il, style: const TextStyle(fontSize: 12)),
-                            selected: sec,
-                            onSelected: (v) => setM(() => geciciIl = v ? il : ''),
-                          );
-                        }).toList(),
-                      ),
-                const SizedBox(height: 12),
-                Text('İlçeler (${ilceler.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
-                const SizedBox(height: 6),
-                ilceler.isEmpty
-                    ? Text('Henüz ilçe bilgisi girilmiş üye yok.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))
-                    : Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: ilceler.map((ilce) {
-                          final sec = geciciIlce == ilce;
-                          return ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(ilce, style: const TextStyle(fontSize: 12)),
-                            selected: sec,
-                            onSelected: (v) => setM(() => geciciIlce = v ? ilce : ''),
-                          );
-                        }).toList(),
-                      ),
+                TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search_rounded, size: 18),
+                    hintText: 'İl veya ilçe ara (81 il hazır)...',
+                    isDense: true,
+                  ),
+                  onChanged: (v) => setM(() => bolgeArama = v.trim()),
+                ),
+                const SizedBox(height: 10),
+                Builder(
+                  builder: (_) {
+                    final qN = _trNorm(bolgeArama);
+                    final filtreliIller = qN.isEmpty
+                        ? iller
+                        : iller.where((i) => _trNorm(i).contains(qN)).toList();
+                    final seciliIlIlceleri = geciciIl.isNotEmpty
+                        ? turkiyeSehirleri
+                            .where((s) => _trNorm(s.il) == _trNorm(geciciIl))
+                            .map((s) => s.ad)
+                            .toSet()
+                        : <String>{};
+                    final gosterilenIlceler = (geciciIl.isNotEmpty
+                            ? <String>{...seciliIlIlceleri, ...ilceler.where((x) => seciliIlIlceleri.isEmpty || seciliIlIlceleri.contains(x))}
+                            : ilceler.toSet())
+                        .where((i) => qN.isEmpty || _trNorm(i).contains(qN))
+                        .toList()
+                      ..sort();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('İller (${filtreliIller.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 160),
+                          child: SingleChildScrollView(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: filtreliIller.map((il) {
+                                final sec = geciciIl == il;
+                                return ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(il, style: const TextStyle(fontSize: 12)),
+                                  selected: sec,
+                                  onSelected: (v) => setM(() {
+                                    geciciIl = v ? il : '';
+                                    geciciIlce = '';
+                                  }),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          geciciIl.isNotEmpty
+                              ? '$geciciIl İlçeleri (${gosterilenIlceler.length})'
+                              : 'İlçeler (${gosterilenIlceler.length})',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 160),
+                          child: SingleChildScrollView(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: gosterilenIlceler.map((ilce) {
+                                final sec = geciciIlce == ilce;
+                                return ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(ilce, style: const TextStyle(fontSize: 12)),
+                                  selected: sec,
+                                  onSelected: (v) => setM(() => geciciIlce = v ? ilce : ''),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: 12),
                 Text('Sistemde Bulunan Camiler (${camiler.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
                 const SizedBox(height: 6),

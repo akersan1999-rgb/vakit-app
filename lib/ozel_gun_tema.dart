@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'icerik_servisi.dart';
+import 'tema.dart';
 
 enum OzelGunTemaTipi {
   normal('Otomatik (Takvime Göre)'),
@@ -318,41 +319,59 @@ class _OzelGunCanliEfektKatmaniState extends State<OzelGunCanliEfektKatmani>
       vsync: this,
       duration: const Duration(seconds: 7),
     );
-    if (widget.tip != OzelGunTemaTipi.normal) {
-      _ctrl.repeat();
+    animasyonlarAktifNotifier.addListener(_animDurumuGuncelle);
+    _animDurumuGuncelle();
+  }
+
+  bool get _kisMevsimi {
+    final ay = DateTime.now().month;
+    return ay == 12 || ay == 1 || ay == 2;
+  }
+
+  bool get _canliCalismali =>
+      animasyonlarAktifNotifier.value &&
+      (widget.tip != OzelGunTemaTipi.normal || _kisMevsimi);
+
+  void _animDurumuGuncelle() {
+    if (!mounted) return;
+    if (_canliCalismali) {
+      if (!_ctrl.isAnimating) _ctrl.repeat();
+    } else {
+      if (_ctrl.isAnimating) _ctrl.stop();
     }
+    setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant OzelGunCanliEfektKatmani oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.tip == OzelGunTemaTipi.normal) {
-      _ctrl.stop();
-    } else if (!_ctrl.isAnimating) {
-      _ctrl.repeat();
-    }
+    _animDurumuGuncelle();
   }
 
   @override
   void dispose() {
+    animasyonlarAktifNotifier.removeListener(_animDurumuGuncelle);
     _ctrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.tip == OzelGunTemaTipi.normal) {
+    if (!_canliCalismali) {
       return CustomPaint(
         painter: OzelGunHeroPainter(tip: widget.tip, vurgu: widget.vurgu),
       );
     }
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (_, _) => CustomPaint(
-        painter: _OzelGunCanliPainter(
-          tip: widget.tip,
-          vurgu: widget.vurgu,
-          t: _ctrl.value,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, _) => CustomPaint(
+          painter: _OzelGunCanliPainter(
+            tip: widget.tip,
+            vurgu: widget.vurgu,
+            t: _ctrl.value,
+            karAktif: _kisMevsimi,
+          ),
         ),
       ),
     );
@@ -363,11 +382,13 @@ class _OzelGunCanliPainter extends CustomPainter {
   final OzelGunTemaTipi tip;
   final Color vurgu;
   final double t;
+  final bool karAktif;
 
   const _OzelGunCanliPainter({
     required this.tip,
     required this.vurgu,
     required this.t,
+    this.karAktif = false,
   });
 
   @override
@@ -443,9 +464,38 @@ class _OzelGunCanliPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: fenerMerkez, radius: 34));
       canvas.drawCircle(fenerMerkez, 34, fenerIsik);
     }
+
+    // 4. Kış aylarında (Aralık–Şubat) yumuşak derinlikli ve pürüzsüz kar taneleri
+    if (karAktif) {
+      const taneler = [
+        (0.07, 0.10, 2.3, 0.0, 0.55),
+        (0.16, 0.38, 1.6, 1.2, 0.40),
+        (0.25, 0.72, 2.6, 2.1, 0.65),
+        (0.35, 0.22, 1.8, 3.0, 0.45),
+        (0.47, 0.55, 2.4, 0.8, 0.60),
+        (0.58, 0.15, 1.5, 4.1, 0.38),
+        (0.68, 0.64, 2.8, 2.7, 0.70),
+        (0.79, 0.30, 1.9, 5.0, 0.48),
+        (0.88, 0.80, 2.2, 1.6, 0.55),
+        (0.94, 0.45, 1.7, 3.6, 0.42),
+        (0.31, 0.88, 2.1, 4.5, 0.50),
+        (0.74, 0.05, 1.6, 0.4, 0.36),
+      ];
+      for (final f in taneler) {
+        final yOran = (f.$2 + t) % 1.0;
+        final xKayma = math.sin(faz + f.$4) * 9.0;
+        final cx = (size.width * f.$1 + xKayma).clamp(0.0, size.width);
+        final cy = size.height * yOran;
+        final r = f.$3;
+        final glow = Paint()..color = Colors.white.withValues(alpha: f.$5 * 0.28);
+        canvas.drawCircle(Offset(cx, cy), r * 2.1, glow);
+        final core = Paint()..color = Colors.white.withValues(alpha: f.$5);
+        canvas.drawCircle(Offset(cx, cy), r, core);
+      }
+    }
   }
 
   @override
   bool shouldRepaint(covariant _OzelGunCanliPainter old) =>
-      old.t != t || old.tip != tip || old.vurgu != vurgu;
+      old.t != t || old.tip != tip || old.vurgu != vurgu || old.karAktif != karAktif;
 }

@@ -14,6 +14,7 @@ class DuaSesServisi {
   static StreamSubscription<void>? _bitisSub;
   static String? _calanId;
   static int _oturumNo = 0;
+  static bool _audioContextHazir = false;
 
   static String? get calanId => _calanId;
 
@@ -242,8 +243,10 @@ class DuaSesServisi {
       final f = await _onbellekDosyasi(url);
       if (f == null || (await f.exists() && await f.length() > 1000)) return;
       final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200 && res.bodyBytes.length > 1000) {
-        await f.writeAsBytes(res.bodyBytes, flush: true);
+      if (res.statusCode == 200 && res.bodyBytes.length > 2048) {
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsBytes(res.bodyBytes, flush: true);
+        await tmp.rename(f.path);
       }
     } catch (_) {}
   }
@@ -316,18 +319,24 @@ class DuaSesServisi {
       }
 
       try {
-        await _player.setAudioContext(AudioContext(
-          android: const AudioContextAndroid(
-            isSpeakerphoneOn: false,
-            stayAwake: false,
-            contentType: AndroidContentType.speech,
-            usageType: AndroidUsageType.media,
-            audioFocus: AndroidAudioFocus.gain,
-          ),
-        ));
+        if (!_audioContextHazir) {
+          await _player.setAudioContext(AudioContext(
+            android: const AudioContextAndroid(
+              isSpeakerphoneOn: false,
+              stayAwake: false,
+              contentType: AndroidContentType.music,
+              usageType: AndroidUsageType.media,
+              audioFocus: AndroidAudioFocus.gain,
+            ),
+          ));
+          _audioContextHazir = true;
+        }
         await _player.stop();
+        if (mevcutIdx > 0) {
+          await Future.delayed(const Duration(milliseconds: 90));
+        }
         final cached = await _onbellekDosyasi(url);
-        if (cached != null && await cached.exists() && await cached.length() > 1000) {
+        if (cached != null && await cached.exists() && await cached.length() > 2048) {
           await _player.play(DeviceFileSource(cached.path));
         } else {
           await _player.play(UrlSource(url));

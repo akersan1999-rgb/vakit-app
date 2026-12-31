@@ -1048,12 +1048,12 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     ];
     const hizliEmojiler = ['🕌', '🕋', '🤲', '📿', '🌙', '✨', '💚', '📖'];
     const hizliSelamlar = [
-      'Selamün Aleyküm 🕌',
-      'Hayırlı Cumalar 🌙',
-      'Allah kabul etsin, Âmin 🤲',
-      'Cuma Hutbesi & Namaz Hatırlatması 🕌',
-      'Yeni Hatim Cüz Paylaşımı Başladı 📖',
-      'Kandiliniz Mübarek Olsun ✨',
+      'Selamün Aleyküm',
+      'Hayırlı Cumalar',
+      'Allah kabul etsin, Âmin',
+      'Cuma Hutbesi ve Namaz Hatırlatması',
+      'Yeni Hatim Cüz Paylaşımı Başladı',
+      'Kandiliniz Mübarek Olsun',
     ];
 
     final secim = await showModalBottomSheet<String>(
@@ -2453,7 +2453,7 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
     final prefs = await SharedPreferences.getInstance();
     final mesajAcik = prefs.getBool('forum_bildirim_mesaj') ?? true;
     final yanitAcik = prefs.getBool('forum_bildirim_yanit') ?? true;
-    final kisa = metin.startsWith('[GORSEL]') ? '📷 Bir görsel paylaştı' : metin;
+    final kisa = metin.startsWith('[GORSEL]') ? 'Bir görsel paylaştı' : metin;
     if (banaYanitMi && yanitAcik) {
       await BildirimServisi.forumBildirimiGoster(
         id: msgId.hashCode,
@@ -4547,9 +4547,28 @@ class _CamiForumEkraniState extends State<CamiForumEkrani> {
                                             .withValues(alpha: 0.4),
                                   ),
                                 ),
-                                child: Text(
-                                  '${e.key} ${e.value}',
-                                  style: const TextStyle(fontSize: 11.5),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      e.key == '🤲'
+                                          ? Icons.volunteer_activism_rounded
+                                          : e.key == '🕌'
+                                              ? Icons.mosque_rounded
+                                              : Icons.thumb_up_alt_rounded,
+                                      size: 13,
+                                      color: secili ? cs.primary : cs.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${e.value}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: secili ? cs.primary : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             );

@@ -80,8 +80,8 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 } catch (_: Exception) {}
-                tts?.setPitch(0.76f)
-                tts?.setSpeechRate(0.80f)
+                tts?.setPitch(0.96f)
+                tts?.setSpeechRate(0.92f)
                 ttsReady = true
                 onReady?.invoke()
             }
@@ -148,6 +148,9 @@ class MainActivity : FlutterActivity() {
                         )
                         for (id in ids) {
                             HuzurVaktiWidgetProvider.updateAppWidget(this, manager, id)
+                        }
+                        if (ids.isNotEmpty()) {
+                            HuzurVaktiWidgetProvider.scheduleNextTick(this)
                         }
                         result.success(true)
                     }

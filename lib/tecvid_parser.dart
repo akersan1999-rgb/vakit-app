@@ -207,19 +207,44 @@ class TecvidParser {
     final aktifRenk =
         koyuMod ? const Color(0xFFFFD54F) : const Color(0xFF0A5443);
 
-    return parcalar.map((p) {
+    final allahRenk =
+        koyuMod ? const Color(0xFFFF6B6B) : const Color(0xFFC62828);
+    final allahRegex = RegExp(
+      r'(?:[وفبتكل][\u064B-\u065F\u0670]*)?(?:ا[\u064B-\u065F\u0670]*)?ل[\u064B-\u065F\u0670]*ل[\u064B-\u065F\u0670\u0651]*[\u0670]?ه[\u064B-\u065F\u0670]*',
+    );
+    final sonuc = <TextSpan>[];
+    for (final p in parcalar) {
       if (p.$2 != null) {
-        return TextSpan(
+        sonuc.add(TextSpan(
           text: p.$1,
           style: TextStyle(color: p.$2),
           recognizer: _dokunmaOlustur(p.$3, p.$2, onTecvidDokun),
-        );
+        ));
+        continue;
       }
-      return TextSpan(
-        text: p.$1,
-        style: aktifVurgu ? TextStyle(color: aktifRenk) : null,
-      );
-    }).toList();
+      final txt = p.$1;
+      int idx = 0;
+      for (final m in allahRegex.allMatches(txt)) {
+        if (m.start > idx) {
+          sonuc.add(TextSpan(
+            text: txt.substring(idx, m.start),
+            style: aktifVurgu ? TextStyle(color: aktifRenk) : null,
+          ));
+        }
+        sonuc.add(TextSpan(
+          text: m.group(0),
+          style: TextStyle(color: allahRenk, fontWeight: FontWeight.w600),
+        ));
+        idx = m.end;
+      }
+      if (idx < txt.length) {
+        sonuc.add(TextSpan(
+          text: txt.substring(idx),
+          style: aktifVurgu ? TextStyle(color: aktifRenk) : null,
+        ));
+      }
+    }
+    return sonuc;
   }
 
   /// Stilize gölgeli kelime vurgusu (oksuz, sıfır titreme).
