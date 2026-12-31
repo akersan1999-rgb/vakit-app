@@ -116,7 +116,7 @@ class BildirimServisi {
       );
       await _plugin.show(
         id: 8000 + (id.abs() % 900),
-        title: DilServisi.kod == 'tr' ? baslik : '$ad • $vakitOnce ${DilServisi.t('bildirim_dakika_kaldi')}',
+        title: baslik,
         body: icerik,
         notificationDetails: const NotificationDetails(android: androidDetay),
       );
@@ -351,7 +351,7 @@ class BildirimServisi {
                 : '$ad namazı vaktinin girmesine $vakitOnce dakika kaldı.';
             await _plugin.zonedSchedule(
               id: id++,
-              title: baslik,
+              title: DilServisi.kod == 'tr' ? baslik : '$ad • $vakitOnce ${DilServisi.t('bildirim_dakika_kaldi')}',
               body: mesaj,
               scheduledDate: tzOnce,
               notificationDetails: vakitDetay,
