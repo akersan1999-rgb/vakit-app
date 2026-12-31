@@ -41,6 +41,7 @@ import 'hutbeler_ekrani.dart';
 import 'cami_forum_ekrani.dart';
 import 'peygamberler_ekrani.dart';
 import 'tecvid_rehberi_ekrani.dart';
+import 'sure_isimleri.dart';
 import 'zekat_ekrani.dart';
 
 Future<void> main() async {
@@ -101,6 +102,7 @@ class _VakitAppState extends State<VakitApp> {
     buyukYaziModuNotifier.value = prefs.getBool('buyuk_yazi_modu') ?? false;
     cocukModuNotifier.value = prefs.getBool('cocuk_modu') ?? false;
     animasyonlarAktifNotifier.value = prefs.getBool('animasyonlar_aktif_v1') ?? true;
+    await DilServisi.yukle();
     if (otoGunes && gunesTemaNotifier.value != null) {
       if (!mounted) return;
       setState(() => _temaModu = gunesTemaNotifier.value!);
@@ -128,9 +130,12 @@ class _VakitAppState extends State<VakitApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
+      valueListenable: dilNotifier,
+      builder: (context, dilKod, _) => ValueListenableBuilder<String>(
       valueListenable: temaPaletiNotifier,
       builder: (context, paletKod, _) => MaterialApp(
-      title: 'Huzur Vakti',
+      title: DilServisi.t('app_title'),
+      locale: DilServisi.locale,
       debugShowCheckedModeBanner: false,
       themeMode: _temaModu,
       theme: HuzurTema.acikTemaStili(paletKod),
@@ -144,9 +149,12 @@ class _VakitAppState extends State<VakitApp> {
             final hedefScale = buyukYazi
                 ? (baseScale < 1.22 ? 1.22 : baseScale)
                 : baseScale;
-            return MediaQuery(
-              data: mq.copyWith(textScaler: TextScaler.linear(hedefScale)),
-              child: child ?? const SizedBox.shrink(),
+            return Directionality(
+              textDirection: DilServisi.isRtl ? TextDirection.rtl : TextDirection.ltr,
+              child: MediaQuery(
+                data: mq.copyWith(textScaler: TextScaler.linear(hedefScale)),
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
         );
@@ -154,6 +162,7 @@ class _VakitAppState extends State<VakitApp> {
       home: AnaIskelet(
         koyuMod: _temaModu == ThemeMode.dark,
         onTemaDegistir: _temaDegistir,
+      ),
       ),
       ),
     );
@@ -227,31 +236,31 @@ class _AnaIskeletState extends State<AnaIskelet> {
             HapticFeedback.selectionClick();
             setState(() => _seciliSekme = i);
           },
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.schedule_outlined, size: 22),
-              selectedIcon: Icon(Icons.schedule_rounded, size: 23),
-              label: 'Vakitler',
+              icon: const Icon(Icons.schedule_outlined, size: 22),
+              selectedIcon: const Icon(Icons.schedule_rounded, size: 23),
+              label: DilServisi.t('nav_vakitler'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined, size: 22),
-              selectedIcon: Icon(Icons.menu_book_rounded, size: 23),
-              label: "Kur'an",
+              icon: const Icon(Icons.menu_book_outlined, size: 22),
+              selectedIcon: const Icon(Icons.menu_book_rounded, size: 23),
+              label: DilServisi.t('nav_kuran'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.volunteer_activism_outlined, size: 22),
-              selectedIcon: Icon(Icons.volunteer_activism_rounded, size: 23),
-              label: 'Dualar',
+              icon: const Icon(Icons.volunteer_activism_outlined, size: 22),
+              selectedIcon: const Icon(Icons.volunteer_activism_rounded, size: 23),
+              label: DilServisi.t('nav_dualar'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.task_alt_outlined, size: 22),
-              selectedIcon: Icon(Icons.task_alt_rounded, size: 23),
-              label: 'Kaza',
+              icon: const Icon(Icons.task_alt_outlined, size: 22),
+              selectedIcon: const Icon(Icons.task_alt_rounded, size: 23),
+              label: DilServisi.t('nav_kaza'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.explore_outlined, size: 22),
-              selectedIcon: Icon(Icons.explore_rounded, size: 23),
-              label: 'Kıble',
+              icon: const Icon(Icons.explore_outlined, size: 22),
+              selectedIcon: const Icon(Icons.explore_rounded, size: 23),
+              label: DilServisi.t('nav_kible'),
             ),
           ],
         ),
@@ -1895,8 +1904,8 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             ],
           ),
 
-          // 2. GRUP: İlim & Rehber (4)
-          _menuGrupBasligi(context, Icons.menu_book_rounded, 'İlim & Rehber', ''),
+          // 2. GRUP: İlim & Rehber (Yâsîn-i Şerif & Elif Bâ dahil)
+          _menuGrupBasligi(context, Icons.menu_book_rounded, DilServisi.t('grp_ilim'), ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,
@@ -1907,8 +1916,28 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
             children: [
               _menuKaresi(
                 context: context,
+                ikon: Icons.auto_stories_rounded,
+                baslik: DilServisi.t('menu_yasin'),
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const YasinEkrani()),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
+                ikon: Icons.school_rounded,
+                baslik: DilServisi.t('menu_elifba'),
+                vurgulu: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ElifBaEkrani()),
+                ),
+              ),
+              _menuKaresi(
+                context: context,
                 ikon: Icons.menu_book_rounded,
-                baslik: 'Namaz',
+                baslik: DilServisi.t('menu_namaz'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const NamazRehberiEkrani()),
@@ -1917,7 +1946,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _menuKaresi(
                 context: context,
                 ikon: Icons.verified_rounded,
-                baslik: '32 Farz',
+                baslik: DilServisi.t('menu_32farz'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const OtuzIkiFarzEkrani()),
@@ -1926,7 +1955,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _menuKaresi(
                 context: context,
                 ikon: Icons.graphic_eq_rounded,
-                baslik: 'Tecvid',
+                baslik: DilServisi.t('menu_tecvid'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const TecvidRehberiEkrani()),
@@ -1935,7 +1964,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
               _menuKaresi(
                 context: context,
                 ikon: Icons.calculate_rounded,
-                baslik: 'Zekât',
+                baslik: DilServisi.t('menu_zekat'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ZekatEkrani()),
@@ -1945,7 +1974,7 @@ class _VakitlerEkraniState extends State<VakitlerEkrani> {
           ),
 
           // 3. GRUP: Maneviyat, Hadis & Arşiv (Dengeli 4+4)
-          _menuGrupBasligi(context, Icons.auto_stories_rounded, 'Maneviyat, Hadis & Arşiv', ''),
+          _menuGrupBasligi(context, Icons.auto_stories_rounded, DilServisi.t('grp_maneviyat'), ''),
           GridView.count(
             crossAxisCount: 4,
             shrinkWrap: true,

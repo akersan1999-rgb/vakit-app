@@ -252,7 +252,6 @@ class _PaylasimKartiSheetState extends State<_PaylasimKartiSheet> {
               curve: Curves.easeOutCubic,
               clipBehavior: Clip.antiAlias,
               width: double.infinity,
-              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 gradient: LinearGradient(

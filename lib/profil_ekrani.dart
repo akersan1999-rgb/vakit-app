@@ -11,6 +11,9 @@ import 'firebase_canli_servisi.dart';
 import 'moderasyon_servisi.dart';
 import 'hata_rapor_servisi.dart';
 import 'tema.dart';
+import 'sure_isimleri.dart';
+import 'tecvid_rehberi_ekrani.dart';
+import 'gunun_sozleri.dart';
 import 'yonetici_paneli_ekrani.dart';
 
 /// Kişiselleştirilebilir Kullanıcı Profili & Hesap Sayfası:
@@ -39,6 +42,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
   bool _otomatikAksamKoyu = false;
   int _toplamZikir = 0;
   int _sonMushafSayfa = 1;
+  int _yasinKalinanAyet = 1;
+  int _elifBaYuzde = 0;
+  int _elifBaEnIyiTest = 0;
   int _toplamTavaf = 0;
   int _seriGun = 0;
   int _bugunKilinanSayi = 0;
@@ -105,6 +111,11 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       _otomatikAksamKoyu = p.getBool('oto_koyu_gunes_bati') ?? false;
       _toplamZikir = p.getInt('zikir_toplam') ?? 0;
       _sonMushafSayfa = p.getInt('mushaf_son_sayfa') ?? 1;
+    _yasinKalinanAyet = p.getInt('yasin_kalinan_ayet_v1') ?? 1;
+    final ebHarf = (p.getStringList('elifba_ogrenilen_harfler_v1') ?? []).length;
+    final ebDers = (p.getStringList('elifba_tamamlanan_dersler_v1') ?? []).length;
+    _elifBaYuzde = (((ebHarf + ebDers) / 43.0).clamp(0.0, 1.0) * 100).round();
+    _elifBaEnIyiTest = p.getInt('elifba_quiz_en_iyi_v1') ?? 0;
       _toplamTavaf = p.getInt('tavaf_toplam_v1') ?? 0;
       _seriGun = p.getInt('namaz_seri_gun') ?? 0;
       final bugunDt = DateTime.now();
@@ -569,14 +580,14 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.verified_user_rounded, size: 19, color: Color(0xFFE5C158)),
-            SizedBox(width: 8),
+            const Icon(Icons.verified_user_rounded, size: 19, color: Color(0xFFE5C158)),
+            const SizedBox(width: 8),
             Text(
-              'Profilim & Manevi Takip',
-              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.2),
+              DilServisi.t('profil_baslik'),
+              style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.2),
             ),
           ],
         ),
@@ -585,6 +596,118 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Birleşik Öğrenme İlerlemesi, Kaydedilenler & Hızlı Ayarlar (Dil / Tema)
+          HuzurKart(
+            vurgulu: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.school_rounded, size: 18, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        DilServisi.t('ogrenme_ilerlemesi'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    Text(
+                      'Elif Bâ %$_elifBaYuzde',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.primary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: _elifBaYuzde / 100.0,
+                    minHeight: 7,
+                    backgroundColor: cs.primary.withValues(alpha: 0.14),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.auto_stories_rounded, size: 16),
+                      label: Text('${DilServisi.t('menu_yasin')} • $_yasinKalinanAyet. Ayet',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      onPressed: () async {
+                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const YasinEkrani()));
+                        if (mounted) await _yukle();
+                      },
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.school_rounded, size: 16),
+                      label: Text('${DilServisi.t('menu_elifba')} • Test $_elifBaEnIyiTest/10',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      onPressed: () async {
+                        await Navigator.push(context, MaterialPageRoute(builder: (_) => const ElifBaEkrani()));
+                        if (mounted) await _yukle();
+                      },
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.bookmark_rounded, size: 16),
+                      label: Text("Kur'an • S.$_sonMushafSayfa",
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.menu_book_rounded, size: 16),
+                      label: Text(DilServisi.t('menu_hadisler'),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const HadislerEkrani()),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  DilServisi.t('hizli_ayarlar'),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder<String>(
+                  valueListenable: dilNotifier,
+                  builder: (context, aktifDil, _) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final item in const [
+                        ('tr', 'Türkçe'),
+                        ('en', 'English'),
+                        ('ar', 'العربية'),
+                      ])
+                        ChoiceChip(
+                          label: Text(item.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          selected: aktifDil == item.$1,
+                          onSelected: (_) async {
+                            await DilServisi.degistir(item.$1);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ActionChip(
+                        avatar: Icon(koyu ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 16),
+                        label: Text(
+                          DilServisi.t('tema_modu'),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => widget.onTemaDegisti?.call(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           if (user == null || user.isAnonymous) ...[
             HuzurKart(
               vurgulu: true,

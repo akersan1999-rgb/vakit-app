@@ -1,11 +1,105 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Huzur Vakti tek merkezli tasarım ve tema sistemi.
 /// Renk paleti: Derin Zümrüt (#0B3D2E), Sıcak Altın (#C59B27), Ferah Krem (#FAF6EE).
 final ValueNotifier<String> temaPaletiNotifier = ValueNotifier<String>('zumrut');
 final ValueNotifier<bool> animasyonlarAktifNotifier = ValueNotifier<bool>(true);
+
+final ValueNotifier<String> dilNotifier = ValueNotifier<String>('tr');
+
+/// Çoklu Dil (TR / EN / AR) ve Arapça RTL düzen servisi.
+class DilServisi {
+  DilServisi._();
+
+  static const String _prefKey = 'uygulama_dili_v1';
+
+  static String get kod => dilNotifier.value;
+  static bool get isRtl => dilNotifier.value == 'ar';
+  static Locale get locale => Locale(dilNotifier.value);
+
+  static Future<void> yukle() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final k = prefs.getString(_prefKey) ?? 'tr';
+      if (k == 'tr' || k == 'en' || k == 'ar') {
+        dilNotifier.value = k;
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> degistir(String yeniKod) async {
+    if (yeniKod != 'tr' && yeniKod != 'en' && yeniKod != 'ar') return;
+    dilNotifier.value = yeniKod;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKey, yeniKod);
+    } catch (_) {}
+  }
+
+  static String dilAdi(String k) {
+    switch (k) {
+      case 'en':
+        return 'English';
+      case 'ar':
+        return 'العربية';
+      default:
+        return 'Türkçe';
+    }
+  }
+
+  static const Map<String, Map<String, String>> _sozluk = {
+    'app_title': {'tr': 'Huzur Vakti', 'en': 'Huzur Vakti', 'ar': 'وقت السكينة'},
+    'nav_vakitler': {'tr': 'Vakitler', 'en': 'Prayers', 'ar': 'المواقيت'},
+    'nav_kuran': {'tr': "Kur'an", 'en': 'Quran', 'ar': 'القرآن'},
+    'nav_dualar': {'tr': 'Dualar', 'en': 'Duas', 'ar': 'الأدعية'},
+    'nav_kaza': {'tr': 'Kaza', 'en': 'Qada', 'ar': 'القضاء'},
+    'nav_kible': {'tr': 'Kıble', 'en': 'Qibla', 'ar': 'القبلة'},
+    'grp_ibadet': {'tr': 'İbadet & Vakitler', 'en': 'Worship & Times', 'ar': 'العبادة والمواقيت'},
+    'grp_ilim': {'tr': 'İlim & Rehber', 'en': 'Learning & Guide', 'ar': 'العلم والدليل'},
+    'grp_maneviyat': {'tr': 'Maneviyat, Hadis & Arşiv', 'en': 'Spirituality & Hadith', 'ar': 'الروحانيات والحديث'},
+    'menu_yasin': {'tr': 'Yâsîn-i Şerif', 'en': 'Surah Yasin', 'ar': 'سورة يس'},
+    'menu_elifba': {'tr': 'Elif Bâ', 'en': 'Elif Ba', 'ar': 'ألف باء'},
+    'menu_hadisler': {'tr': 'Hadisler', 'en': 'Hadiths', 'ar': 'الأحاديث'},
+    'menu_namaz': {'tr': 'Namaz', 'en': 'Prayer Guide', 'ar': 'دليل الصلاة'},
+    'menu_32farz': {'tr': '32 Farz', 'en': '32 Fard', 'ar': '٣٢ فرضاً'},
+    'menu_tecvid': {'tr': 'Tecvid', 'en': 'Tajweed', 'ar': 'التجويد'},
+    'menu_zekat': {'tr': 'Zekât', 'en': 'Zakat', 'ar': 'الزكاة'},
+    'menu_mevlid': {'tr': 'Mevlid & Cenaze', 'en': 'Mawlid & Duas', 'ar': 'المولد والأدعية'},
+    'menu_kissalar': {'tr': 'Kıssalar', 'en': 'Stories', 'ar': 'القصص'},
+    'menu_esma': {'tr': 'Esma & Günler', 'en': '99 Names', 'ar': 'الأسماء الحسنى'},
+    'vakit_imsak': {'tr': 'İmsak', 'en': 'Fajr', 'ar': 'الفجر'},
+    'vakit_gunes': {'tr': 'Güneş', 'en': 'Sunrise', 'ar': 'الشروق'},
+    'vakit_ogle': {'tr': 'Öğle', 'en': 'Dhuhr', 'ar': 'الظهر'},
+    'vakit_ikindi': {'tr': 'İkindi', 'en': 'Asr', 'ar': 'العصر'},
+    'vakit_aksam': {'tr': 'Akşam', 'en': 'Maghrib', 'ar': 'المغرب'},
+    'vakit_yatsi': {'tr': 'Yatsı', 'en': 'Isha', 'ar': 'العشاء'},
+    'bildirim_siradaki': {'tr': 'Sıradaki', 'en': 'Next', 'ar': 'التالي'},
+    'bildirim_kalan': {'tr': 'Kalan', 'en': 'Left', 'ar': 'المتبقي'},
+    'bildirim_vakit_girdi': {'tr': 'vakti girdi', 'en': 'time has started', 'ar': 'حان الآن وقت صلاة'},
+    'bildirim_dakika_kaldi': {'tr': 'dakika kaldı', 'en': 'minutes left', 'ar': 'دقيقة متبقية'},
+    'bildirim_test_baslik': {'tr': 'Huzur Vakti • Test Bildirimi', 'en': 'Huzur Vakti • Test Notification', 'ar': 'وقت السكينة • إشعار تجريبي'},
+    'bildirim_test_govde': {'tr': 'Seçili bildirim sesi ve vakit uyarıları sorunsuz çalışıyor.', 'en': 'Prayer notifications and alert sounds are working properly.', 'ar': 'إشعارات الصلاة والأصوات تعمل بشكل سليم.'},
+    'dil_secimi': {'tr': 'Uygulama Dili', 'en': 'App Language', 'ar': 'لغة التطبيق'},
+    'dil_alt': {'tr': 'Türkçe, İngilizce veya Arapça (sağdan sola)', 'en': 'Turkish, English, or Arabic (RTL)', 'ar': 'التركية أو الإنجليزية أو العربية (من اليمين لليسار)'},
+    'profil_baslik': {'tr': 'Profilim & Manevi Takip', 'en': 'My Profile & Progress', 'ar': 'ملفي الشخصي والتقدم'},
+    'ogrenme_ilerlemesi': {'tr': 'Öğrenme İlerlemesi', 'en': 'Learning Progress', 'ar': 'تقدم التعلم'},
+    'kaydedilenler': {'tr': 'Kaydedilenler & Kısayollar', 'en': 'Saved & Shortcuts', 'ar': 'المحفوظات والاختصارات'},
+    'hizli_ayarlar': {'tr': 'Hızlı Ayarlar (Dil & Tema)', 'en': 'Quick Settings (Language & Theme)', 'ar': 'الإعدادات السريعة (اللغة والمظهر)'},
+    'tema_modu': {'tr': 'Koyu Tema', 'en': 'Dark Theme', 'ar': 'الوضع الداكن'},
+    'tekrar_dene': {'tr': 'Tekrar Dene', 'en': 'Try Again', 'ar': 'إعادة المحاولة'},
+    'yukleniyor': {'tr': 'Yükleniyor...', 'en': 'Loading...', 'ar': 'جاري التحميل...'},
+  };
+
+  static String t(String anahtar) {
+    final map = _sozluk[anahtar];
+    if (map == null) return anahtar;
+    return map[kod] ?? map['tr'] ?? anahtar;
+  }
+}
+
 
 class HuzurTema {
   HuzurTema._();
@@ -146,8 +240,8 @@ class HuzurTema {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(
@@ -261,8 +355,8 @@ class HuzurTema {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
         },
       ),
       appBarTheme: const AppBarTheme(

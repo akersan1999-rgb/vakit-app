@@ -174,13 +174,22 @@ class MainActivity : FlutterActivity() {
 
                     "speakArabic" -> {
                         val text = call.argument<String>("text") ?: ""
+                        val rate = (call.argument<Double>("rate") ?: 0.85).toFloat().coerceIn(0.55f, 1.35f)
                         if (text.isNotBlank()) {
-                            if (ttsReady) {
-                                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_dua")
-                            } else {
-                                initTts {
-                                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_dua")
+                            val konusAr = {
+                                tts?.stop()
+                                val res = tts?.setLanguage(Locale("ar", "SA"))
+                                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                    tts?.setLanguage(Locale("ar"))
                                 }
+                                tts?.setPitch(0.96f)
+                                tts?.setSpeechRate(rate)
+                                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "huzur_dua")
+                            }
+                            if (ttsReady) {
+                                konusAr()
+                            } else {
+                                initTts { konusAr() }
                             }
                         }
                         result.success(true)

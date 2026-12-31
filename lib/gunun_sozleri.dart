@@ -335,7 +335,7 @@ class _HadislerEkraniState extends State<HadislerEkrani> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Kütüb-i Sitte'den Seçme Hadisler',
+                          "Kütüb-i Sitte'den Seçme Hadisler",
                           style: TextStyle(
                             color: Color(0xFFF6D97A),
                             fontSize: 15,

@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 import 'package:adhan/adhan.dart';
 import 'diyanet_vakit_servisi.dart';
+import 'tema.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -115,7 +116,7 @@ class BildirimServisi {
       );
       await _plugin.show(
         id: 8000 + (id.abs() % 900),
-        title: baslik,
+        title: DilServisi.kod == 'tr' ? baslik : '$ad • $vakitOnce ${DilServisi.t('bildirim_dakika_kaldi')}',
         body: icerik,
         notificationDetails: const NotificationDetails(android: androidDetay),
       );
@@ -209,8 +210,8 @@ class BildirimServisi {
       return;
     }
 
-    final baslik = 'Sıradaki: $siradakiAd • $siradakiSaat';
-    final altBilgi = '$sehir • Kalan: $kalanMetin';
+    final baslik = '${DilServisi.t('bildirim_siradaki')}: $siradakiAd • $siradakiSaat';
+    final altBilgi = '$sehir • ${DilServisi.t('bildirim_kalan')}: $kalanMetin';
 
     final detay = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -254,9 +255,9 @@ class BildirimServisi {
     final hedef = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5));
     await _plugin.zonedSchedule(
       id: 999,
-      title: 'Huzur Vakti • Test Bildirimi',
+      title: DilServisi.t('bildirim_test_baslik'),
       body: sesOzel
-          ? 'Seçili bildirim sesi ve vakit uyarıları sorunsuz çalışıyor.'
+          ? DilServisi.t('bildirim_test_govde')
           : 'Sistem sesiyle vakit bildirimleri sorunsuz çalışıyor.',
       scheduledDate: hedef,
       notificationDetails: NotificationDetails(android: _kanalDetay(sesOzel)),
@@ -304,12 +305,12 @@ class BildirimServisi {
       );
 
       final liste = [
-        ('imsak', 'İmsak', gunVakit.imsak, imsakAcik, true),
-        ('gunes', 'Güneş', gunVakit.gunes, gunesAcik, false),
-        ('ogle', 'Öğle', gunVakit.ogle, ogleAcik, true),
-        ('ikindi', 'İkindi', gunVakit.ikindi, ikindiAcik, true),
-        ('aksam', 'Akşam', gunVakit.aksam, aksamAcik, true),
-        ('yatsi', 'Yatsı', gunVakit.yatsi, yatsiAcik, true),
+        ('imsak', DilServisi.t('vakit_imsak'), gunVakit.imsak, imsakAcik, true),
+        ('gunes', DilServisi.t('vakit_gunes'), gunVakit.gunes, gunesAcik, false),
+        ('ogle', DilServisi.t('vakit_ogle'), gunVakit.ogle, ogleAcik, true),
+        ('ikindi', DilServisi.t('vakit_ikindi'), gunVakit.ikindi, ikindiAcik, true),
+        ('aksam', DilServisi.t('vakit_aksam'), gunVakit.aksam, aksamAcik, true),
+        ('yatsi', DilServisi.t('vakit_yatsi'), gunVakit.yatsi, yatsiAcik, true),
       ];
 
       for (final (anahtar, ad, zaman, vakitAcik, girisGonder) in liste) {
@@ -328,7 +329,7 @@ class BildirimServisi {
           if (tzGiris.isAfter(enErken)) {
             await _plugin.zonedSchedule(
               id: id++,
-              title: '$ad Vakti Girdi',
+              title: DilServisi.kod == 'ar' ? '${DilServisi.t('bildirim_vakit_girdi')} $ad' : '$ad ${DilServisi.t('bildirim_vakit_girdi')}',
               body: '$ad namazı vakti girdi. Hayırlı ibadetler.',
               scheduledDate: tzGiris,
               notificationDetails: vakitDetay,

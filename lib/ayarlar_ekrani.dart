@@ -1110,6 +1110,37 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ),
           const SizedBox(height: 16),
           _ayarBolumKarti(
+            ikon: Icons.language_rounded,
+            baslik: DilServisi.t('dil_secimi'),
+            altBaslik: DilServisi.t('dil_alt'),
+            icerik: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+              child: ValueListenableBuilder<String>(
+                valueListenable: dilNotifier,
+                builder: (context, aktifDil, _) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final item in const [
+                      ('tr', 'Türkçe'),
+                      ('en', 'English'),
+                      ('ar', 'العربية'),
+                    ])
+                      ChoiceChip(
+                        label: Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        selected: aktifDil == item.$1,
+                        onSelected: (_) async {
+                          await DilServisi.degistir(item.$1);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _ayarBolumKarti(
             ikon: Icons.accessibility_new_rounded,
             baslik: 'Erişilebilirlik & Çocuk Modu',
             altBaslik: 'Çocuk güvenliği, yazı ve kullanım kolaylığı',
